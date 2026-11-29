@@ -14,21 +14,29 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     padding: 24px 16px;
   }
   .logo {
-    width: 80px;
-    height: 80px;
-    border-radius: 16px;
-    margin-bottom: 8px;
+    width: 120px;
+    height: 120px;
+    border-radius: 20px;
+    margin-top: 20px;
+    margin-bottom: 6px;
   }
   .kdp {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
     font-weight: 600;
-    letter-spacing: 2px;
-    margin-bottom: 36px;
+    letter-spacing: 3px;
+    margin-bottom: 40px;
     color: #ccc;
+  }
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
   }
   h1 {
     font-size: 1.5rem;
@@ -52,9 +60,11 @@
 </style>
 </head>
 <body>
-  <img class="logo" src="dog.jpg" alt="KDP">
+  <img class="logo" src="icon.jpg" alt="KDP">
   <div class="kdp">KDP</div>
-  <h1>Projects</h1>
-  <a href="/tracker/">Token Tracker</a>
+  <div class="content">
+    <h1>Projects</h1>
+    <a href="/tracker/">Token Tracker</a>
+  </div>
 </body>
 </html>

@@ -189,7 +189,7 @@
     animation: spiritFlash 0.6s ease;
   }
   @keyframes spiritFlash {
-    0% { background: #90D5FF; color: white; }
+    0% { background: #90D5FF; color: #111; }
     100% { background: transparent; }
   }
   .clear-turn {
@@ -215,11 +215,11 @@
       <button onclick="changeDoubling(1)">+</button>
       <span id="multiplier-display">×1</span>
     </div>
-    <div class="turn">This turn: <span id="turn-total">0</span><button class="clear-turn" onclick="showConfirm()">Clear</button></div>
+    <div class="turn">This turn: <span id="turn-total">0</span><button class="clear-turn" onclick="confirmReset()">Clear</button></div>
   </div>
   <div class="button-row">
-    <button class="btn-primary" onclick="endTurn()">End Turn</button>
-    <button class="btn-danger" onclick="newTurn()">New Turn</button>
+    <button class="btn-primary" onclick="confirmEndTurn()">End Turn</button>
+    <button class="btn-danger" onclick="confirmNewTurn()">New Turn</button>
   </div>
 </div>
 
@@ -229,7 +229,7 @@
   <button onclick="changeExtra(1)">+</button>
 </div>
 
-<div class="section-title">Artifacts</div>
+<div class="section-title">Tokens Created This Turn</div>
 <div class="row">
   <div class="card-group">
     <div class="img-box"><img src="images/treasure.jpg" alt="Treasure"></div>
@@ -283,8 +283,8 @@
 
 <div class="confirm-overlay" id="confirm">
   <div class="confirm-box">
-    <p>Reset all counts for a new game?</p>
-    <button class="btn-primary" onclick="resetGame()">Yes</button>
+    <p id="confirm-message">Are you sure?</p>
+    <button class="btn-primary" id="confirm-yes">Yes</button>
     <button onclick="hideConfirm()">Cancel</button>
   </div>
 </div>
@@ -353,9 +353,31 @@ function changeDoubling(delta) {
   save();
 }
 
+function showConfirm(message, onYes) {
+  document.getElementById('confirm-message').textContent = message;
+  const yesBtn = document.getElementById('confirm-yes');
+  yesBtn.onclick = function() {
+    hideConfirm();
+    onYes();
+  };
+  document.getElementById('confirm').style.display = 'flex';
+}
+
+function confirmReset() {
+  showConfirm('Reset all counts for a new game?', resetGame);
+}
+
+function confirmEndTurn() {
+  showConfirm('End Turn with ' + state.doubling + ' Doubling Effects?', endTurn);
+}
+
+function confirmNewTurn() {
+  showConfirm('Untap All?', newTurn);
+}
+
 function endTurn() {
   if (state.thisTurn === 0) {
-    if (!confirm('This turn total is 0. Create 0 spirits and continue?')) return;
+    // already confirmed via the new dialog, proceed
   }
   const mult = Math.pow(2, state.doubling);
   const newSpirits = state.thisTurn * mult;
@@ -410,7 +432,13 @@ function untapSpirit() {
   }
 }
 
-function showConfirm() {
+function showConfirm(message, onYes) {
+  document.getElementById('confirm-message').textContent = message;
+  const yesBtn = document.getElementById('confirm-yes');
+  yesBtn.onclick = function() {
+    hideConfirm();
+    onYes();
+  };
   document.getElementById('confirm').style.display = 'flex';
 }
 

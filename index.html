@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Thalisse Token Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    padding: 12px 10px 20px;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  .header {
+    background: linear-gradient(145deg, #1c1c2e, #161622);
+    border: 1px solid #2a2a40;
+    border-radius: 16px;
+    padding: 14px 12px;
+    margin-bottom: 12px;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .doubling {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+  .turn {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #c0c0e0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .button-row {
+    display: flex;
+    gap: 10px;
+  }
+  .btn-primary {
+    flex: 1;
+    background: #1a8f52;
+    color: white;
+    border: none;
+    padding: 12px 0;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary:active { background: #147a44; }
+  .btn-danger {
+    flex: 1;
+    background: #b33;
+    color: white;
+    border: none;
+    padding: 12px 0;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-danger:active { background: #922; }
+  .other {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    background: #1a1a28;
+    border: 1px solid #2a2a40;
+    border-radius: 14px;
+    padding: 10px;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+  }
+  .section-title {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #8888aa;
+    text-align: center;
+    margin: 18px 0 12px;
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    justify-content: space-around;
+    gap: 6px;
+  }
+  .card-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    max-width: 130px;
+  }
+  .img-box {
+    width: 100px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .img-box img {
+    max-width: 100px;
+    max-height: 140px;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+  }
+  .img-box img.tapped {
+    transform: rotate(90deg);
+    max-width: 90px;
+    max-height: 130px;
+  }
+  .count {
+    font-size: 1.75rem;
+    font-weight: 700;
+    min-height: 2rem;
+    margin-bottom: 6px;
+  }
+  .controls {
+    display: flex;
+    gap: 5px;
+  }
+  button {
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    padding: 7px 11px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+    min-width: 36px;
+    min-height: 36px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active { background: #3a3a55; }
+  .confirm-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+  .confirm-box {
+    background: #1e1e2e;
+    padding: 24px 20px;
+    border-radius: 16px;
+    text-align: center;
+    border: 1px solid #333;
+  }
+  .confirm-box p { margin-bottom: 16px; }
+  .confirm-box .btn-primary {
+    background: #6b4eff;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    min-width: 80px;
+    text-align: center;
+    display: inline-block;
+  }
+  .confirm-box .btn-primary:active { background: #5a3edb; }
+  .confirm-box button { margin: 4px 6px; }
+  .spirit-tap-btn {
+    min-width: 52px;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+  .flash {
+    animation: spiritFlash 0.6s ease;
+  }
+  @keyframes spiritFlash {
+    0% { background: #1a8f52; color: white; }
+    100% { background: transparent; }
+  }
+  .clear-turn {
+    background: #2a6db5;
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+  .clear-turn:active { background: #1f5490; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-top">
+    <div class="doubling">
+      Doubler <span id="doubling-count">0</span>
+      <button onclick="changeDoubling(-1)">−</button>
+      <button onclick="changeDoubling(1)">+</button>
+      <span id="multiplier-display">×1</span>
+    </div>
+    <div class="turn">This turn: <span id="turn-total">0</span><button class="clear-turn" onclick="showConfirm()">Clear</button></div>
+  </div>
+  <div class="button-row">
+    <button class="btn-primary" onclick="endTurn()">End Turn</button>
+    <button class="btn-danger" onclick="newTurn()">New Turn</button>
+  </div>
+</div>
+
+<div class="other">
+  Other tokens: <span id="extra-count">0</span>
+  <button onclick="changeExtra(-1)">−</button>
+  <button onclick="changeExtra(1)">+</button>
+</div>
+
+<div class="section-title">Tokens Created This Turn</div>
+<div class="row">
+  <div class="card-group">
+    <div class="img-box"><img src="images/treasure.jpg" alt="Treasure"></div>
+    <div class="count" id="treasure-count">0</div>
+    <div class="controls">
+      <button onclick="changeBoard('treasure', -1)">−</button>
+      <button onclick="changeBoard('treasure', 1)">+</button>
+    </div>
+  </div>
+  <div class="card-group">
+    <div class="img-box"><img src="images/food.jpg" alt="Food"></div>
+    <div class="count" id="food-count">0</div>
+    <div class="controls">
+      <button onclick="changeBoard('food', -1)">−</button>
+      <button onclick="changeBoard('food', 1)">+</button>
+    </div>
+  </div>
+  <div class="card-group">
+    <div class="img-box"><img src="images/clue.jpg" alt="Clue"></div>
+    <div class="count" id="clue-count">0</div>
+    <div class="controls">
+      <button onclick="changeBoard('clue', -1)">−</button>
+      <button onclick="changeBoard('clue', 1)">+</button>
+    </div>
+  </div>
+</div>
+
+<div class="section-title">Spirits</div>
+<div class="row">
+  <div class="card-group">
+    <div>Tapped</div>
+    <div class="img-box"><img class="tapped" src="images/spirit.jpg" alt="Spirit tapped"></div>
+    <div class="count" id="tapped-count">0</div>
+    <div class="controls">
+      <button onclick="changeSpirit('tapped', -1)">−</button>
+      <button onclick="changeSpirit('tapped', 1)">+</button>
+      <button class="spirit-tap-btn" onclick="untapSpirit()">Untap</button>
+    </div>
+  </div>
+  <div class="card-group">
+    <div>Untapped</div>
+    <div class="img-box"><img src="images/spirit.jpg" alt="Spirit"></div>
+    <div class="count" id="untapped-count">0</div>
+    <div class="controls">
+      <button onclick="changeSpirit('untapped', -1)">−</button>
+      <button onclick="changeSpirit('untapped', 1)">+</button>
+      <button class="spirit-tap-btn" onclick="tapSpirit()">Tap</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="confirm">
+  <div class="confirm-box">
+    <p>Reset all counts for a new game?</p>
+    <button class="btn-primary" onclick="resetGame()">Yes</button>
+    <button onclick="hideConfirm()">Cancel</button>
+  </div>
+</div>
+
+<script>
+let state = {
+  treasure: 0, food: 0, clue: 0, extra: 0,
+  thisTurn: 0, doubling: 0, untapped: 0, tapped: 0
+};
+
+function load() {
+  const saved = localStorage.getItem('thalisseState');
+  if (saved) {
+    try {
+      const loaded = JSON.parse(saved);
+      state = { ...state, ...loaded };
+      if (typeof state.thisTurn !== 'number' || isNaN(state.thisTurn)) state.thisTurn = 0;
+      if (typeof state.extra !== 'number' || isNaN(state.extra)) state.extra = 0;
+    } catch(e) {}
+  }
+  updateUI();
+}
+
+function save() {
+  localStorage.setItem('thalisseState', JSON.stringify(state));
+}
+
+function updateUI() {
+  document.getElementById('treasure-count').textContent = state.treasure;
+  document.getElementById('food-count').textContent = state.food;
+  document.getElementById('clue-count').textContent = state.clue;
+  document.getElementById('extra-count').textContent = state.extra;
+  document.getElementById('doubling-count').textContent = state.doubling;
+  const mult = Math.pow(2, state.doubling);
+  document.getElementById('multiplier-display').textContent = '×' + mult;
+  document.getElementById('turn-total').textContent = isNaN(state.thisTurn) ? 0 : state.thisTurn;
+  document.getElementById('untapped-count').textContent = state.untapped;
+  document.getElementById('tapped-count').textContent = state.tapped;
+}
+
+function changeBoard(type, delta) {
+  if (delta > 0) {
+    state[type] += 1;
+    state.thisTurn += 1;
+  } else {
+    state[type] = Math.max(0, state[type] - 1);
+  }
+  updateUI();
+  save();
+}
+
+function changeExtra(delta) {
+  if (delta > 0) {
+    state.extra += 1;
+    state.thisTurn += 1;
+  } else {
+    state.extra = Math.max(0, state.extra - 1);
+  }
+  updateUI();
+  save();
+}
+
+function changeDoubling(delta) {
+  state.doubling = Math.max(0, state.doubling + delta);
+  updateUI();
+  save();
+}
+
+function endTurn() {
+  if (state.thisTurn === 0) {
+    if (!confirm('This turn total is 0. Create 0 spirits and continue?')) return;
+  }
+  const mult = Math.pow(2, state.doubling);
+  const newSpirits = state.thisTurn * mult;
+  state.untapped += newSpirits;
+  state.thisTurn = 0;
+  state.extra = 0;
+  updateUI();
+  save();
+  // Flash the untapped count
+  const el = document.getElementById('untapped-count');
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 600);
+}
+
+function newTurn() {
+  state.untapped += state.tapped;
+  state.tapped = 0;
+  state.thisTurn = 0;
+  state.extra = 0;
+  updateUI();
+  save();
+}
+
+function clearThisTurn() {
+  state.thisTurn = 0;
+  state.extra = 0;
+  updateUI();
+  save();
+}
+
+function changeSpirit(which, delta) {
+  state[which] = Math.max(0, state[which] + delta);
+  updateUI();
+  save();
+}
+
+function tapSpirit() {
+  if (state.untapped > 0) {
+    state.untapped--;
+    state.tapped++;
+    updateUI();
+    save();
+  }
+}
+
+function untapSpirit() {
+  if (state.tapped > 0) {
+    state.tapped--;
+    state.untapped++;
+    updateUI();
+    save();
+  }
+}
+
+function showConfirm() {
+  document.getElementById('confirm').style.display = 'flex';
+}
+
+function hideConfirm() {
+  document.getElementById('confirm').style.display = 'none';
+}
+
+function resetGame() {
+  state = { treasure: 0, food: 0, clue: 0, extra: 0, thisTurn: 0, doubling: 0, untapped: 0, tapped: 0 };
+  updateUI();
+  save();
+  hideConfirm();
+}
+
+load();
+</script>
+</body>
+</html>

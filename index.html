@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>King Dog Projects</title>
+<script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -16,18 +17,11 @@
     align-items: center;
     padding: 24px 16px;
   }
-  .logo {
-    width: 180px;
-    height: 180px;
-    border-radius: 5px;
-    margin-top: 5px;
-    margin-bottom: 4px;
-  }
   .kdp {
     font-size: 1.2rem;
     font-weight: 600;
     letter-spacing: 3px;
-    margin-bottom: 40px;
+    margin: 20px 0 40px;
     color: #ccc;
   }
   .content {
@@ -37,14 +31,15 @@
     align-items: center;
     justify-content: center;
     width: 100%;
+    gap: 16px;
   }
   h1 {
     font-size: 1.5rem;
     font-weight: 600;
-    margin-bottom: 28px;
+    margin-bottom: 12px;
     letter-spacing: 0.5px;
   }
-  a {
+  a, button {
     display: inline-block;
     background: #2c2c42;
     color: #eee;
@@ -55,18 +50,31 @@
     font-size: 1rem;
     font-weight: 500;
     min-width: 180px;
+    border: none;
+    cursor: pointer;
   }
-  a:active { background: #3a3a55; }
+  a:active, button:active { background: #3a3a55; }
+  #login-btn { background: #6b4eff; }
+  #login-btn:active { background: #5a3edb; }
 </style>
 </head>
 <body>
- <!--
-  <img class="logo" src="dog.jpg" alt="KDP">
- -->
+  <!-- <img class="logo" src="icon.jpg" alt="KDP"> -->
   <div class="kdp">KDP</div>
   <div class="content">
-    <h1>Public Access Projects</h1>
+    <h1>Projects</h1>
     <a href="/tracker/">Token Tracker</a>
+    <button id="login-btn" onclick="netlifyIdentity.open()">Login</button>
   </div>
+  <script>
+    netlifyIdentity.on('login', () => {
+      document.getElementById('login-btn').textContent = 'Logout';
+      document.getElementById('login-btn').onclick = () => netlifyIdentity.logout();
+    });
+    netlifyIdentity.on('logout', () => {
+      document.getElementById('login-btn').textContent = 'Login';
+      document.getElementById('login-btn').onclick = () => netlifyIdentity.open();
+    });
+  </script>
 </body>
 </html>

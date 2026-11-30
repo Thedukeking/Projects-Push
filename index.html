@@ -70,11 +70,11 @@
   </div>
   <script>
     netlifyIdentity.init({ logo: false });
-
+<!--
     if (netlifyIdentity.currentUser()) {
       window.location.href = '/privateaccessprojects/';
     }
-
+-->
     netlifyIdentity.on('login', () => {
       document.getElementById('login-btn').textContent = 'Logout';
       document.getElementById('login-btn').onclick = () => netlifyIdentity.logout();

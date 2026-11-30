@@ -56,15 +56,15 @@
   a:active, button:active { background: #3a3a55; }
   #login-btn { background: #6b4eff; }
   #login-btn:active { background: #5a3edb; }
- .netlify-identity-widget .netlify-identity-footer,
-.netlify-identity-widget a[href*="netlify.com"] {
-  display: none !important;
-}
 </style>
 </head>
 <body>
   <!-- <img class="logo" src="icon.jpg" alt="KDP"> -->
   <div class="kdp">KDP</div>
+ <script>
+  netlifyIdentity.init({ logo: false });
+  // ... your existing login/logout handlers
+</script>
  <div class="content">
   <h1>Private Access</h1>
    <script>

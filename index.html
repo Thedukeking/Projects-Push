@@ -61,12 +61,7 @@
 <body>
   <!-- <img class="logo" src="icon.jpg" alt="KDP"> -->
   <div class="kdp">KDP</div>
-  <div class="content">
-    <h1>Projects</h1>
-    <a href="/tracker/">Token Tracker</a>
-    <button id="login-btn" onclick="netlifyIdentity.open()">Login</button>
-  </div>
-  <script>
+   <script>
     netlifyIdentity.on('login', () => {
       document.getElementById('login-btn').textContent = 'Logout';
       document.getElementById('login-btn').onclick = () => netlifyIdentity.logout();
@@ -76,5 +71,10 @@
       document.getElementById('login-btn').onclick = () => netlifyIdentity.open();
     });
   </script>
+  <div class="content">
+    <h1>Projects</h1>
+    <a href="/tracker/">Token Tracker</a>
+    <button id="login-btn" onclick="netlifyIdentity.open()">Login</button>
+  </div>
 </body>
 </html>

@@ -28,8 +28,8 @@
     background: #161622;
     display: flex;
     align-items: center;
-    justify-content: center;
-    position: relative;
+    justify-content: flex-start;
+    padding-left: 16px;
     font-size: 1.4rem;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -37,25 +37,9 @@
   .logo-title {
     display: flex;
     align-items: center;
-    transform: translateX(-70px);
   }
   .logo-title span:first-child { color: #eee; }
   .logo-title span:last-child { color: #1e7a4f; }
-  .install-btn {
-    position: absolute;
-    right: 16px;
-    top: 55%;
-    transform: translateY(-50%);
-    background: #e0e0e0;
-    color: #1a1a1a;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .install-btn:active { background: #ccc; }
   .top-bar button {
     background: #2c2c42;
     color: #eee;
@@ -360,7 +344,6 @@
 <body>
 <div class="logo-space">
   <div class="logo-title"><span>Token</span>&nbsp;<span>Tracker</span></div>
-  <button class="install-btn" id="install-btn" onclick="installApp()">Install</button>
 </div>
 <div class="top-bar">
   <button class="view-toggle" id="view-toggle" onclick="toggleView()">Change View</button>
@@ -723,22 +706,6 @@ function closeModal() {
 // PWA
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
-}
-
-let deferredPrompt;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  document.getElementById('install-btn').style.display = 'block';
-});
-
-function installApp() {
-  if (deferredPrompt) {
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
-  } else {
-    showConfirm('iPhone:\nTap Share, then “Add to Home Screen”.\n\nAndroid:\nUse the browser menu and choose Install or Add to Home Screen.', () => {}, true);
-  }
 }
 
 load();

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>All Token Counting</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0c0c14">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #161622;
+    border-bottom: 1px solid #2a2a40;
+  }
+  .top-bar button {
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .top-bar button:active { background: #3a3a55; }
+  .view-toggle { background: #6b4eff !important; }
+  .view-toggle:active { background: #5a3edb !important; }
+
+  /* Swipe view */
+  .swipe-view {
+    height: calc(100dvh - 120px);
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .swipe-view::-webkit-scrollbar { display: none; }
+  .token-slide {
+    min-width: 100%;
+    scroll-snap-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .token-slide img {
+    width: 220px;
+    height: auto;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+  }
+  .token-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+  .counter {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .counter button {
+    width: 48px;
+    height: 48px;
+    font-size: 1.4rem;
+    border-radius: 10px;
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+  }
+  .counter span { font-size: 2rem; font-weight: 700; min-width: 40px; text-align: center; }
+
+  /* Grid view */
+  .grid-container {
+    display: none;
+    position: relative;
+    height: calc(100dvh - 120px);
+    overflow: hidden;
+  }
+  .grid-pages {
+    display: flex;
+    height: 100%;
+    transition: transform 0.3s ease;
+  }
+  .grid-page {
+    min-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 12px;
+    align-content: start;
+  }
+  .grid-item {
+    background: #161622;
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+    border: 1px solid #2a2a40;
+  }
+  .grid-item img {
+    width: 100%;
+    max-width: 140px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .grid-item .token-name { font-size: 0.85rem; margin-bottom: 6px; }
+  .grid-item .counter { justify-content: center; }
+  .grid-item .counter button { width: 36px; height: 36px; font-size: 1.1rem; }
+  .grid-item .counter span { font-size: 1.4rem; }
+  .page-arrow {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    z-index: 5;
+    opacity: 0.8;
+  }
+  .page-arrow.left { right: auto; left: 8px; }
+
+  .add-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+    border: 2px dashed #444;
+    border-radius: 12px;
+    color: #888;
+    font-size: 2rem;
+    cursor: pointer;
+  }
+
+  .fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #6b4eff;
+    color: white;
+    font-size: 1.8rem;
+    border: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    z-index: 10;
+  }
+
+  /* Modals */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-content {
+    background: #1e1e2e;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 400px;
+    max-height: 80dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-header {
+    padding: 16px;
+    border-bottom: 1px solid #333;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+  }
+  .modal-body { overflow-y: auto; flex: 1; padding: 12px; }
+  .search-box {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #2c2c42;
+    border: none;
+    border-radius: 8px;
+    color: #eee;
+    font-size: 1rem;
+  }
+  .token-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    background: #2c2c42;
+    border: none;
+    color: #eee;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .token-list button:active { background: #3a3a55; }
+  .image-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .image-grid img {
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+  }
+  .bottom-actions {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px 20px;
+    justify-content: center;
+  }
+  .bottom-actions button {
+    background: #b33;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <button class="view-toggle" id="view-toggle" onclick="toggleView()">Grid View</button>
+  <div>
+    <button onclick="newGame()">New Game</button>
+    <button onclick="resetAll()">Reset</button>
+  </div>
+</div>
+
+<div id="swipe-view" class="swipe-view"></div>
+<div id="grid-container" class="grid-container">
+  <div id="grid-pages" class="grid-pages"></div>
+  <button class="page-arrow" id="next-page" onclick="nextPage()">›</button>
+  <button class="page-arrow left" id="prev-page" onclick="prevPage()" style="display:none;">‹</button>
+</div>
+
+<button class="fab" id="fab" onclick="openTokenPicker()">+</button>
+
+<div class="modal" id="token-modal">
+  <div class="modal-content">
+    <div class="modal-header">Select Token <button onclick="closeModal()">✕</button></div>
+    <input class="search-box" id="token-search" placeholder="Search tokens..." oninput="filterTokens()">
+    <div class="modal-body" id="token-list"></div>
+  </div>
+</div>
+
+<div class="modal" id="image-modal">
+  <div class="modal-content">
+    <div class="modal-header">Select Image <button onclick="closeModal()">✕</button></div>
+    <div class="modal-body"><div class="image-grid" id="image-grid"></div></div>
+  </div>
+</div>
+
+<script>
+let tokens = [];
+let currentView = 'swipe'; // or 'grid'
+let selectedName = '';
+
+function load() {
+  const saved = localStorage.getItem('allTokenCounting');
+  if (saved) tokens = JSON.parse(saved);
+  render();
+}
+function save() {
+  localStorage.setItem('allTokenCounting', JSON.stringify(tokens));
+}
+
+let tokens = [];
+let currentView = 'swipe';
+let selectedName = '';
+let gridPage = 0;
+let allTokenNames = [];
+
+function load() {
+  const saved = localStorage.getItem('allTokenCounting');
+  if (saved) tokens = JSON.parse(saved);
+  render();
+}
+function save() {
+  localStorage.setItem('allTokenCounting', JSON.stringify(tokens));
+}
+
+function render() {
+  const swipe = document.getElementById('swipe-view');
+  const pages = document.getElementById('grid-pages');
+  swipe.innerHTML = '';
+  pages.innerHTML = '';
+
+  const perPage = 4;
+  const totalPages = Math.max(1, Math.ceil(tokens.length / perPage));
+
+  if (tokens.length === 0) {
+    swipe.innerHTML = '<div class="token-slide"><div class="add-slot" onclick="openTokenPicker()">+</div></div>';
+    const page = document.createElement('div');
+    page.className = 'grid-page';
+    page.innerHTML = '<div class="add-slot" onclick="openTokenPicker()">+</div>';
+    pages.appendChild(page);
+  } else {
+    tokens.forEach((t, i) => {
+      const slide = document.createElement('div');
+      slide.className = 'token-slide';
+      slide.innerHTML = `
+        <img src="${t.image}" alt="${t.name}">
+        <div class="token-name">${t.name}</div>
+        <div class="counter">
+          <button onclick="changeCount(${i}, -1)">−</button>
+          <span>${t.count}</span>
+          <button onclick="changeCount(${i}, 1)">+</button>
+        </div>
+      `;
+      swipe.appendChild(slide);
+    });
+
+    for (let p = 0; p < totalPages; p++) {
+      const page = document.createElement('div');
+      page.className = 'grid-page';
+      const start = p * perPage;
+      const slice = tokens.slice(start, start + perPage);
+      slice.forEach((t, idx) => {
+        const i = start + idx;
+        const item = document.createElement('div');
+        item.className = 'grid-item';
+        item.innerHTML = `
+          <img src="${t.image}" alt="${t.name}">
+          <div class="token-name">${t.name}</div>
+          <div class="counter">
+            <button onclick="changeCount(${i}, -1)">−</button>
+            <span>${t.count}</span>
+            <button onclick="changeCount(${i}, 1)">+</button>
+          </div>
+        `;
+        page.appendChild(item);
+      });
+      while (page.children.length < 4) {
+        const slot = document.createElement('div');
+        slot.className = 'add-slot';
+        slot.onclick = openTokenPicker;
+        slot.textContent = '+';
+        page.appendChild(slot);
+      }
+      pages.appendChild(page);
+    }
+  }
+
+  document.getElementById('swipe-view').style.display = currentView === 'swipe' ? 'flex' : 'none';
+  document.getElementById('grid-container').style.display = currentView === 'grid' ? 'block' : 'none';
+  document.getElementById('fab').style.display = currentView === 'swipe' ? 'block' : 'none';
+  document.getElementById('view-toggle').textContent = currentView === 'swipe' ? 'Grid View' : 'Swipe View';
+
+  updateGridArrows();
+  pages.style.transform = `translateX(-${gridPage * 100}%)`;
+}
+
+function updateGridArrows() {
+  const totalPages = Math.max(1, Math.ceil(tokens.length / 4));
+  document.getElementById('next-page').style.display = gridPage < totalPages - 1 ? 'block' : 'none';
+  document.getElementById('prev-page').style.display = gridPage > 0 ? 'block' : 'none';
+}
+
+function nextPage() {
+  const totalPages = Math.max(1, Math.ceil(tokens.length / 4));
+  if (gridPage < totalPages - 1) {
+    gridPage++;
+    document.getElementById('grid-pages').style.transform = `translateX(-${gridPage * 100}%)`;
+    updateGridArrows();
+  }
+}
+function prevPage() {
+  if (gridPage > 0) {
+    gridPage--;
+    document.getElementById('grid-pages').style.transform = `translateX(-${gridPage * 100}%)`;
+    updateGridArrows();
+  }
+}
+
+function changeCount(i, delta) {
+  tokens[i].count = Math.max(0, tokens[i].count + delta);
+  save();
+  render();
+}
+
+function toggleView() {
+  currentView = currentView === 'swipe' ? 'grid' : 'swipe';
+  gridPage = 0;
+  render();
+}
+
+function changeCount(i, delta) {
+  tokens[i].count = Math.max(0, tokens[i].count + delta);
+  save();
+  render();
+}
+
+function toggleView() {
+  currentView = currentView === 'swipe' ? 'grid' : 'swipe';
+  render();
+}
+
+function newGame() {
+  if (confirm('Reset all counts to 0?')) {
+    tokens.forEach(t => t.count = 0);
+    save();
+    render();
+  }
+}
+function resetAll() {
+  if (confirm('Remove all tokens?')) {
+    tokens = [];
+    save();
+    render();
+  }
+}
+
+async function openTokenPicker() {
+  const list = document.getElementById('token-list');
+  const search = document.getElementById('token-search');
+  search.value = '';
+  list.innerHTML = '<p>Loading tokens...</p>';
+  document.getElementById('token-modal').style.display = 'flex';
+
+  try {
+    const res = await fetch('https://api.scryfall.com/cards/search?q=t:token&unique=cards&order=name');
+    const data = await res.json();
+    allTokenNames = [...new Set(data.data.map(c => c.name))].sort();
+    renderTokenList(allTokenNames);
+  } catch (e) {
+    list.innerHTML = '<p>Failed to load tokens. Check connection.</p>';
+  }
+}
+
+function renderTokenList(names) {
+  const list = document.getElementById('token-list');
+  list.innerHTML = '';
+  names.forEach(name => {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    btn.onclick = () => selectTokenName(name);
+    list.appendChild(btn);
+  });
+}
+
+function filterTokens() {
+  const q = document.getElementById('token-search').value.toLowerCase();
+  const filtered = allTokenNames.filter(n => n.toLowerCase().startsWith(q));
+  renderTokenList(filtered);
+}
+
+async function selectTokenName(name) {
+  selectedName = name;
+  document.getElementById('token-modal').style.display = 'none';
+  const grid = document.getElementById('image-grid');
+  grid.innerHTML = '<p>Loading images...</p>';
+  document.getElementById('image-modal').style.display = 'flex';
+
+  try {
+    const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}" t:token&unique=art`);
+    const data = await res.json();
+    grid.innerHTML = '';
+    data.data.forEach(card => {
+      const imgUrl = card.image_uris?.normal || card.card_faces?.[0]?.image_uris?.normal;
+      if (imgUrl) {
+        const img = document.createElement('img');
+        img.src = imgUrl;
+        img.onclick = () => addToken(name, imgUrl);
+        grid.appendChild(img);
+      }
+    });
+  } catch (e) {
+    grid.innerHTML = '<p>Failed to load images.</p>';
+  }
+}
+
+function addToken(name, image) {
+  tokens.push({ name, image, count: 0 });
+  save();
+  closeModal();
+  render();
+}
+
+function closeModal() {
+  document.getElementById('token-modal').style.display = 'none';
+  document.getElementById('image-modal').style.display = 'none';
+}
+
+// PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+load();
+</script>
+</body>
+</html>

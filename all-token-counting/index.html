@@ -201,10 +201,16 @@
     background: transparent;
     border: 2px dashed #444;
   }
+  .grid-item {
+    position: relative;
+  }
+  .token-slide {
+    position: relative;
+  }
   .delete-btn {
     position: absolute;
-    top: 28px;
-    right: 28px;
+    top: 8px;
+    right: 8px;
     background: rgba(0,0,0,0.75);
     color: #fff;
     border: none;
@@ -213,7 +219,7 @@
     border-radius: 50%;
     font-size: 1.1rem;
     cursor: pointer;
-    z-index: 2;
+    z-index: 5;
     line-height: 1;
   }
   .grid-item .delete-btn {
@@ -222,6 +228,10 @@
     width: 24px;
     height: 24px;
     font-size: 0.9rem;
+  }
+  .swipe-view .delete-btn {
+    top: 18px;
+    right: calc(50% - 122px);
   }
   .fab {
     position: fixed;
@@ -435,7 +445,7 @@ function render() {
       const slide = document.createElement('div');
       slide.className = 'token-slide';
       slide.innerHTML = `
-        <button class="delete-btn" onclick="confirmDelete(${i})">×</button>
+        <button class="delete-btn" onclick="event.stopPropagation(); confirmDelete(${i})">×</button>
         <img src="${t.image}" alt="${t.name}">
         <div class="token-name">${t.name}</div>
         <div class="counter">
@@ -467,7 +477,7 @@ function render() {
       const item = document.createElement('div');
       item.className = 'grid-item';
       item.innerHTML = `
-        <button class="delete-btn" onclick="confirmDelete(${i})">×</button>
+        <button class="delete-btn" onclick="event.stopPropagation(); confirmDelete(${i})">×</button>
         <img src="${t.image}" alt="${t.name}" onclick="event.stopPropagation(); zoomCard('${t.image}')">
         <div class="token-name">${t.name}</div>
         <div class="counter">
@@ -716,6 +726,7 @@ if (gridContainer) {
     touchStartX = e.touches[0].clientX;
   }, { passive: true });
   gridContainer.addEventListener('touchend', e => {
+    if (e.target.closest('.delete-btn') || e.target.closest('button')) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     if (Math.abs(dx) > 50) {
       if (dx < 0) nextPage();

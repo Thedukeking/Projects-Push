@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>King Dog Projects</title>
-<script src="/js/netlify-identity-widget.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -39,7 +38,7 @@
     margin-bottom: 12px;
     letter-spacing: 0.5px;
   }
-  a, button {
+  a {
     display: inline-block;
     background: #2c2c42;
     color: #eee;
@@ -50,36 +49,17 @@
     font-size: 1rem;
     font-weight: 500;
     min-width: 180px;
-    border: none;
-    cursor: pointer;
   }
-  a:active, button:active { background: #3a3a55; }
-  #login-btn { background: #6b4eff; }
-  #login-btn:active { background: #5a3edb; }
+  a:active { background: #3a3a55; }
 </style>
 </head>
 <body>
   <!-- <img class="logo" src="icon.jpg" alt="KDP"> -->
   <div class="kdp">KDP</div>
   <div class="content">
-    <h1>Private Access</h1>
-    <button id="login-btn" onclick="netlifyIdentity.open()">Login</button>
-    <br><br>
     <h1>Public Access Projects</h1>
     <a href="/tracker/">Token Tracker</a>
+    <a href="/all-token-counting/">All Token Counting</a>
   </div>
-  <script>
-    netlifyIdentity.init({ logo: false });
-    netlifyIdentity.on('login', () => {
-      document.getElementById('login-btn').textContent = 'Logout';
-      document.getElementById('login-btn').onclick = () => netlifyIdentity.logout();
-      window.location.href = '/privateaccessprojects/';
-    });
-
-    netlifyIdentity.on('logout', () => {
-      document.getElementById('login-btn').textContent = 'Login';
-      document.getElementById('login-btn').onclick = () => netlifyIdentity.open();
-    });
-  </script>
 </body>
 </html>

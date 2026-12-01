@@ -223,7 +223,10 @@
     height: 24px;
     font-size: 0.9rem;
   }
-  .grid-item, .token-slide { position: relative; }
+  .grid-item.dragging {
+    opacity: 0.5;
+    outline: 2px solid #1e7a4f;
+  }
 
   .fab {
     position: fixed;
@@ -478,6 +481,7 @@ function render() {
           <button onclick="changeCount(${i}, 1)">+</button>
         </div>
       `;
+      attachDrag(item, i);
       page.appendChild(item);
     });
     while (page.children.length < 4) {
@@ -546,6 +550,49 @@ function prevPage() {
       document.getElementById('swipe-view').scrollTo({ left: gridPage * window.innerWidth, behavior: 'smooth' });
     }
     updateGridArrows();
+  }
+}
+
+let dragIndex = null;
+let pressTimer = null;
+
+function attachDrag(el, index) {
+  el.addEventListener('touchstart', e => startPress(e, index), { passive: true });
+  el.addEventListener('touchend', endPress);
+  el.addEventListener('touchmove', onDragMove, { passive: false });
+  el.addEventListener('mousedown', e => startPress(e, index));
+  el.addEventListener('mouseup', endPress);
+  el.addEventListener('mousemove', onDragMove);
+}
+
+function startPress(e, index) {
+  pressTimer = setTimeout(() => {
+    dragIndex = index;
+    e.currentTarget?.classList.add('dragging');
+  }, 400);
+}
+function endPress() {
+  clearTimeout(pressTimer);
+  if (dragIndex !== null) {
+    document.querySelectorAll('.grid-item').forEach(el => el.classList.remove('dragging'));
+    dragIndex = null;
+  }
+}
+function onDragMove(e) {
+  if (dragIndex === null) return;
+  e.preventDefault();
+  const point = e.touches ? e.touches[0] : e;
+  const el = document.elementFromPoint(point.clientX, point.clientY);
+  const target = el?.closest('.grid-item');
+  if (!target) return;
+  const items = [...document.querySelectorAll('.grid-item')];
+  const targetIndex = items.indexOf(target);
+  if (targetIndex !== -1 && targetIndex !== dragIndex) {
+    const [moved] = tokens.splice(dragIndex, 1);
+    tokens.splice(targetIndex, 0, moved);
+    dragIndex = targetIndex;
+    save();
+    render();
   }
 }
 

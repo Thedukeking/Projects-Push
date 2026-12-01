@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>All Token Counting</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0c0c14">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #161622;
+    border-bottom: 1px solid #2a2a40;
+  }
+  .logo-space {
+    height: 60px;
+    background: #161622;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .logo-title {
+    display: flex;
+    align-items: center;
+    transform: translateX(-70px);
+  }
+  .logo-title span:first-child { color: #eee; }
+  .logo-title span:last-child { color: #1e7a4f; }
+  .install-btn {
+    position: absolute;
+    right: 16px;
+    top: 55%;
+    transform: translateY(-50%);
+    background: #e0e0e0;
+    color: #1a1a1a;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .install-btn:active { background: #ccc; }
+  .top-bar button {
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .top-bar button:active { background: #3a3a55; }
+  .view-toggle, .confirm-yes { background: #1e7a4f !important; }
+  .view-toggle:active, .confirm-yes:active { background: #166340 !important; }
+
+  /* Swipe view */
+  .swipe-view {
+    height: calc(100dvh - 120px);
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .swipe-view::-webkit-scrollbar { display: none; }
+  .token-slide {
+    min-width: 100%;
+    scroll-snap-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .token-slide img {
+    width: 220px;
+    height: auto;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+  }
+  .token-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+  .counter {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .counter button {
+    width: 48px;
+    height: 48px;
+    font-size: 1.4rem;
+    border-radius: 10px;
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+  }
+  .counter span { font-size: 2rem; font-weight: 700; min-width: 40px; text-align: center; }
+
+  /* Grid view */
+  .grid-container {
+    display: none;
+    position: relative;
+    height: calc(100dvh - 120px);
+    overflow: hidden;
+  }
+  .grid-pages {
+    display: flex;
+    height: 100%;
+    transition: transform 0.3s ease;
+  }
+  .grid-page {
+    min-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 12px;
+    align-content: start;
+  }
+  .grid-item, .add-slot {
+    background: #161622;
+    border-radius: 12px;
+    border: 1px solid #2a2a40;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px;
+    box-sizing: border-box;
+  }
+  .add-slot {
+    border: 2px dashed #444;
+    justify-content: center;
+    color: #888;
+    font-size: 2rem;
+    cursor: pointer;
+    background: transparent;
+  }
+  .grid-item img {
+    width: 100%;
+    max-width: 140px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .grid-item .token-name { font-size: 0.85rem; margin-bottom: 6px; }
+  .grid-item .counter { justify-content: center; }
+  .grid-item .counter button { width: 36px; height: 36px; font-size: 1.1rem; }
+  .grid-item .counter span { font-size: 1.4rem; }
+  .page-arrow {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 1.4rem;
+    z-index: 20;
+    opacity: 0.9;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .page-arrow.left { right: auto; left: 6px; }
+  .bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 16px;
+    z-index: 15;
+  }
+  .bottom-nav button {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #2c2c42;
+    color: #eee;
+    border: none;
+    font-size: 1.4rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .bottom-nav button:active { background: #3a3a55; }
+
+  .add-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed #444;
+    border-radius: 12px;
+    color: #888;
+    font-size: 2rem;
+    cursor: pointer;
+  }
+  .swipe-view .add-slot {
+    width: 220px;
+    height: 308px;
+    background: transparent;
+    border: 2px dashed #444;
+  }
+  .delete-btn {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    background: rgba(0,0,0,0.75);
+    color: #fff;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    z-index: 2;
+    line-height: 1;
+  }
+  .grid-item .delete-btn {
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.9rem;
+  }
+  .grid-item, .token-slide { position: relative; }
+
+  .fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #1e7a4f;
+    color: white;
+    font-size: 1.8rem;
+    border: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    z-index: 10;
+  }
+
+  /* Modals */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal[style*="flex"] {
+    display: flex !important;
+  }
+  .modal-content {
+    background: #1e1e2e;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 400px;
+    max-height: 80dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-header {
+    padding: 16px;
+    border-bottom: 1px solid #333;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-header button {
+    background: #2c2c42;
+    border: none;
+    color: #ccc;
+    font-size: 1.2rem;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .modal-header button:active { background: #3a3a55; }
+  .modal-body { overflow-y: auto; flex: 1; padding: 12px; }
+  .search-box {
+    width: 100%;
+    padding: 10px 12px 10px 36px;
+    margin-bottom: 10px;
+    background: #2c2c42 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23888' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E") no-repeat 12px center;
+    border: none;
+    border-radius: 8px;
+    color: #eee;
+    font-size: 1rem;
+  }
+  .search-box::placeholder { color: #888; }
+  #token-list button {
+    display: block !important;
+    width: 100% !important;
+    text-align: left;
+    padding: 12px 14px;
+    background: #2c2c42;
+    border: none;
+    color: #eee;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    box-sizing: border-box;
+  }
+  #token-list button:active { background: #3a3a55; }
+  .image-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .image-grid img {
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+  }
+  .bottom-actions {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px 20px;
+    justify-content: center;
+  }
+  .bottom-actions button {
+    background: #b33;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<div class="logo-space">
+  <div class="logo-title"><span>Token</span>&nbsp;<span>Tracker</span></div>
+  <button class="install-btn" id="install-btn" onclick="installApp()">Install</button>
+</div>
+<div class="top-bar">
+  <button class="view-toggle" id="view-toggle" onclick="toggleView()">Change View</button>
+  <div>
+    <button onclick="confirmNewGame()">New Game</button>
+  </div>
+</div>
+
+<div id="swipe-view" class="swipe-view"></div>
+<div id="grid-container" class="grid-container">
+  <div id="grid-pages" class="grid-pages"></div>
+</div>
+<button class="page-arrow" id="next-page" onclick="nextPage()">›</button>
+<button class="page-arrow left" id="prev-page" onclick="prevPage()" style="display:none;">‹</button>
+<div class="bottom-nav" id="bottom-nav">
+  <button onclick="prevPage()">‹</button>
+  <button onclick="nextPage()">›</button>
+</div>
+
+<button class="fab" id="fab" onclick="openTokenPicker()">+</button>
+
+<div class="modal" id="token-modal">
+  <div class="modal-content">
+    <div class="modal-header">Select Token <button onclick="closeModal()">×</button></div>
+    <input class="search-box" id="token-search" placeholder="Search" oninput="filterTokens()">
+    <div class="modal-body" id="token-list"></div>
+  </div>
+</div>
+
+<div class="modal" id="zoom-modal">
+  <div class="modal-content" style="max-width:90%;background:transparent;box-shadow:none;">
+    <div style="text-align:right;margin-bottom:8px;">
+      <button onclick="closeZoom()" style="background:#2c2c42;color:#eee;border:none;width:32px;height:32px;border-radius:6px;font-size:1.2rem;">×</button>
+    </div>
+    <img id="zoom-img" style="width:100%;border-radius:12px;" alt="">
+  </div>
+</div>
+
+<div class="modal" id="image-modal">
+  <div class="modal-content">
+    <div class="modal-header">Select Image <button onclick="closeModal()">✕</button></div>
+    <div class="modal-body"><div class="image-grid" id="image-grid"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="confirm-modal">
+  <div class="modal-content" style="max-width:320px;text-align:center;">
+    <div class="modal-header" style="justify-content:center;border:none;padding-bottom:8px;">
+      <span id="confirm-text"></span>
+    </div>
+    <div style="display:flex;gap:12px;padding:16px;justify-content:center;">
+      <button id="confirm-yes" class="confirm-yes" style="padding:10px 24px;border-radius:8px;border:none;color:#fff;font-weight:600;">Yes</button>
+      <button onclick="closeConfirm()" style="padding:10px 24px;border-radius:8px;border:none;background:#2c2c42;color:#eee;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let tokens = [];
+let currentView = 'swipe';
+let selectedName = '';
+let gridPage = 0;
+let allTokenNames = [];
+
+function load() {
+  const saved = localStorage.getItem('allTokenCounting');
+  if (saved) tokens = JSON.parse(saved);
+  render();
+}
+function save() {
+  localStorage.setItem('allTokenCounting', JSON.stringify(tokens));
+}
+
+function render() {
+  const swipe = document.getElementById('swipe-view');
+  const pages = document.getElementById('grid-pages');
+  swipe.innerHTML = '';
+  pages.innerHTML = '';
+
+  const perPage = 4;
+  const totalPages = Math.max(1, Math.ceil(tokens.length / perPage));
+
+  if (tokens.length === 0) {
+    swipe.innerHTML = '<div class="token-slide"><div class="add-slot" onclick="event.stopPropagation(); openTokenPicker()">+</div></div>';
+    const emptySlide = document.createElement('div');
+    emptySlide.className = 'token-slide';
+    emptySlide.innerHTML = '<div class="add-slot" onclick="event.stopPropagation(); openTokenPicker()">+</div>';
+    swipe.appendChild(emptySlide);
+  } else {
+    tokens.forEach((t, i) => {
+      const slide = document.createElement('div');
+      slide.className = 'token-slide';
+      slide.innerHTML = `
+        <button class="delete-btn" onclick="confirmDelete(${i})">×</button>
+        <img src="${t.image}" alt="${t.name}">
+        <div class="token-name">${t.name}</div>
+        <div class="counter">
+          <button onclick="changeCount(${i}, -1)">−</button>
+          <span>${t.count}</span>
+          <button onclick="changeCount(${i}, 1)">+</button>
+        </div>
+      `;
+      swipe.appendChild(slide);
+    });
+    const slidesNeeded = Math.max(2, tokens.length + 1);
+    while (swipe.children.length < slidesNeeded) {
+      const emptySlide = document.createElement('div');
+      emptySlide.className = 'token-slide';
+      emptySlide.innerHTML = '<div class="add-slot" onclick="event.stopPropagation(); openTokenPicker()">+</div>';
+      swipe.appendChild(emptySlide);
+    }
+  }
+
+  // Always create at least 2 grid pages
+  const pagesNeeded = Math.max(2, Math.ceil(tokens.length / 4) + (tokens.length % 4 === 0 && tokens.length > 0 ? 1 : 0));
+  for (let p = 0; p < pagesNeeded; p++) {
+    const page = document.createElement('div');
+    page.className = 'grid-page';
+    const start = p * 4;
+    const slice = tokens.slice(start, start + 4);
+    slice.forEach((t, idx) => {
+      const i = start + idx;
+      const item = document.createElement('div');
+      item.className = 'grid-item';
+      item.innerHTML = `
+        <button class="delete-btn" onclick="confirmDelete(${i})">×</button>
+        <img src="${t.image}" alt="${t.name}" onclick="event.stopPropagation(); zoomCard('${t.image}')">
+        <div class="token-name">${t.name}</div>
+        <div class="counter">
+          <button onclick="changeCount(${i}, -1)">−</button>
+          <span>${t.count}</span>
+          <button onclick="changeCount(${i}, 1)">+</button>
+        </div>
+      `;
+      page.appendChild(item);
+    });
+    while (page.children.length < 4) {
+      const slot = document.createElement('div');
+      slot.className = 'add-slot';
+      slot.onclick = (e) => { e.stopPropagation(); openTokenPicker(); };
+      slot.textContent = '+';
+      page.appendChild(slot);
+    }
+    pages.appendChild(page);
+  }
+
+  document.getElementById('swipe-view').style.display = currentView === 'swipe' ? 'flex' : 'none';
+  document.getElementById('grid-container').style.display = currentView === 'grid' ? 'block' : 'none';
+  document.getElementById('fab').style.display = 'none';
+  document.getElementById('view-toggle').textContent = 'Change View';
+
+  updateGridArrows();
+  pages.style.transform = `translateX(-${gridPage * 100}%)`;
+}
+
+function updateGridArrows() {
+  let totalPages;
+  if (currentView === 'swipe') {
+    totalPages = Math.max(2, tokens.length + 1);
+  } else {
+    const needed = Math.max(2, Math.ceil(tokens.length / 4) + (tokens.length % 4 === 0 && tokens.length > 0 ? 1 : 0));
+    totalPages = needed;
+  }
+  const canGoNext = gridPage < totalPages - 1;
+  document.getElementById('next-page').style.display = (currentView === 'swipe' && canGoNext) ? 'block' : 'none';
+  document.getElementById('prev-page').style.display = (currentView === 'swipe' && gridPage > 0) ? 'block' : 'none';
+  const bottomNav = document.getElementById('bottom-nav');
+  if (bottomNav) {
+    bottomNav.style.display = totalPages > 1 ? 'flex' : 'none';
+    bottomNav.querySelector('button:first-child').style.display = gridPage > 0 ? 'block' : 'none';
+    bottomNav.querySelector('button:last-child').style.display = canGoNext ? 'block' : 'none';
+  }
+  document.getElementById('next-page').style.display = 'none';
+  document.getElementById('prev-page').style.display = 'none';
+}
+
+function nextPage() {
+  let totalPages;
+  if (currentView === 'swipe') {
+    totalPages = Math.max(2, tokens.length + 1);
+  } else {
+    totalPages = Math.max(2, Math.ceil(tokens.length / 4) + (tokens.length % 4 === 0 && tokens.length > 0 ? 1 : 0));
+  }
+  if (gridPage < totalPages - 1) {
+    gridPage++;
+    if (currentView === 'grid') {
+      document.getElementById('grid-pages').style.transform = `translateX(-${gridPage * 100}%)`;
+    } else {
+      document.getElementById('swipe-view').scrollTo({ left: gridPage * window.innerWidth, behavior: 'smooth' });
+    }
+    updateGridArrows();
+  }
+}
+function prevPage() {
+  if (gridPage > 0) {
+    gridPage--;
+    if (currentView === 'grid') {
+      document.getElementById('grid-pages').style.transform = `translateX(-${gridPage * 100}%)`;
+    } else {
+      document.getElementById('swipe-view').scrollTo({ left: gridPage * window.innerWidth, behavior: 'smooth' });
+    }
+    updateGridArrows();
+  }
+}
+
+function changeCount(i, delta) {
+  tokens[i].count = Math.max(0, tokens[i].count + delta);
+  save();
+  render();
+}
+
+function toggleView() {
+  currentView = currentView === 'swipe' ? 'grid' : 'swipe';
+  gridPage = 0;
+  render();
+}
+
+let confirmCallback = null;
+
+function showConfirm(message, callback) {
+  document.getElementById('confirm-text').textContent = message;
+  confirmCallback = callback;
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+function closeConfirm() {
+  document.getElementById('confirm-modal').style.display = 'none';
+  confirmCallback = null;
+}
+document.getElementById('confirm-yes').onclick = () => {
+  if (confirmCallback) confirmCallback();
+  closeConfirm();
+};
+
+function confirmDelete(i) {
+  showConfirm('Delete This Token?', () => {
+    tokens.splice(i, 1);
+    save();
+    render();
+  });
+}
+
+function confirmNewGame() {
+  showConfirm('Delete All Tokens?', () => {
+    tokens = [];
+    save();
+    render();
+  });
+}
+
+async function openTokenPicker() {
+  const list = document.getElementById('token-list');
+  const search = document.getElementById('token-search');
+  search.value = '';
+  list.innerHTML = '<p style="text-align:center;color:#888;padding:20px;">Loading tokens...</p>';
+  document.getElementById('token-modal').style.display = 'flex';
+
+  try {
+    await loadAllTokens();
+    renderTokenList(allTokenNames);
+  } catch (e) {
+    list.innerHTML = '<p>Failed to load tokens. Check connection.</p>';
+  }
+}
+
+async function loadAllTokens() {
+  if (allTokenNames.length > 0) return;
+  let url = 'https://api.scryfall.com/cards/search?q=t:token&unique=cards&order=name';
+  const names = new Set();
+  while (url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    data.data.forEach(c => {
+      if (c.name && !c.name.includes('//')) names.add(c.name);
+    });
+    url = data.has_more ? data.next_page : null;
+  }
+  allTokenNames = [...names].sort();
+}
+
+function filterTokens() {
+  const q = document.getElementById('token-search').value.toLowerCase();
+  const filtered = allTokenNames.filter(n => n.toLowerCase().startsWith(q));
+  renderTokenList(filtered);
+}
+
+function renderTokenList(names) {
+  const list = document.getElementById('token-list');
+  list.innerHTML = '';
+  names.forEach(name => {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    btn.onclick = () => selectTokenName(name);
+    list.appendChild(btn);
+  });
+}
+
+async function selectTokenName(name) {
+  selectedName = name;
+  document.getElementById('token-modal').style.display = 'none';
+  const grid = document.getElementById('image-grid');
+  grid.innerHTML = '<p>Loading images...</p>';
+  document.getElementById('image-modal').style.display = 'flex';
+
+  try {
+    const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}" t:token&unique=art`);
+    const data = await res.json();
+    grid.innerHTML = '';
+    data.data.forEach(card => {
+      const imgUrl = card.image_uris?.normal || card.card_faces?.[0]?.image_uris?.normal;
+      if (imgUrl) {
+        const img = document.createElement('img');
+        img.src = imgUrl;
+        img.onclick = () => addToken(name, imgUrl);
+        grid.appendChild(img);
+      }
+    });
+  } catch (e) {
+    grid.innerHTML = '<p>Failed to load images.</p>';
+  }
+}
+
+function addToken(name, image) {
+  tokens.push({ name, image, count: 0 });
+  save();
+  closeModal();
+  const perPage = currentView === 'grid' ? 4 : 1;
+  gridPage = Math.floor((tokens.length - 1) / perPage);
+  render();
+}
+
+function zoomCard(src) {
+  document.getElementById('zoom-img').src = src;
+  document.getElementById('zoom-modal').style.display = 'flex';
+}
+function closeZoom() {
+  document.getElementById('zoom-modal').style.display = 'none';
+}
+function closeModal() {
+  document.getElementById('token-modal').style.display = 'none';
+  document.getElementById('image-modal').style.display = 'none';
+}
+
+// PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-btn').style.display = 'block';
+});
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+  } else {
+    alert('On iPhone: tap Share, then "Add to Home Screen".\nOn Android: use the browser menu to install.');
+  }
+}
+
+load();
+
+// Grid swipe support
+let touchStartX = 0;
+const gridContainer = document.getElementById('grid-container');
+if (gridContainer) {
+  gridContainer.addEventListener('touchstart', e => {
+    touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+  gridContainer.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 50) {
+      if (dx < 0) nextPage();
+      else prevPage();
+    }
+  }, { passive: true });
+}
+</script>
+</body>
+</html>

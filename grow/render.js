@@ -111,7 +111,7 @@
     const w = (maxX - minX + 1) * L.cell + L.cell * 0.24;
     const h = (maxY - minY + 1) * L.cell + L.cell * 0.24;
     roundRect(ctx, x, y, w, h, L.cell * 0.28);
-    ctx.fillStyle = "rgba(18, 92, 40, 0.45)";
+    ctx.fillStyle = "#2eae52";
     ctx.fill();
     ctx.strokeStyle = "rgba(190, 255, 80, 0.35)";
     ctx.stroke();

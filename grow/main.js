@@ -6,8 +6,6 @@
   const LEVELS = window.GROW_LEVELS.map(function (def) { return E.prepare(def); });
   const SAVE_KEY = "grow.save.v1";
   const DIRS = ["N", "E", "S", "W"];
-  const DIR_NAME = { N: "North", E: "East", S: "South", W: "West" };
-
   const $ = function (id) { return document.getElementById(id); };
   let save = loadSave();
   let screen = "title";
@@ -22,21 +20,28 @@
   let coachOn = false;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PRAISE = [
-    "You filled it.",
-    "You got the drop.",
-    "You went around the rock.",
-    "The side bed filled too.",
-    "The seed pushed it one more.",
-    "You got through the long one."
+    "Yeah, that's the shape.",
+    "And you got the drop.",
+    "Nice way around the rock.",
+    "Flower took the side bed.",
+    "That seed really helped.",
+    "Long one. You did it."
   ];
   const NEXT = [
     "Next is Dew Path. It grows 1, then 1, then 2.",
-    "Next is Iron Trellis. A rock blocks one square.",
+    "Next is Iron Trellis. There's a rock in the way.",
     "Next is Side Blossom. A flower fills an extra bed.",
     "Next is Sunseed Bend. A seed makes one grow longer.",
-    "Next is Heartvine. Hard. One bed at a time, but bigger.",
-    "Vine House is done. Orchid, Thorn, and Moss aren't in the game yet."
+    "Next is Heartvine. Hard one. One bed at a time, but bigger.",
+    "Vine House is done. Orchid, thorn, and moss come after this."
   ];
+  const GIFT = {
+    secondChance: "Second Chance. One more undo.",
+    lantern: "Lantern. It shows a safe direction.",
+    barkshield: "Barkshield. It blocks one bad grow.",
+    moonpass: "Moonpass. One try that doesn't spend credits.",
+    pocketDew: "Pocket Dew. Adds 1 credit when you use it."
+  };
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -179,7 +184,7 @@
       name.textContent = lv.name;
       const meta = document.createElement("span");
       const costBit = creditWord(lv.cost);
-      if (!open) meta.textContent = lv.hard ? "Hard" : "Finish the one before";
+      if (!open) meta.textContent = (lv.hard ? "Hard, after " : "After ") + LEVELS[i - 1].name;
       else meta.textContent = lv.hard ? ("Hard · " + costBit) : costBit;
       left.appendChild(name);
       left.appendChild(meta);
@@ -222,7 +227,7 @@
     facts.innerHTML = "";
     [
       "Costs " + creditWord(lv.cost),
-      first ? ("First clear: +" + lv.reward + " credits") : ("Finish and you get " + creditWord(lv.cost) + " back"),
+      first ? ("First time you finish: +" + lv.reward + " credits") : ("Finish and you get " + creditWord(lv.cost) + " back"),
       lawLine(lv),
       bonusWords(lv),
     ].forEach(function (text) {
@@ -234,9 +239,9 @@
     });
     const arms = $("prep-arms");
     arms.innerHTML = "";
-    addSwitch(arms, "undo", "Extra undo", "One more undo this try", save.perks.secondChance);
-    addSwitch(arms, "shield", "Shield", "Blocks one bad grow", save.perks.barkshield);
-    addSwitch(arms, "moonpass", "Free try", "Don't spend credits", save.perks.moonpass);
+    addSwitch(arms, "undo", "Second Chance", "One more undo this try", save.perks.secondChance);
+    addSwitch(arms, "shield", "Barkshield", "Stops one bad grow", save.perks.barkshield);
+    addSwitch(arms, "moonpass", "Moonpass", "This try doesn't spend credits", save.perks.moonpass);
     const wait = $("prep-wait");
     Econ.reconcile(save);
     const free = armed.moonpass && save.perks.moonpass > 0;
@@ -247,7 +252,7 @@
       const ms = Econ.msToNext(save);
       wait.textContent = "Need " + creditWord(lv.cost) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".";
     } else {
-      wait.textContent = "Go back before you grow and these credits come back.";
+      wait.textContent = "Back out before you grow and you get the credits back.";
     }
   }
 
@@ -308,7 +313,7 @@
     persist();
     window.GrowAudio.resume();
     show("play");
-    say(lv.name + ". Tap a direction to preview.");
+    say(lv.name + ". Tap an arrow to see where it grows.");
   }
 
   function refundUnused() {
@@ -345,7 +350,7 @@
     }
     openSheet({
       title: "Leave?",
-      html: "<p>The credits for this try stay spent. An unused extra undo or shield comes back.</p>",
+      html: "<p>You already spent the credits. If you didn't use Second Chance or Barkshield, you get it back.</p>",
       dismiss: true,
       actions: [
         { label: "Leave", primary: true, run: function () {
@@ -384,8 +389,8 @@
     const lanternOn = save.unlocked.lantern || save.perks.lantern > 0;
     $("btn-lantern").hidden = !lanternOn;
     $("btn-lantern").disabled = busy() || attempt.status !== "play" || save.perks.lantern < 1;
-    $("btn-lantern").textContent = "Hint · " + save.perks.lantern;
-    $("shield-line").textContent = attempt.shield > 0 ? "Shield is on" : "";
+    $("btn-lantern").textContent = "Lantern · " + save.perks.lantern;
+    $("shield-line").textContent = attempt.shield > 0 ? "Barkshield is on" : "";
     $("coach").hidden = !(coachOn && attempt.status === "play" && !selectedDir && attempt.moves === 0);
     DIRS.forEach(function (d) {
       const btn = $("dir-" + d);
@@ -422,19 +427,18 @@
     if (attempt && attempt.status !== "play") return $("note").textContent;
     if (coachOn && !selectedDir) return "";
     if (!selectedDir) return "Tap an arrow, then Grow.";
-    const name = DIR_NAME[selectedDir];
-    if (!preview) return name;
+    if (!preview) return "Tap an arrow, then Grow.";
     if (!preview.ok) {
-      if (preview.fail === "stone") return "That hits the rock.";
-      if (preview.fail === "vine") return "Already grown there.";
-      return "That goes off the bed.";
+      if (preview.fail === "stone") return "Hits the rock.";
+      if (preview.fail === "vine") return "Runs into the vine.";
+      return "Runs off the bed.";
     }
-    let line = name + ". " + preview.cells.length + (preview.cells.length === 1 ? " bed." : " beds.");
-    if (preview.burst) line += " The seed adds 1 more.";
-    if (preview.extras && preview.extras.length) line += " The flower fills the pink bed too.";
-    if (preview.dew && preview.dew.length) line += " You pick up 1 credit.";
-    if (preview.win) return line + " That finishes it.";
-    if (preview.deadEnd) return line + " Then you can't reach the rest.";
+    let line = preview.cells.length === 1 ? "Moves 1 bed." : ("Moves " + preview.cells.length + " beds.");
+    if (preview.burst) line += " Seed adds another.";
+    if (preview.extras && preview.extras.length) line += " Flower fills the pink one too.";
+    if (preview.dew && preview.dew.length) line += " Picks up 1 credit.";
+    if (preview.win) return line + " That clears the bed.";
+    if (preview.deadEnd) return line + " Then you're stuck.";
     return line;
   }
 
@@ -454,8 +458,8 @@
       if (attempt.shield > 0) {
         attempt.shield = 0;
         window.GrowAudio.shield();
-        $("note").textContent = "Shield caught that. It's used up.";
-        say("Shield used.");
+        $("note").textContent = "Barkshield caught that.";
+        say("Barkshield caught that.");
         persist();
         updatePlay();
         return;
@@ -524,7 +528,7 @@
     hist[hist.length - 1].dewIds = ids;
     const gained = Econ.syncUnlocks(save);
     if (gained.indexOf("pocketDew") >= 0) {
-      say("You got a spare credit.");
+      say("You got Pocket Dew. It adds 1 credit when you use it.");
     }
   }
 
@@ -541,7 +545,7 @@
 
   function celebrate() {
     attempt.status = "won";
-    $("note").textContent = PRAISE[index] || "You filled it.";
+    $("note").textContent = PRAISE[index] || "Yeah, that's the shape.";
     window.GrowAudio.win();
     anim = {
       kind: "win",
@@ -566,11 +570,11 @@
       Econ.addCredits(save, 6);
       save.perks.moonpass += 1;
       save.perks.barkshield += 1;
-      houseLine = "<p>+6 credits for the house. You also get a free try and a shield.</p>";
+      houseLine = "<p>+6 credits for the house. Moonpass is a free try. Barkshield blocks one bad grow.</p>";
     }
     const awakened = Econ.syncUnlocks(save);
     const awake = awakened.length
-      ? "<p>New: " + esc(awakened.map(function (id) { return Econ.PERKS[id].name; }).join(", ")) + ".</p>"
+      ? "<p>New: " + esc(awakened.map(function (id) { return GIFT[id] || Econ.PERKS[id].name; }).join(" ")) + "</p>"
       : "";
     const rewardLine = first
       ? ("+" + lv.reward + " credits. " + doneCount + " of " + LEVELS.length + " done.")
@@ -629,7 +633,7 @@
     const cost = level().cost;
     const actions = [];
     if (save.perks.pocketDew > 0) {
-      actions.push({ label: "Use spare credit", primary: true, run: function () {
+      actions.push({ label: "Use Pocket Dew", primary: true, run: function () {
         save.perks.pocketDew -= 1;
         Econ.addCredits(save, 1);
         persist();
@@ -644,7 +648,7 @@
     } });
     openSheet({
       title: "Need " + creditWord(cost),
-      html: "<p>You have " + save.credits + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".</p>",
+      html: "<p>You have " + creditWord(save.credits) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".</p>",
       dismiss: false,
       actions: actions,
     });
@@ -653,9 +657,10 @@
   function failTitle(rem, kind) {
     if (rem === 1) return "So close! 1 bed left";
     if (rem === 2) return "So close! 2 beds left";
-    if (kind === "stone") return "That hits the rock";
-    if (kind === "edge" || kind === "vine") return "That doesn't fit";
-    return "Stuck. " + rem + " beds left";
+    if (kind === "stone") return "Hits the rock";
+    if (kind === "vine") return "Runs into the vine";
+    if (kind === "edge") return "Runs off the bed";
+    return rem + " beds still open";
   }
 
   function failActions() {
@@ -732,8 +737,8 @@
     if (!attempt || attempt.status !== "play" || busy() || save.perks.lantern < 1) return;
     const path = E.solve(level(), posOf(level(), attempt.state));
     if (!path || !path.length) {
-      $("note").textContent = "No way to finish from here.";
-      say("No way to finish from here.");
+      $("note").textContent = "Can't finish from here.";
+      say("Can't finish from here.");
       return;
     }
     save.perks.lantern -= 1;
@@ -742,7 +747,7 @@
     if (coachOn) coachOn = false;
     persist();
     window.GrowAudio.ui();
-    say("Hint says " + DIR_NAME[path[0]] + ".");
+    say("Lantern marked an arrow.");
     updatePlay();
   }
 
@@ -789,16 +794,16 @@
     const cards = Object.keys(Econ.PERKS).map(function (id) {
       const perk = Econ.PERKS[id];
       const owned = save.perks[id];
-      const awake = save.unlocked[id] ? "You have this" : perk.unlock;
+      const awake = save.unlocked[id] ? "Ready to use" : perk.unlock;
       return (
         "<article class='perk-card'>" +
-        "<p class='kind'>" + (perk.kind === "ease" ? "On a bed" : "Credits") + "</p>" +
+        "<p class='kind'>" + (perk.kind === "ease" ? "While you play" : "When credits are low") + "</p>" +
         "<header><h3>" + esc(perk.name) + "</h3><span>" + owned + " left</span></header>" +
         "<p>" + esc(perk.blurb) + "</p>" +
         "<p>" + esc(awake) + ".</p>" +
         "<div class='row'><button type='button' data-buy='" + id + "'" + (save.credits < perk.price ? " disabled" : "") + ">Buy for " + perk.price + " " + (perk.price === 1 ? "credit" : "credits") + "</button></div>" +
         (id === "pocketDew"
-          ? "<div class='row'><button type='button' data-use='pocketDew'" + (owned < 1 ? " disabled" : "") + ">Add 1 credit</button></div>"
+          ? "<div class='row'><button type='button' data-use='pocketDew'" + (owned < 1 ? " disabled" : "") + ">Use Pocket Dew</button></div>"
           : "") +
         "</article>"
       );
@@ -953,7 +958,7 @@
       const ms = Econ.msToNext(save);
       wait.textContent = "Need " + creditWord(lv.cost) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".";
     } else {
-      wait.textContent = "Go back before you grow and these credits come back.";
+      wait.textContent = "Back out before you grow and you get the credits back.";
     }
   }
 

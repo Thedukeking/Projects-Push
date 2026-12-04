@@ -11,38 +11,38 @@
 
   const PERKS = {
     secondChance: {
-      name: "Extra undo",
+      name: "Second Chance",
       kind: "ease",
       price: 3,
-      blurb: "One more undo on the next try. If you don't use it, you keep it.",
+      blurb: "One more undo this try. Skip it and you still have it.",
       unlock: "After First Shoot",
     },
     lantern: {
-      name: "Hint",
+      name: "Lantern",
       kind: "ease",
       price: 4,
-      blurb: "Points to a direction that can still finish this bed.",
+      blurb: "Shows one direction that can still finish the bed.",
       unlock: "After Iron Trellis",
     },
     barkshield: {
-      name: "Shield",
+      name: "Barkshield",
       kind: "ease",
       price: 4,
       blurb: "Stops one grow that would hit a rock or run off the bed.",
       unlock: "After Sunseed Bend",
     },
     moonpass: {
-      name: "Free try",
+      name: "Moonpass",
       kind: "time",
       price: 3,
       blurb: "Start a bed without spending credits.",
       unlock: "After Side Blossom",
     },
     pocketDew: {
-      name: "Spare credit",
+      name: "Pocket Dew",
       kind: "time",
       price: 1,
-      blurb: "Adds 1 credit right now, even if you have none.",
+      blurb: "Adds 1 credit right now.",
       unlock: "After you pick up 3 drops",
     },
   };

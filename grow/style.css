@@ -7,14 +7,14 @@
 }
 
 :root {
-  --bg: #07080f;
-  --ink: #f4f0e4;
-  --muted: #b7b1a3;
-  --line: rgba(226, 220, 196, 0.16);
-  --glass: rgba(14, 18, 16, 0.88);
-  --sage: #d6f5a2;
-  --dew: #8ee7ff;
-  --danger: #ff9b94;
+  --bg: #10140e;
+  --ink: #fff8e8;
+  --muted: #d9cbb0;
+  --line: rgba(255, 230, 160, 0.22);
+  --glass: rgba(18, 28, 16, 0.92);
+  --sage: #c6ff3a;
+  --dew: #3ad7ff;
+  --danger: #ff6b5a;
   --serif: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
   --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
@@ -39,8 +39,9 @@ body {
   line-height: 1.4;
   overscroll-behavior: none;
   background:
-    radial-gradient(46vh 46vh at 110% -10%, rgba(244, 236, 206, 0.18), transparent 68%),
-    radial-gradient(40vh 36vh at -20% 110%, rgba(36, 78, 48, 0.28), transparent 70%),
+    radial-gradient(42vh 42vh at 110% -10%, rgba(255, 210, 70, 0.28), transparent 68%),
+    radial-gradient(36vh 32vh at -12% 108%, rgba(255, 80, 140, 0.16), transparent 70%),
+    radial-gradient(48vh 40vh at 0% 30%, rgba(40, 160, 60, 0.22), transparent 72%),
     var(--bg);
 }
 
@@ -63,7 +64,7 @@ button, a { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 button {
   font: inherit;
   color: var(--ink);
-  background: #1a201c;
+  background: #243024;
   border: 1px solid var(--line);
   border-radius: 16px;
   min-height: 48px;
@@ -141,11 +142,12 @@ button:focus-visible, a:focus-visible {
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
-  min-width: 64px;
+  min-width: 72px;
   min-height: 48px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: #142028;
+  background: #123040;
+  border-color: rgba(58, 215, 255, 0.45);
   line-height: 1.1;
 }
 
@@ -224,7 +226,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .primary {
-  background: radial-gradient(circle at 40% 30%, #e7ffb0, #3cba4e 42%, #176b32);
+  background: radial-gradient(circle at 40% 30%, #f4ffb0, #4ad44a 42%, #128a32);
   color: #08210f;
   border: 0;
   font-weight: 700;
@@ -348,10 +350,11 @@ h2 {
   font-weight: 650;
 }
 .bead.now {
-  color: #10210f;
+  color: #143000;
   background: var(--sage);
   border-color: transparent;
   transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(198, 255, 58, 0.25);
 }
 .law { text-align: center; color: var(--muted); margin: 0; min-height: 1.3em; font-size: 0.92rem; }
 
@@ -410,8 +413,8 @@ h2 {
   font-weight: 750;
   font-size: 1rem;
   color: #08210f;
-  background: radial-gradient(circle at 40% 32%, #f3ffc8, #46c256 46%, #146b32);
-  box-shadow: 0 10px 28px rgba(70, 180, 80, 0.28);
+  background: radial-gradient(circle at 40% 32%, #f6ffb0, #5ee04a 42%, #14943a);
+  box-shadow: 0 0 0 4px rgba(198, 255, 58, 0.18), 0 10px 28px rgba(70, 200, 60, 0.4);
 }
 .grow.danger {
   color: #2a0707;
@@ -426,7 +429,34 @@ h2 {
 
 .aux { display: flex; gap: 8px; margin-top: 8px; }
 .aux button { flex: 1; min-height: 48px; }
-.shield-line { min-height: 1.2em; margin: 4px 0 0; text-align: center; color: #e7c56a; font-size: 0.9rem; }
+.shield-line { min-height: 1.2em; margin: 4px 0 0; text-align: center; color: #ffe14a; font-size: 0.9rem; }
+
+.coach {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 4px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff1b8;
+  color: #2c2208;
+  font-weight: 650;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.coach[hidden] { display: none !important; }
+.coach-arrow {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 14px solid #e4377a;
+  animation: coachbob 0.7s ease-in-out infinite;
+}
+@keyframes coachbob {
+  50% { transform: translateY(6px); }
+}
 
 .overlay {
   position: fixed;
@@ -493,4 +523,5 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .flourish path, .flourish .leaf { animation: none; stroke-dashoffset: 0; opacity: 1; }
   .bead.now { transform: none; }
+  .coach-arrow { animation: none; }
 }

@@ -10,7 +10,7 @@
     {
       id: "vine-1",
       name: "First Shoot",
-      blurb: "A young shoot steps one bed at a time.",
+      blurb: "Grows 1 bed at a time.",
       cost: 1,
       reward: 2,
       cadence: [1],
@@ -19,7 +19,7 @@
     {
       id: "vine-2",
       name: "Dew Path",
-      blurb: "The law begins: a step, a step, then a stretch of two.",
+      blurb: "Grows 1, then 1, then 2. The blue drop is worth 1 credit.",
       cost: 1,
       reward: 3,
       cadence: [1, 1, 2],
@@ -29,7 +29,7 @@
     {
       id: "vine-3",
       name: "Iron Trellis",
-      blurb: "Iron sits in the bed. The vine breaks if it touches it.",
+      blurb: "Same grow as Dew Path. The gray rock blocks the vine.",
       cost: 2,
       reward: 4,
       cadence: [1, 1, 2],
@@ -38,7 +38,7 @@
     {
       id: "vine-4",
       name: "Side Blossom",
-      blurb: "The blossom fills the pale bed marked beside it.",
+      blurb: "The flower also fills the bed with the pink outline.",
       cost: 2,
       reward: 5,
       cadence: [1, 1, 2],
@@ -48,7 +48,7 @@
     {
       id: "vine-5",
       name: "Sunseed Bend",
-      blurb: "A sunseed adds one bed to the reach that enters it.",
+      blurb: "The gold seed makes that grow one bed longer.",
       cost: 3,
       reward: 6,
       cadence: [1, 1, 2],
@@ -61,7 +61,8 @@
     {
       id: "vine-6",
       name: "Heartvine",
-      blurb: "The heart is close work. Here the vine only steps.",
+      hard: true,
+      blurb: "Hard. Back to 1 bed at a time, and the shape is bigger.",
       cost: 3,
       reward: 7,
       cadence: [1],

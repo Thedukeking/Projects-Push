@@ -6,8 +6,6 @@
   const LEVELS = window.GROW_LEVELS.map(function (def) { return E.prepare(def); });
   const SAVE_KEY = "grow.save.v1";
   const DIRS = ["N", "E", "S", "W"];
-  const DIR_NAME = { N: "North", E: "East", S: "South", W: "West" };
-
   const $ = function (id) { return document.getElementById(id); };
   let save = loadSave();
   let screen = "title";
@@ -19,7 +17,31 @@
   let floats = [];
   let raf = 0;
   let sheetKind = null;
+  let coachOn = false;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PRAISE = [
+    "Yeah, that's the shape.",
+    "And you got the drop.",
+    "Nice way around the rock.",
+    "Flower took the side bed.",
+    "That seed really helped.",
+    "Long one. You did it."
+  ];
+  const NEXT = [
+    "Next is Dew Path. It grows 1, then 1, then 2.",
+    "Next is Iron Trellis. There's a rock in the way.",
+    "Next is Side Blossom. A flower fills an extra bed.",
+    "Next is Sunseed Bend. A seed makes one grow longer.",
+    "Next is Heartvine. Hard one. One bed at a time, but bigger.",
+    "Vine House is done. Orchid, thorn, and moss come after this."
+  ];
+  const GIFT = {
+    secondChance: "Second Chance. One more undo.",
+    lantern: "Lantern. It shows a safe direction.",
+    barkshield: "Barkshield. It blocks one bad grow.",
+    moonpass: "Moonpass. One try that doesn't spend credits.",
+    pocketDew: "Pocket Dew. Adds 1 credit when you use it."
+  };
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -31,9 +53,15 @@
     const base = Econ.defaultSave();
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return base;
+      if (!raw) {
+        base.introDone = false;
+        return base;
+      }
       const data = JSON.parse(raw);
-      if (!data || data.v !== 1) return base;
+      if (!data || data.v !== 1) {
+        base.introDone = false;
+        return base;
+      }
       ["credits", "softCap", "lastTick", "mute", "coached", "regionClaimed"].forEach(function (k) {
         if (data[k] != null) base[k] = data[k];
       });
@@ -41,7 +69,10 @@
       base.dewFound = Object.assign({}, data.dewFound || {});
       base.perks = Object.assign(base.perks, data.perks || {});
       base.unlocked = Object.assign(base.unlocked, data.unlocked || {});
-    } catch (err) { /* keep a fresh garden */ }
+      base.introDone = data.introDone == null ? true : !!data.introDone;
+    } catch (err) {
+      base.introDone = false;
+    }
     Econ.reconcile(base);
     return base;
   }
@@ -120,18 +151,21 @@
     Econ.reconcile(save);
     $("credit-count").textContent = String(save.credits);
     const wait = Econ.msToNext(save);
-    $("credit-timer").textContent = wait ? fmt(wait) : "full";
-    $("credit-pill").setAttribute("aria-label", save.credits + " credits" + (wait ? ", next in " + fmt(wait) : ", garden full"));
+    $("credit-timer").textContent = wait ? ("+1 in " + fmt(wait)) : "credits";
+    $("credit-pill").setAttribute("aria-label", save.credits + " credits" + (wait ? ", next credit in " + fmt(wait) : ", full at " + save.softCap));
     $("mute").textContent = save.mute ? "Muted" : "Sound";
     $("mute").setAttribute("aria-pressed", save.mute ? "true" : "false");
     window.GrowAudio.setMuted(!!save.mute);
   }
 
+  function creditWord(n) {
+    return n + (n === 1 ? " credit" : " credits");
+  }
+
   function lawLine(lv) {
-    if (lv.cadence.length === 1) {
-      return lv.id === "vine-1" ? "Young shoot · steps of 1" : "Steps of 1, bed by bed";
-    }
-    return "Step, step, stretch";
+    const hard = lv.hard ? "Hard. " : "";
+    if (lv.cadence.length === 1) return hard + "Each grow moves 1 bed.";
+    return hard + "Each grow moves 1, then 1, then 2.";
   }
 
   function paintRegion() {
@@ -149,13 +183,15 @@
       const name = document.createElement("strong");
       name.textContent = lv.name;
       const meta = document.createElement("span");
-      meta.textContent = open ? (lv.cost + (lv.cost === 1 ? " credit" : " credits")) : "Closed bud";
+      const costBit = creditWord(lv.cost);
+      if (!open) meta.textContent = (lv.hard ? "Hard, after " : "After ") + LEVELS[i - 1].name;
+      else meta.textContent = lv.hard ? ("Hard · " + costBit) : costBit;
       left.appendChild(name);
       left.appendChild(meta);
       btn.appendChild(left);
       const mark = document.createElement("span");
       mark.className = "mark";
-      mark.textContent = save.cleared[lv.id] ? "In bloom" : (open ? "Open" : "");
+      mark.textContent = save.cleared[lv.id] ? "Done" : "";
       btn.appendChild(mark);
       btn.addEventListener("click", function () {
         index = i;
@@ -174,9 +210,9 @@
       if (kinds.indexOf(b.kind) < 0) kinds.push(b.kind);
     });
     return kinds.map(function (k) {
-      if (k === "dew") return "Dew";
-      if (k === "branch") return "Blossom";
-      return "Sunseed";
+      if (k === "dew") return "Blue drop: +1 credit";
+      if (k === "branch") return "Flower fills the pink bed";
+      return "Gold seed adds 1 bed";
     }).join(" · ");
   }
 
@@ -190,8 +226,8 @@
     const facts = $("prep-facts");
     facts.innerHTML = "";
     [
-      lv.cost + (first ? " credits" : " to retry"),
-      first ? "+" + lv.reward + " on the first bloom" : "A bloom returns the cost",
+      "Costs " + creditWord(lv.cost),
+      first ? ("First time you finish: +" + lv.reward + " credits") : ("Finish and you get " + creditWord(lv.cost) + " back"),
       lawLine(lv),
       bonusWords(lv),
     ].forEach(function (text) {
@@ -203,22 +239,20 @@
     });
     const arms = $("prep-arms");
     arms.innerHTML = "";
-    addSwitch(arms, "undo", "Second Chance", "Extra undo", save.perks.secondChance);
-    addSwitch(arms, "shield", "Barkshield", "Catch one break", save.perks.barkshield);
-    addSwitch(arms, "moonpass", "Moonpass", "This attempt is free", save.perks.moonpass);
+    addSwitch(arms, "undo", "Second Chance", "One more undo this try", save.perks.secondChance);
+    addSwitch(arms, "shield", "Barkshield", "Stops one bad grow", save.perks.barkshield);
+    addSwitch(arms, "moonpass", "Moonpass", "This try doesn't spend credits", save.perks.moonpass);
     const wait = $("prep-wait");
     Econ.reconcile(save);
     const free = armed.moonpass && save.perks.moonpass > 0;
     const afford = free || save.credits >= lv.cost;
     $("prep-start").disabled = !afford;
-    $("prep-start").textContent = free ? "Begin free" : ("Begin · " + lv.cost);
+    $("prep-start").textContent = free ? "Start free" : ("Start for " + creditWord(lv.cost));
     if (!afford) {
       const ms = Econ.msToNext(save);
-      wait.textContent = "Next credit in " + (ms ? fmt(ms) : "a moment") + ". Pocket Dew can be used from the credit button.";
-    } else if (save.credits >= save.softCap && !free) {
-      wait.textContent = "The garden is full, so the clock is waiting. A Moonpass banks an attempt.";
+      wait.textContent = "Need " + creditWord(lv.cost) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".";
     } else {
-      wait.textContent = "Leave before the vine moves and the credits come back.";
+      wait.textContent = "Back out before you grow and you get the credits back.";
     }
   }
 
@@ -227,7 +261,7 @@
     const label = document.createElement("label");
     label.className = "switch";
     const text = document.createElement("span");
-    text.innerHTML = "<strong>" + esc(name) + "</strong><br><span class='fine'>" + esc(detail) + " · " + count + " kept</span>";
+    text.innerHTML = "<strong>" + esc(name) + "</strong><br><span class='fine'>" + esc(detail) + " · " + count + " left</span>";
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = !!armed[key];
@@ -279,7 +313,7 @@
     persist();
     window.GrowAudio.resume();
     show("play");
-    say(lv.name + ". Tap a direction to preview.");
+    say(lv.name + ". Tap an arrow to see where it grows.");
   }
 
   function refundUnused() {
@@ -315,8 +349,8 @@
       return;
     }
     openSheet({
-      title: "Leave this bed?",
-      html: "<p>Spent credits stay spent. An unused shield or extra undo comes back.</p>",
+      title: "Leave?",
+      html: "<p>You already spent the credits. If you didn't use Second Chance or Barkshield, you get it back.</p>",
       dismiss: true,
       actions: [
         { label: "Leave", primary: true, run: function () {
@@ -326,7 +360,7 @@
           closeSheet();
           show("region");
         } },
-        { label: "Keep growing", run: closeSheet },
+        { label: "Stay", run: closeSheet },
       ],
     });
   }
@@ -356,7 +390,8 @@
     $("btn-lantern").hidden = !lanternOn;
     $("btn-lantern").disabled = busy() || attempt.status !== "play" || save.perks.lantern < 1;
     $("btn-lantern").textContent = "Lantern · " + save.perks.lantern;
-    $("shield-line").textContent = attempt.shield > 0 ? "Barkshield ready" : "";
+    $("shield-line").textContent = attempt.shield > 0 ? "Barkshield is on" : "";
+    $("coach").hidden = !(coachOn && attempt.status === "play" && !selectedDir && attempt.moves === 0);
     DIRS.forEach(function (d) {
       const btn = $("dir-" + d);
       btn.setAttribute("aria-pressed", selectedDir === d ? "true" : "false");
@@ -371,15 +406,15 @@
       grow.textContent = "Grow";
     } else if (!preview.ok) {
       grow.disabled = false;
-      grow.textContent = "Breaks";
+      grow.textContent = "Hits";
       grow.classList.add("danger");
     } else if (preview.win) {
       grow.disabled = false;
-      grow.textContent = "Bloom";
+      grow.textContent = "Finish";
       grow.classList.add("bloom");
     } else if (preview.deadEnd) {
       grow.disabled = false;
-      grow.textContent = "Ends";
+      grow.textContent = "Stuck";
       grow.classList.add("warn");
     } else {
       grow.disabled = false;
@@ -390,30 +425,27 @@
 
   function noteFor(preview) {
     if (attempt && attempt.status !== "play") return $("note").textContent;
-    if (!selectedDir) {
-      return save.coached
-        ? "Tap a direction. Then tap Grow."
-        : "Tap a direction. The ghost vine is the exact reach. Then tap Grow.";
-    }
-    const name = DIR_NAME[selectedDir];
-    if (!preview) return name;
+    if (coachOn && !selectedDir) return "";
+    if (!selectedDir) return "Tap an arrow, then Grow.";
+    if (!preview) return "Tap an arrow, then Grow.";
     if (!preview.ok) {
-      if (preview.fail === "stone") return name + " meets iron. The vine would break.";
-      if (preview.fail === "vine") return "The vine is already on that bed.";
-      return name + " leaves the bed. The vine would break.";
+      if (preview.fail === "stone") return "Hits the rock.";
+      if (preview.fail === "vine") return "Runs into the vine.";
+      return "Runs off the bed.";
     }
-    let line = name + " · " + preview.cells.length + (preview.cells.length === 1 ? " bed" : " beds");
-    if (preview.burst) line += ", with a sunseed stretch";
-    if (preview.extras && preview.extras.length) line += ". The blossom fills the marked side bed";
-    if (preview.dew && preview.dew.length) line += ". Dew is on this reach";
-    if (preview.win) return line + ". This finishes the bed.";
-    if (preview.deadEnd) return line + ". After that, the vine can go no farther.";
-    return line + ".";
+    let line = preview.cells.length === 1 ? "Moves 1 bed." : ("Moves " + preview.cells.length + " beds.");
+    if (preview.burst) line += " Seed adds another.";
+    if (preview.extras && preview.extras.length) line += " Flower fills the pink one too.";
+    if (preview.dew && preview.dew.length) line += " Picks up 1 credit.";
+    if (preview.win) return line + " That clears the bed.";
+    if (preview.deadEnd) return line + " Then you're stuck.";
+    return line;
   }
 
   function selectDir(dir) {
     if (!attempt || attempt.status !== "play" || busy()) return;
     selectedDir = dir;
+    if (coachOn) coachOn = false;
     window.GrowAudio.ui();
     updatePlay();
   }
@@ -426,8 +458,8 @@
       if (attempt.shield > 0) {
         attempt.shield = 0;
         window.GrowAudio.shield();
-        $("note").textContent = "The barkshield takes the blow. The vine stays.";
-        say("Shield spent. The vine did not break.");
+        $("note").textContent = "Barkshield caught that.";
+        say("Barkshield caught that.");
         persist();
         updatePlay();
         return;
@@ -489,14 +521,14 @@
         save.dewFound[id] = true;
         Econ.addCredits(save, 1);
         ids.push(id);
-        floats.push({ x: d.x, y: d.y, text: "+1", t0: performance.now() });
+        floats.push({ x: d.x, y: d.y, text: "+1 credit", t0: performance.now() });
       }
     });
     const hist = attempt.state.history;
     hist[hist.length - 1].dewIds = ids;
     const gained = Econ.syncUnlocks(save);
     if (gained.indexOf("pocketDew") >= 0) {
-      say("Pocket Dew awakened.");
+      say("You got Pocket Dew. It adds 1 credit when you use it.");
     }
   }
 
@@ -513,7 +545,7 @@
 
   function celebrate() {
     attempt.status = "won";
-    $("note").textContent = "It blooms.";
+    $("note").textContent = PRAISE[index] || "Yeah, that's the shape.";
     window.GrowAudio.win();
     anim = {
       kind: "win",
@@ -527,105 +559,141 @@
   function showWin() {
     const lv = level();
     const first = !save.cleared[lv.id];
+    const doneCount = Object.keys(save.cleared).length + (first ? 1 : 0);
     refundUnused();
     save.cleared[lv.id] = true;
     Econ.addCredits(save, first ? lv.reward : lv.cost);
-    let regionNote = "";
+    let houseLine = "";
     if (lv.id === "vine-6" && !save.regionClaimed) {
       save.regionClaimed = true;
       save.softCap = 12;
       Econ.addCredits(save, 6);
       save.perks.moonpass += 1;
       save.perks.barkshield += 1;
-      regionNote = "<p>The Vine House is yours. +6 credits, a Moonpass, and a Barkshield. Orchid, Thorn, and Moss stay dark beyond the glass.</p>";
+      houseLine = "<p>+6 credits for the house. Moonpass is a free try. Barkshield blocks one bad grow.</p>";
     }
     const awakened = Econ.syncUnlocks(save);
     const awake = awakened.length
-      ? "<p>Awakened: " + esc(awakened.map(function (id) { return Econ.PERKS[id].name; }).join(", ")) + ".</p>"
+      ? "<p>New: " + esc(awakened.map(function (id) { return GIFT[id] || Econ.PERKS[id].name; }).join(" ")) + "</p>"
       : "";
     const rewardLine = first
-      ? "+" + lv.reward + " credits for the first bloom."
-      : "The attempt's credits return.";
+      ? ("+" + lv.reward + " credits. " + doneCount + " of " + LEVELS.length + " done.")
+      : (creditWord(lv.cost) + " back. You already cleared this one.");
     persist();
     updatePill();
-    say(lv.name + " blooms. " + rewardLine);
+    say(lv.name + " done. " + NEXT[index]);
+    const last = index >= LEVELS.length - 1;
+    const nxt = last ? null : LEVELS[index + 1];
     openSheet({
-      title: lv.name + " blooms",
-      html: "<p>" + esc(rewardLine) + "</p>" + regionNote + awake,
+      title: lv.name + " done",
+      html: "<p>" + esc(rewardLine) + "</p><p>" + esc(NEXT[index]) + "</p>" + houseLine + awake,
       dismiss: false,
-      actions: lv.id === "vine-6"
-        ? [{ label: "See the houses", primary: true, run: function () { closeSheet(); attempt = null; show("region"); } }]
+      actions: last
+        ? [{ label: "Back to beds", primary: true, run: function () { closeSheet(); attempt = null; show("region"); } }]
         : [
-          { label: "Next bed", primary: true, run: function () {
-            closeSheet();
-            attempt = null;
-            if (index < LEVELS.length - 1) { index += 1; show("prepare"); }
-            else show("region");
-          } },
-          { label: "The house", run: function () { closeSheet(); attempt = null; show("region"); } },
+          { label: nxt.name + " · " + creditWord(nxt.cost), primary: true, run: goNext },
+          { label: "Back to beds", run: function () { closeSheet(); attempt = null; show("region"); } },
         ],
     });
   }
 
-  function loseBoxed(rem) {
-    attempt.status = "lost";
-    window.GrowAudio.fail();
-    const close = rem === 1 ? "One bed from bloom." : rem === 2 ? "Two beds from bloom." : rem + " beds still pale.";
-    say(close);
-    const actions = [];
-    if (attempt.state.undosLeft > 0 && attempt.state.history.length) {
-      actions.push({ label: "Curl back", primary: true, run: function () { closeSheet(); doUndo(); } });
+  function goNext() {
+    closeSheet();
+    refundUnused();
+    attempt = null;
+    if (index >= LEVELS.length - 1) { show("region"); return; }
+    index += 1;
+    armed = { undo: false, shield: false, moonpass: false };
+    Econ.reconcile(save);
+    if (save.credits < level().cost) {
+      showNeedCredits();
+      return;
     }
-    actions.push({ label: "Try again", primary: actions.length === 0, run: function () {
-      refundUnused();
-      persist();
+    begin();
+  }
+
+  function tryAgain() {
+    const cost = level().cost;
+    refundUnused();
+    closeSheet();
+    attempt = null;
+    armed = { undo: false, shield: false, moonpass: false };
+    Econ.reconcile(save);
+    persist();
+    if (save.credits < cost) {
+      showNeedCredits();
+      return;
+    }
+    begin();
+  }
+
+  function showNeedCredits() {
+    Econ.reconcile(save);
+    const ms = Econ.msToNext(save);
+    const cost = level().cost;
+    const actions = [];
+    if (save.perks.pocketDew > 0) {
+      actions.push({ label: "Use Pocket Dew", primary: true, run: function () {
+        save.perks.pocketDew -= 1;
+        Econ.addCredits(save, 1);
+        persist();
+        closeSheet();
+        if (save.credits >= level().cost) begin();
+        else showNeedCredits();
+      } });
+    }
+    actions.push({ label: "Back to beds", primary: actions.length === 0, run: function () {
       closeSheet();
-      attempt = null;
-      show("prepare");
+      show("region");
     } });
-    actions.push({ label: "Leave", run: function () {
+    openSheet({
+      title: "Need " + creditWord(cost),
+      html: "<p>You have " + creditWord(save.credits) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".</p>",
+      dismiss: false,
+      actions: actions,
+    });
+  }
+
+  function failTitle(rem, kind) {
+    if (rem === 1) return "So close! 1 bed left";
+    if (rem === 2) return "So close! 2 beds left";
+    if (kind === "stone") return "Hits the rock";
+    if (kind === "vine") return "Runs into the vine";
+    if (kind === "edge") return "Runs off the bed";
+    return rem + " beds still open";
+  }
+
+  function failActions() {
+    const actions = [];
+    if (attempt && attempt.state.undosLeft > 0 && attempt.state.history.length) {
+      actions.push({ label: "Undo", primary: true, run: function () { closeSheet(); doUndo(); } });
+    }
+    actions.push({ label: "Try again · " + creditWord(level().cost), primary: actions.length === 0, run: tryAgain });
+    actions.push({ label: "Back to beds", run: function () {
       refundUnused();
       persist();
       closeSheet();
       attempt = null;
       show("region");
     } });
-    openSheet({
-      title: "It stalls",
-      html: "<p>" + esc(close) + "</p><p>The beds were visible the whole time.</p>",
-      dismiss: false,
-      actions: actions,
-    });
+    return actions;
+  }
+
+  function loseBoxed(rem) {
+    attempt.status = "lost";
+    window.GrowAudio.fail();
+    const title = failTitle(rem, "box");
+    say(title);
+    openSheet({ title: title, html: "", dismiss: false, actions: failActions() });
     updatePlay();
   }
 
-  function loseBreak() {
+  function loseBreak(sim) {
     attempt.status = "lost";
-    const pos = posOf(level(), attempt.state);
-    const rem = E.remaining(level(), pos);
-    const close = rem <= 2 ? (rem === 1 ? "One bed from bloom." : "Two beds from bloom.") : "The vine breaks.";
-    say(close);
-    openSheet({
-      title: "It breaks",
-      html: "<p>" + esc(close) + "</p>",
-      dismiss: false,
-      actions: [
-        { label: "Try again", primary: true, run: function () {
-          refundUnused();
-          persist();
-          closeSheet();
-          attempt = null;
-          show("prepare");
-        } },
-        { label: "Leave", run: function () {
-          refundUnused();
-          persist();
-          closeSheet();
-          attempt = null;
-          show("region");
-        } },
-      ],
-    });
+    const rem = E.remaining(level(), posOf(level(), attempt.state));
+    const title = failTitle(rem, sim && sim.fail);
+    say(title);
+    openSheet({ title: title, html: "", dismiss: false, actions: failActions() });
     updatePlay();
   }
 
@@ -661,7 +729,7 @@
       dur: reduced ? 1 : 260,
     };
     persist();
-    say("Curled back.");
+    say("Undone.");
     updatePlay();
   }
 
@@ -669,16 +737,17 @@
     if (!attempt || attempt.status !== "play" || busy() || save.perks.lantern < 1) return;
     const path = E.solve(level(), posOf(level(), attempt.state));
     if (!path || !path.length) {
-      $("note").textContent = "The lantern finds no bloom from here.";
-      say("No path remains.");
+      $("note").textContent = "Can't finish from here.";
+      say("Can't finish from here.");
       return;
     }
     save.perks.lantern -= 1;
     attempt.hintDir = path[0];
     selectedDir = path[0];
+    if (coachOn) coachOn = false;
     persist();
     window.GrowAudio.ui();
-    say("The lantern leans " + DIR_NAME[path[0]] + ".");
+    say("Lantern marked an arrow.");
     updatePlay();
   }
 
@@ -708,16 +777,15 @@
 
   function openHelp() {
     openSheet({
-      title: "How the vine grows",
+      title: "How to play",
       dismiss: true,
       html: [
-        "<p>Tap a direction. A ghost vine marks the exact beds. Tap Grow to commit. Nothing is hidden, and nothing is random.</p>",
-        "<p>The beads are the law. A young shoot steps one bed. Later: step, step, then a straight stretch of two. Heartvine only steps.</p>",
-        "<p>Fill every pale bed. Iron breaks the vine. If it can go no farther with beds still pale, it stalls. You have one undo.</p>",
-        "<p>Dew adds a credit. A blossom fills the marked neighbour. A sunseed adds one bed in the direction you were already growing.</p>",
-        "<p>Each attempt spends credits. One credit returns every 90 seconds, up to a full garden. Perks are optional. They never cost money.</p>",
+        "<p>Fill every pale bed.</p>",
+        "<p>Tap an arrow. That shows exactly where this grow goes. Then tap Grow.</p>",
+        "<p>The lit number is how many beds this grow moves, in a straight line.</p>",
+        "<p>Gray rocks block you. You get one undo.</p>",
       ].join(""),
-      actions: [{ label: "Tend the vine", primary: true, run: closeSheet }],
+      actions: [{ label: "Back", primary: true, run: closeSheet }],
     });
   }
 
@@ -726,28 +794,27 @@
     const cards = Object.keys(Econ.PERKS).map(function (id) {
       const perk = Econ.PERKS[id];
       const owned = save.perks[id];
-      const awake = save.unlocked[id] ? "Awake" : perk.unlock;
+      const awake = save.unlocked[id] ? "Ready to use" : perk.unlock;
       return (
         "<article class='perk-card'>" +
-        "<p class='kind'>" + (perk.kind === "ease" ? "Ease a bed" : "Keep growing") + "</p>" +
-        "<header><h3>" + esc(perk.name) + "</h3><span>×" + owned + "</span></header>" +
+        "<p class='kind'>" + (perk.kind === "ease" ? "While you play" : "When credits are low") + "</p>" +
+        "<header><h3>" + esc(perk.name) + "</h3><span>" + owned + " left</span></header>" +
         "<p>" + esc(perk.blurb) + "</p>" +
-        "<p>" + esc(awake) + (perk.kind === "time" ? " Best banked when the garden is already full." : "") + "</p>" +
-        "<div class='row'><span>" + perk.price + " credits</span>" +
-        "<button type='button' data-buy='" + id + "'" + (save.credits < perk.price ? " disabled" : "") + ">Buy</button></div>" +
+        "<p>" + esc(awake) + ".</p>" +
+        "<div class='row'><button type='button' data-buy='" + id + "'" + (save.credits < perk.price ? " disabled" : "") + ">Buy for " + perk.price + " " + (perk.price === 1 ? "credit" : "credits") + "</button></div>" +
         (id === "pocketDew"
-          ? "<div class='row'><span>Use now</span><button type='button' data-use='pocketDew'" + (owned < 1 ? " disabled" : "") + ">Drip +1</button></div>"
+          ? "<div class='row'><button type='button' data-use='pocketDew'" + (owned < 1 ? " disabled" : "") + ">Use Pocket Dew</button></div>"
           : "") +
         "</article>"
       );
     }).join("");
     const wait = Econ.msToNext(save);
     openSheet({
-      title: "Perks",
+      title: "Credits",
       dismiss: true,
       html: "<p>" + save.credits + " credits. " +
-        (wait ? "Next credit in " + fmt(wait) + "." : "The garden is full, so the clock waits.") +
-        " The clock fills to " + save.softCap + ". Wins can rise higher. Nothing here costs money.</p>" + cards,
+        (wait ? ("Next credit in " + fmt(wait) + ".") : ("Full at " + save.softCap + ".")) +
+        " A win can go past " + save.softCap + ".</p>" + cards,
       actions: [{ label: "Close", primary: true, run: closeSheet }],
     });
     $("sheet-body").querySelectorAll("[data-buy]").forEach(function (btn) {
@@ -885,16 +952,24 @@
     const free = armed.moonpass && save.perks.moonpass > 0;
     const afford = free || save.credits >= lv.cost;
     $("prep-start").disabled = !afford;
-    $("prep-start").textContent = free ? "Begin free" : ("Begin · " + lv.cost);
+    $("prep-start").textContent = free ? "Start free" : ("Start for " + creditWord(lv.cost));
     const wait = $("prep-wait");
     if (!afford) {
       const ms = Econ.msToNext(save);
-      wait.textContent = "Next credit in " + (ms ? fmt(ms) : "a moment") + ". Pocket Dew can be used from the credit button.";
+      wait.textContent = "Need " + creditWord(lv.cost) + ". Next credit in " + (ms ? fmt(ms) : "a moment") + ".";
     } else {
-      wait.textContent = "Leave before the vine moves and the credits come back.";
+      wait.textContent = "Back out before you grow and you get the credits back.";
     }
   }
 
   updatePill();
-  show("title");
+  if (!save.introDone) {
+    save.introDone = true;
+    coachOn = true;
+    index = 0;
+    armed = { undo: false, shield: false, moonpass: false };
+    begin();
+  } else {
+    show("title");
+  }
 })();

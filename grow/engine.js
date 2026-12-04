@@ -86,6 +86,7 @@
       blurb: def.blurb || "",
       cost: def.cost,
       reward: def.reward,
+      hard: !!def.hard,
       cadence: cadence,
       rows: rows,
       w: w,

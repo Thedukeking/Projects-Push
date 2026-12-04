@@ -1,0 +1,12 @@
+{
+  // Static site for kingdogprojects.net. The name matches the Worker
+  // "projects-push". Branch builds run `wrangler preview`, which requires
+  // a previews block; assets stay at the top level.
+  "name": "projects-push",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash"
+  },
+  "previews": {}
+}

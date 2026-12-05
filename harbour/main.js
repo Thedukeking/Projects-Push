@@ -228,7 +228,10 @@ function showTitle() {
     continueWhere.hidden = false;
     continueWhere.textContent = levelLabel(next);
   }
-  scoreEl.textContent = totalStars() + "/" + (LEVELS.length * 3);
+  const got = totalStars();
+  const maxStars = LEVELS.length * 3;
+  scoreEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.4 5.2 5.6.7-4.1 3.8 1.1 5.6L12 15.8 7 18.5l1.1-5.6L4 9.1l5.6-.7z"/></svg><span>' + got + "/" + maxStars + "</span>";
+  scoreEl.setAttribute("aria-label", got + " of " + maxStars + " stars");
   renderSwatches();
   layoutHero();
   wake();
@@ -618,11 +621,11 @@ function showWin() {
   const before = areaClear(level.area);
   const earned = hearts;
   const prev = save.stars[id] || 0;
-  if (earned === 3 && prev < 3) save.hints += 1;
   save.stars[id] = Math.max(prev, earned);
+  const just = prev === 0 && !before && areaClear(level.area);
+  if (just) save.hints += 1;
   persist();
   paintHint();
-  const just = prev === 0 && !before && areaClear(level.area);
   const area = AREAS.find((item) => item.id === level.area);
   const nextArea = AREAS[AREAS.findIndex((item) => item.id === level.area) + 1];
   overlay.classList.remove("unlock");

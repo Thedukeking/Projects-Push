@@ -363,6 +363,13 @@ body[data-area="ice"] .swatch[aria-pressed="true"] { border-color: #fff; }
   color: var(--muted);
   font-weight: 800;
 }
+.score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.score svg { width: 18px; height: 18px; fill: #e2a318; }
 .continue-where { margin-top: -4px; font-size: 15px; }
 .continue-where[hidden] { display: none !important; }
 

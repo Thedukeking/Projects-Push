@@ -21,7 +21,7 @@ export const THEMES = {
     waterTop: "#b7f3ee",
     waterMid: "#3eb4c0",
     waterBot: "#1f8ea3",
-    slip: "rgba(255,255,255,0.28)",
+    slip: "rgba(255,255,255,0.12)",
     night: false,
     plank: false,
   },
@@ -31,7 +31,7 @@ export const THEMES = {
     waterTop: "#8fd0cf",
     waterMid: "#2f8ea3",
     waterBot: "#17627a",
-    slip: "rgba(255,255,255,0.16)",
+    slip: "rgba(255,255,255,0.08)",
     night: false,
     plank: true,
   },
@@ -41,7 +41,7 @@ export const THEMES = {
     waterTop: "#24579c",
     waterMid: "#12366e",
     waterBot: "#0a1c3c",
-    slip: "rgba(214,232,255,0.12)",
+    slip: "rgba(214,232,255,0.07)",
     night: true,
     plank: false,
   },
@@ -122,22 +122,34 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function hullPath(ctx, len, cell) {
+  if (len === 1) {
+    const half = cell * 0.3;
+    const stern = -cell * 0.26;
+    const bow = cell * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(bow, 0);
+    ctx.quadraticCurveTo(cell * 0.02, -half, stern + cell * 0.1, -half * 0.72);
+    ctx.quadraticCurveTo(stern - cell * 0.14, -half * 0.18, stern, 0);
+    ctx.quadraticCurveTo(stern - cell * 0.14, half * 0.18, stern + cell * 0.1, half * 0.72);
+    ctx.quadraticCurveTo(cell * 0.02, half, bow, 0);
+    ctx.closePath();
+    return { half, stern, bow, shoulder: cell * 0.05, span: 0 };
+  }
   const span = (len - 1) * cell;
-  const back = -span - cell * 0.36;
-  const neck = -cell * 0.02;
-  const tip = cell * 0.7;
-  const w = cell * 0.34;
-  const stern = w * 0.62;
+  const half = cell * 0.38;
+  const stern = -span - cell * 0.2;
+  const bow = cell * 0.42;
+  const shoulder = bow - cell * (len === 1 ? 0.34 : 0.4);
   ctx.beginPath();
-  ctx.moveTo(back, -stern);
-  ctx.lineTo(back + cell * 0.1, -w);
-  ctx.lineTo(neck, -w * 0.92);
-  ctx.lineTo(tip, 0);
-  ctx.lineTo(neck, w * 0.92);
-  ctx.lineTo(back + cell * 0.1, w);
-  ctx.lineTo(back, stern);
+  ctx.moveTo(bow, 0);
+  ctx.quadraticCurveTo(shoulder + cell * 0.06, -half * 0.22, shoulder, -half * 0.86);
+  ctx.quadraticCurveTo((stern + shoulder) * 0.5, -half * 1.08, stern + cell * 0.22, -half * 0.72);
+  ctx.quadraticCurveTo(stern - cell * 0.18, -half * 0.15, stern + cell * 0.02, 0);
+  ctx.quadraticCurveTo(stern - cell * 0.18, half * 0.15, stern + cell * 0.22, half * 0.72);
+  ctx.quadraticCurveTo((stern + shoulder) * 0.5, half * 1.08, shoulder, half * 0.86);
+  ctx.quadraticCurveTo(shoulder + cell * 0.06, half * 0.22, bow, 0);
   ctx.closePath();
-  return w;
+  return { half, stern, bow, shoulder, span };
 }
 
 function shade(hex, amt) {
@@ -149,69 +161,100 @@ function shade(hex, amt) {
   return "rgb(" + r + "," + g + "," + b + ")";
 }
 
-function drawBoatShape(ctx, len, cell, color, frost) {
-  const w = hullPath(ctx, len, cell);
-  ctx.fillStyle = "rgba(20, 30, 40, 0.2)";
-  ctx.fill();
-
-  hullPath(ctx, len, cell);
-  const span = (len - 1) * cell;
-  const grad = ctx.createLinearGradient(0, -w, 0, w);
-  grad.addColorStop(0, shade(color, 28));
-  grad.addColorStop(0.45, color);
-  grad.addColorStop(1, shade(color, -32));
+function paintHull(ctx, len, cell, color) {
+  const geo = hullPath(ctx, len, cell);
+  const grad = ctx.createLinearGradient(0, -geo.half, 0, geo.half);
+  grad.addColorStop(0, shade(color, 36));
+  grad.addColorStop(0.42, color);
+  grad.addColorStop(1, shade(color, -38));
   ctx.fillStyle = grad;
   ctx.fill();
-
-  hullPath(ctx, len, cell);
-  ctx.lineJoin = "miter";
-  ctx.miterLimit = 2.5;
-  ctx.lineWidth = Math.max(3, cell * 0.075);
-  ctx.strokeStyle = "rgba(255,255,255,0.92)";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2.5, cell * 0.055);
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
   ctx.stroke();
-  ctx.lineWidth = Math.max(1.5, cell * 0.035);
-  ctx.strokeStyle = "rgba(16, 24, 32, 0.45)";
+  ctx.lineWidth = Math.max(1.2, cell * 0.028);
+  ctx.strokeStyle = "rgba(16, 24, 32, 0.4)";
   ctx.stroke();
+  return geo;
+}
 
-  if (len >= 2) {
-    const cabinW = cell * (len === 3 ? 0.72 : 0.46);
-    const cabinH = w * 1.05;
-    const cabinX = -span * 0.55 - cabinW * 0.2;
-    roundRect(ctx, cabinX, -cabinH / 2, cabinW, cabinH, cell * 0.1);
-    ctx.fillStyle = "#fffaf4";
+function windowDot(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.fillStyle = "#1d3e66";
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBoatShape(ctx, len, cell, color, frost, flash) {
+  const geo = paintHull(ctx, len, cell, color);
+  const deck = shade(color, 42);
+  if (len === 1) {
+    roundRect(ctx, geo.stern + cell * 0.28, -geo.half * 0.42, cell * 0.28, geo.half * 0.84, cell * 0.06);
+    ctx.fillStyle = "#f3e2c4";
     ctx.fill();
-    ctx.lineWidth = Math.max(1, cell * 0.03);
-    ctx.strokeStyle = "rgba(16,24,32,0.35)";
+    windowDot(ctx, geo.stern + cell * 0.42, 0, cell * 0.045);
+  } else if (len === 2) {
+    const cabinX = -cell * 0.55;
+    const cabinW = cell * 0.5;
+    const cabinH = geo.half * 1.15;
+    roundRect(ctx, cabinX, -cabinH / 2, cabinW, cabinH, cell * 0.08);
+    ctx.fillStyle = "#fffaf3";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(16,24,32,0.3)";
     ctx.stroke();
-    const dots = len === 3 ? 2 : 1;
-    for (let i = 0; i < dots; i++) {
-      const px = cabinX + cabinW * (dots === 1 ? 0.5 : 0.32 + i * 0.36);
-      ctx.beginPath();
-      ctx.fillStyle = "#1d3e66";
-      ctx.arc(px, 0, Math.max(1.5, cell * 0.045), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
+    windowDot(ctx, cabinX + cabinW * 0.55, 0, cell * 0.055);
     ctx.beginPath();
-    ctx.fillStyle = "rgba(16, 36, 52, 0.55)";
-    ctx.arc(-cell * 0.1, 0, Math.max(1.6, cell * 0.055), 0, Math.PI * 2);
+    ctx.fillStyle = shade(color, -55);
+    ctx.arc(cabinX - cell * 0.02, 0, cell * 0.065, 0, Math.PI * 2);
     ctx.fill();
+    ctx.beginPath();
+    ctx.strokeStyle = deck;
+    ctx.lineWidth = Math.max(2, cell * 0.04);
+    ctx.moveTo(cabinX + cabinW + cell * 0.06, 0);
+    ctx.lineTo(geo.shoulder - cell * 0.02, 0);
+    ctx.stroke();
+  } else {
+    const cabinX = -cell * 1.15;
+    const cabinW = cell * 1.05;
+    const cabinH = geo.half * 1.2;
+    roundRect(ctx, cabinX, -cabinH / 2, cabinW, cabinH, cell * 0.1);
+    ctx.fillStyle = "#fffaf3";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(16,24,32,0.3)";
+    ctx.stroke();
+    windowDot(ctx, cabinX + cabinW * 0.32, 0, cell * 0.05);
+    windowDot(ctx, cabinX + cabinW * 0.68, 0, cell * 0.05);
+    ctx.beginPath();
+    ctx.strokeStyle = deck;
+    ctx.lineWidth = Math.max(2, cell * 0.045);
+    ctx.moveTo(cabinX + cabinW + cell * 0.08, 0);
+    ctx.lineTo(geo.shoulder, 0);
+    ctx.stroke();
   }
 
   if (frost > 0.02) {
     ctx.save();
-    ctx.globalAlpha = 0.62 * frost;
+    ctx.globalAlpha = 0.55 * frost;
     hullPath(ctx, len, cell);
-    ctx.fillStyle = "rgba(236, 248, 255, 0.82)";
+    ctx.fillStyle = "rgba(236, 248, 255, 0.88)";
     ctx.fill();
-    ctx.globalAlpha = frost;
-    ctx.fillStyle = "#f7fcff";
-    for (let i = 0; i < len + 1; i++) {
-      const px = -span + (i / len) * (span + cell * 0.1);
-      ctx.beginPath();
-      ctx.arc(px, -w * 0.15, cell * 0.045, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.restore();
+  }
+  if (flash > 0.04) {
+    hullPath(ctx, len, cell);
+    ctx.save();
+    ctx.globalAlpha = flash;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(4, cell * 0.12);
+    ctx.strokeStyle = "#ffe14a";
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -376,7 +419,7 @@ export function drawBoard(ctx, layout, level, view) {
   roundRect(ctx, waterX, waterY, waterW, waterH, waterR);
   ctx.clip();
 
-  const phase = (view.time || 0) / 2200;
+  const phase = view.reduce ? 0 : (view.time || 0) / 2200;
   ctx.strokeStyle = theme.night ? "rgba(210, 230, 255, 0.14)" : "rgba(255,255,255,0.2)";
   ctx.lineWidth = 1.25;
   for (let i = 0; i < 3; i++) {
@@ -395,14 +438,22 @@ export function drawBoard(ctx, layout, level, view) {
   for (let r = 0; r < level.rows; r++) {
     for (let c = 0; c < level.cols; c++) {
       const origin = cellOrigin(layout, c, r);
-      const pad = layout.cell * 0.08;
-      roundRect(ctx, origin.x + pad, origin.y + pad, layout.cell - pad * 2, layout.cell - pad * 2, layout.cell * 0.18);
+      const inset = layout.cell * 0.1;
+      roundRect(ctx, origin.x + inset, origin.y + inset, layout.cell - inset * 2, layout.cell - inset * 2, layout.cell * 0.2);
       ctx.fillStyle = theme.slip;
       ctx.fill();
     }
   }
 
   for (const block of level.blocks || []) drawObstacle(ctx, block, layout, theme);
+  if (view.blockFlash && view.blockFlash.t > 0.04) {
+    const spot = cellCenter(layout, view.blockFlash.c, view.blockFlash.r);
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(255, 225, 74, " + view.blockFlash.t + ")";
+    ctx.lineWidth = 4;
+    ctx.arc(spot.x, spot.y, layout.cell * 0.4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   for (let i = 0; i < level.boats.length; i++) {
     const boat = level.boats[i];
@@ -420,20 +471,32 @@ export function drawBoard(ctx, layout, level, view) {
     const state = view.boats[i];
     if (!state || state.hidden) continue;
     const boat = level.boats[i];
-    const bob = state.offset || state.shake ? 0 : Math.sin((view.time || 0) / 700 + i) * 1.1;
+    const still = !state.offset && !state.shake && !view.reduce;
+    const bob = still ? Math.sin((view.time || 0) / 700 + i) * 1.1 : 0;
     const pose = boatPose(layout, boat, state.offset || 0, state.shake || 0);
+    const span = (boat.len - 1) * layout.cell;
     ctx.save();
     ctx.translate(pose.x, pose.y + bob);
-    ctx.rotate(pose.ang);
-    if (view.hover === i) ctx.translate(0, -1);
-    const color = palette[boat.hue % palette.length];
     ctx.save();
-    ctx.translate(2, 3);
-    hullPath(ctx, boat.len, layout.cell);
-    ctx.fillStyle = "rgba(10, 20, 30, 0.18)";
+    ctx.translate(-Math.cos(pose.ang) * span * 0.45, -Math.sin(pose.ang) * span * 0.45 + 5);
+    ctx.rotate(pose.ang);
+    ctx.fillStyle = "rgba(8, 24, 34, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, layout.cell * (0.34 + boat.len * 0.28), layout.cell * 0.22, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    drawBoatShape(ctx, boat.len, layout.cell, color, state.frost || 0);
+    if (state.hint > 0.02) {
+      const pulse = 0.65 + Math.sin((view.time || 0) / 180) * 0.35;
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(255, 225, 74, " + (0.35 + state.hint * 0.55) + ")";
+      ctx.lineWidth = 3;
+      ctx.arc(0, 0, layout.cell * (0.42 + boat.len * 0.16) * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.rotate(pose.ang);
+    if (view.hover === i) ctx.translate(2, 0);
+    const color = palette[boat.hue % palette.length];
+    drawBoatShape(ctx, boat.len, layout.cell, color, state.frost || 0, state.flash || 0);
     ctx.restore();
   }
   ctx.restore();
@@ -487,16 +550,19 @@ export function drawHero(ctx, w, h, time, paletteName) {
     { x: w * 0.8, y: h * 0.7, len: 1, ang: Math.PI, color: palette[1], phase: 2.1 },
   ];
   const cell = Math.min(46, h * 0.34);
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const boat of boats) {
+    const drift = still ? 0 : Math.sin(time / 900 + boat.phase);
     ctx.save();
-    ctx.translate(boat.x, boat.y + Math.sin(time / 650 + boat.phase) * 2);
-    ctx.rotate(boat.ang);
-    ctx.translate(2, 3);
-    hullPath(ctx, boat.len, cell);
-    ctx.fillStyle = "rgba(10,30,40,0.16)";
+    ctx.translate(boat.x + drift * 3, boat.y + (still ? 0 : Math.sin(time / 700 + boat.phase) * 3.2));
+    ctx.rotate(boat.ang + (still ? 0 : drift * 0.05));
+    ctx.translate(0, 4);
+    ctx.fillStyle = "rgba(8,30,40,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, cell * (0.4 + boat.len * 0.28), cell * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.translate(-2, -3);
-    drawBoatShape(ctx, boat.len, cell, boat.color, 0);
+    ctx.translate(0, -4);
+    drawBoatShape(ctx, boat.len, cell, boat.color, 0, 0);
     ctx.restore();
   }
   ctx.restore();

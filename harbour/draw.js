@@ -122,34 +122,23 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function hullPath(ctx, len, cell) {
-  if (len === 1) {
-    const half = cell * 0.3;
-    const stern = -cell * 0.26;
-    const bow = cell * 0.4;
-    ctx.beginPath();
-    ctx.moveTo(bow, 0);
-    ctx.quadraticCurveTo(cell * 0.02, -half, stern + cell * 0.1, -half * 0.72);
-    ctx.quadraticCurveTo(stern - cell * 0.14, -half * 0.18, stern, 0);
-    ctx.quadraticCurveTo(stern - cell * 0.14, half * 0.18, stern + cell * 0.1, half * 0.72);
-    ctx.quadraticCurveTo(cell * 0.02, half, bow, 0);
-    ctx.closePath();
-    return { half, stern, bow, shoulder: cell * 0.05, span: 0 };
-  }
   const span = (len - 1) * cell;
-  const half = cell * 0.38;
-  const stern = -span - cell * 0.2;
-  const bow = cell * 0.42;
-  const shoulder = bow - cell * (len === 1 ? 0.34 : 0.4);
+  const half = cell * (len === 1 ? 0.32 : 0.34);
+  const stern = -span - cell * (len === 1 ? 0.28 : 0.18);
+  const bow = cell * (len === 1 ? 0.3 : 0.36);
+  const taper = bow - cell * (len === 1 ? 0.14 : 0.2);
+  const r = cell * 0.06;
   ctx.beginPath();
-  ctx.moveTo(bow, 0);
-  ctx.quadraticCurveTo(shoulder + cell * 0.06, -half * 0.22, shoulder, -half * 0.86);
-  ctx.quadraticCurveTo((stern + shoulder) * 0.5, -half * 1.08, stern + cell * 0.22, -half * 0.72);
-  ctx.quadraticCurveTo(stern - cell * 0.18, -half * 0.15, stern + cell * 0.02, 0);
-  ctx.quadraticCurveTo(stern - cell * 0.18, half * 0.15, stern + cell * 0.22, half * 0.72);
-  ctx.quadraticCurveTo((stern + shoulder) * 0.5, half * 1.08, shoulder, half * 0.86);
-  ctx.quadraticCurveTo(shoulder + cell * 0.06, half * 0.22, bow, 0);
+  ctx.moveTo(stern + r, -half);
+  ctx.lineTo(taper, -half);
+  ctx.lineTo(bow, 0);
+  ctx.lineTo(taper, half);
+  ctx.lineTo(stern + r, half);
+  ctx.quadraticCurveTo(stern, half, stern, half - r);
+  ctx.lineTo(stern, -half + r);
+  ctx.quadraticCurveTo(stern, -half, stern + r, -half);
   ctx.closePath();
-  return { half, stern, bow, shoulder, span };
+  return { half, stern, bow, shoulder: taper, span };
 }
 
 function shade(hex, amt) {
@@ -169,7 +158,8 @@ function paintHull(ctx, len, cell, color) {
   grad.addColorStop(1, shade(color, -38));
   ctx.fillStyle = grad;
   ctx.fill();
-  ctx.lineJoin = "round";
+  ctx.lineJoin = "miter";
+  ctx.miterLimit = 2;
   ctx.lineWidth = Math.max(2.5, cell * 0.055);
   ctx.strokeStyle = "rgba(255,255,255,0.9)";
   ctx.stroke();
@@ -192,12 +182,11 @@ function windowDot(ctx, x, y, r) {
 
 function drawBoatShape(ctx, len, cell, color, frost, flash) {
   const geo = paintHull(ctx, len, cell, color);
-  const deck = shade(color, 42);
   if (len === 1) {
-    roundRect(ctx, geo.stern + cell * 0.28, -geo.half * 0.42, cell * 0.28, geo.half * 0.84, cell * 0.06);
+    const seat = cell * 0.11;
+    roundRect(ctx, geo.stern + cell * 0.22, -geo.half * 0.72, seat, geo.half * 1.44, 2);
     ctx.fillStyle = "#f3e2c4";
     ctx.fill();
-    windowDot(ctx, geo.stern + cell * 0.42, 0, cell * 0.045);
   } else if (len === 2) {
     const cabinX = -cell * 0.55;
     const cabinW = cell * 0.5;
@@ -213,12 +202,6 @@ function drawBoatShape(ctx, len, cell, color, frost, flash) {
     ctx.fillStyle = shade(color, -55);
     ctx.arc(cabinX - cell * 0.02, 0, cell * 0.065, 0, Math.PI * 2);
     ctx.fill();
-    ctx.beginPath();
-    ctx.strokeStyle = deck;
-    ctx.lineWidth = Math.max(2, cell * 0.04);
-    ctx.moveTo(cabinX + cabinW + cell * 0.06, 0);
-    ctx.lineTo(geo.shoulder - cell * 0.02, 0);
-    ctx.stroke();
   } else {
     const cabinX = -cell * 1.15;
     const cabinW = cell * 1.05;
@@ -231,12 +214,6 @@ function drawBoatShape(ctx, len, cell, color, frost, flash) {
     ctx.stroke();
     windowDot(ctx, cabinX + cabinW * 0.32, 0, cell * 0.05);
     windowDot(ctx, cabinX + cabinW * 0.68, 0, cell * 0.05);
-    ctx.beginPath();
-    ctx.strokeStyle = deck;
-    ctx.lineWidth = Math.max(2, cell * 0.045);
-    ctx.moveTo(cabinX + cabinW + cell * 0.08, 0);
-    ctx.lineTo(geo.shoulder, 0);
-    ctx.stroke();
   }
 
   if (frost > 0.02) {

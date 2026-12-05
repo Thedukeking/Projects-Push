@@ -79,26 +79,27 @@ const HAND = [
   },
 ];
 
-// Slots 13-20 are Busy Dock. 23-30 are Night Ice.
-// Hand levels occupy 1-12 and 21-22. Ids are assigned in order.
-const GENERATED = [
-  { area: "dock", cols: 6, rows: 6, boats: 6, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 3, dirs: 3, blocks: 2, gap: true, seed: 13011 },
-  { area: "dock", cols: 6, rows: 6, boats: 6, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 3, dirs: 4, blocks: 2, gap: true, seed: 14021 },
-  { area: "dock", cols: 6, rows: 6, boats: 7, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 4, dirs: 3, blocks: 3, gap: true, seed: 15031 },
-  { area: "dock", cols: 6, rows: 7, boats: 7, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 4, blocks: 3, gap: true, seed: 16041 },
-  { area: "dock", cols: 6, rows: 6, boats: 7, minLen: 2, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 3, blocks: 2, gap: true, seed: 17051 },
-  { area: "dock", cols: 6, rows: 7, boats: 7, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 4, blocks: 3, gap: true, seed: 18061 },
-  { area: "dock", cols: 6, rows: 7, boats: 8, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 4, blocks: 3, gap: true, seed: 19071 },
-  { area: "dock", cols: 6, rows: 7, boats: 8, minLen: 1, maxLen: 3, longs: 2, free: [1, 1], chain: 5, dirs: 4, blocks: 4, gap: true, seed: 20081 },
+// Later levels are pictures with one key boat, not a random pile.
+const DOCK_LATE = [
+  { area: "dock", rows: ["......", "aaabbc", "..d...", "..d...", "#....."], dir: { a: "E", b: "E", c: "E", d: "N" } },
+  { area: "dock", rows: ["......", "aab.c.", "..e...", "..e...", "#....o"], dir: { a: "E", b: "E", c: "E", e: "N" } },
+  { area: "dock", rows: ["......", "aabbcc", "....d.", "....d.", "#....."], dir: { a: "E", b: "E", c: "E", d: "N" } },
+  { area: "dock", rows: ["baa...", "c.....", "c..dd.", "......", "#..e..", "...e.."], dir: { b: "W", a: "W", c: "N", d: "W", e: "N" } },
+  { area: "dock", rows: ["..o...", "aa..bc", "....d.", "....d.", "#....."], dir: { a: "E", b: "E", c: "E", d: "N" } },
+  { area: "dock", rows: ["......", "aaab.c", "..d...", "..d..e", "..f..e", "#....."], dir: { a: "E", b: "E", c: "E", d: "N", e: "N", f: "N" } },
+  { area: "dock", rows: ["......", "aabbc.", "..d.#.", "..d...", "o....."], dir: { a: "E", b: "E", c: "E", d: "N" } },
+  { area: "dock", rows: ["......", "aaab.c", "..d...", "..d...", "..e...", "#.e..."], dir: { a: "E", b: "E", c: "E", d: "N", e: "N" } },
+];
 
-  { area: "ice", cols: 5, rows: 6, boats: 5, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 3, dirs: 3, blocks: 0, ice: 1, gap: true, seed: 23011 },
-  { area: "ice", cols: 6, rows: 6, boats: 6, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 3, dirs: 3, blocks: 0, ice: 2, gap: false, seed: 24021 },
-  { area: "ice", cols: 6, rows: 6, boats: 6, minLen: 1, maxLen: 3, longs: 1, free: [1, 2], chain: 4, dirs: 4, blocks: 1, ice: 2, gap: true, seed: 25031 },
-  { area: "ice", cols: 6, rows: 6, boats: 7, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 4, blocks: 1, ice: 2, gap: true, seed: 26041 },
-  { area: "ice", cols: 6, rows: 7, boats: 7, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 4, dirs: 4, blocks: 2, ice: 2, gap: true, seed: 27051 },
-  { area: "ice", cols: 6, rows: 7, boats: 7, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 5, dirs: 4, blocks: 1, ice: 3, gap: true, seed: 28061 },
-  { area: "ice", cols: 6, rows: 7, boats: 8, minLen: 1, maxLen: 3, longs: 2, free: [1, 2], chain: 5, dirs: 4, blocks: 2, ice: 3, gap: true, seed: 29071 },
-  { area: "ice", cols: 6, rows: 7, boats: 8, minLen: 1, maxLen: 3, longs: 2, free: [1, 1], chain: 5, dirs: 4, blocks: 2, ice: 3, gap: true, seed: 30081 },
+const ICE_LATE = [
+  { area: "ice", rows: ["aa....", "b.....", "b.cc..", "......", "..d...", "..d..*"], dir: { a: "E", b: "S", c: "W", d: "N" }, tie: { b: "a" } },
+  { area: "ice", rows: ["aac...", "b.....", "b.dd..", "......", ".e....", ".e...."], dir: { a: "E", c: "E", b: "S", d: "W", e: "N" }, tie: { b: "a" } },
+  { area: "ice", rows: ["aa....", "b.....", "b..cc.", "......", "d.....", "d....."], dir: { a: "E", b: "S", c: "W", d: "S" }, tie: { b: "a" } },
+  { area: "ice", rows: [".aac..", ".b....", ".b.d..", "...e..", "...e..", "*....."], dir: { a: "E", c: "E", b: "S", d: "W", e: "N" }, tie: { b: "a" } },
+  { area: "ice", rows: ["aac...", "b.....", "b..dd.", "......", "..e...", "..e..."], dir: { a: "E", c: "E", b: "S", d: "W", e: "N" }, tie: { b: "a" } },
+  { area: "ice", rows: ["aac...", "b.....", "b.dd..", "...e..", "...ef.", "......"], dir: { a: "E", c: "E", b: "S", d: "W", e: "N", f: "E" }, tie: { b: "a", f: "e" } },
+  { area: "ice", rows: [".aac..", ".b....", ".bee..", "...d..", "...d..", "*....."], dir: { a: "E", c: "E", b: "S", e: "W", d: "N" }, tie: { b: "a" } },
+  { area: "ice", rows: ["aac...", "b.....", "b.dd..", "...e..", "...ef.", "....g."], dir: { a: "E", c: "E", b: "S", d: "W", e: "N", f: "E", g: "N" }, tie: { b: "a", f: "e" } },
 ];
 
 function mulberry32(seed) {
@@ -449,17 +450,26 @@ const handLevels = HAND.map((def, index) => {
   }
 });
 
-const generated = GENERATED.map((spec) => generate(spec));
+const dockLate = DOCK_LATE.map((def, index) => {
+  try {
+    return compile(def);
+  } catch (error) {
+    throw new Error("dock late " + (index + 1) + ": " + error.message);
+  }
+});
+const iceLate = ICE_LATE.map((def, index) => {
+  try {
+    return compile(def);
+  } catch (error) {
+    throw new Error("ice late " + (index + 1) + ": " + error.message);
+  }
+});
 
-// Hand list is bay 1-10, dock 11-12, ice 21-22.
-// Generated list is dock 13-20 then ice 23-30.
-const dockGen = generated.slice(0, 8);
-const iceGen = generated.slice(8);
 const ordered = [
   ...handLevels.slice(0, 12),
-  ...dockGen,
+  ...dockLate,
   ...handLevels.slice(12),
-  ...iceGen,
+  ...iceLate,
 ];
 
 if (ordered.length !== 30) throw new Error("expected 30 levels, got " + ordered.length);

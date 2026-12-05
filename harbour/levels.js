@@ -192,129 +192,109 @@ export const LEVELS = [
     id: 13,
     area: "dock",
     cols: 6,
-    rows: 6,
+    rows: 5,
     boats: [
-      { c: 1, r: 2, len: 3, dir: "N", hue: 0 },
-      { c: 3, r: 0, len: 3, dir: "E", hue: 1 },
-      { c: 5, r: 2, len: 3, dir: "S", hue: 2 },
-      { c: 3, r: 5, len: 3, dir: "W", hue: 3 },
-      { c: 0, r: 3, len: 3, dir: "N", hue: 4 },
-      { c: 5, r: 4, len: 3, dir: "E", hue: 5 }
+      { c: 2, r: 1, len: 3, dir: "E", hue: 0 },
+      { c: 4, r: 1, len: 2, dir: "E", hue: 1 },
+      { c: 5, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: [{ c: 2, r: 4, kind: "rock" }, { c: 2, r: 1, kind: "buoy" }]
+    blocks: [{ c: 0, r: 4, kind: "rock" }]
   },
   {
     id: 14,
     area: "dock",
     cols: 6,
-    rows: 6,
+    rows: 5,
     boats: [
-      { c: 3, r: 2, len: 3, dir: "W", hue: 0 },
-      { c: 1, r: 3, len: 3, dir: "S", hue: 1 },
-      { c: 0, r: 2, len: 3, dir: "N", hue: 2 },
-      { c: 3, r: 5, len: 3, dir: "E", hue: 3 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 4 },
-      { c: 5, r: 5, len: 3, dir: "S", hue: 5 }
+      { c: 1, r: 1, len: 2, dir: "E", hue: 0 },
+      { c: 2, r: 1, len: 1, dir: "E", hue: 1 },
+      { c: 4, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: [{ c: 2, r: 1, kind: "rock" }, { c: 5, r: 1, kind: "buoy" }]
+    blocks: [{ c: 0, r: 4, kind: "rock" }, { c: 5, r: 4, kind: "buoy" }]
   },
   {
     id: 15,
     area: "dock",
     cols: 6,
-    rows: 6,
+    rows: 5,
     boats: [
-      { c: 4, r: 2, len: 3, dir: "N", hue: 0 },
-      { c: 4, r: 0, len: 3, dir: "E", hue: 1 },
-      { c: 5, r: 2, len: 3, dir: "S", hue: 2 },
-      { c: 3, r: 5, len: 3, dir: "W", hue: 3 },
-      { c: 1, r: 3, len: 3, dir: "N", hue: 4 },
-      { c: 0, r: 3, len: 3, dir: "N", hue: 5 },
-      { c: 1, r: 1, len: 3, dir: "W", hue: 0 }
+      { c: 1, r: 1, len: 2, dir: "E", hue: 0 },
+      { c: 3, r: 1, len: 2, dir: "E", hue: 1 },
+      { c: 5, r: 1, len: 2, dir: "E", hue: 2 },
+      { c: 4, r: 2, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: [{ c: 3, r: 4, kind: "rock" }, { c: 2, r: 4, kind: "buoy" }, { c: 3, r: 2, kind: "rock" }]
+    blocks: [{ c: 0, r: 4, kind: "rock" }]
   },
   {
     id: 16,
     area: "dock",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 3, r: 4, len: 3, dir: "E", hue: 0 },
-      { c: 5, r: 5, len: 3, dir: "S", hue: 1 },
-      { c: 3, r: 6, len: 3, dir: "W", hue: 2 },
-      { c: 0, r: 4, len: 3, dir: "N", hue: 3 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 4 },
-      { c: 2, r: 2, len: 3, dir: "E", hue: 5 },
-      { c: 4, r: 1, len: 3, dir: "N", hue: 0 }
+      { c: 1, r: 0, len: 2, dir: "W", hue: 0 },
+      { c: 0, r: 0, len: 1, dir: "W", hue: 1 },
+      { c: 0, r: 1, len: 2, dir: "N", hue: 2 },
+      { c: 3, r: 2, len: 2, dir: "W", hue: 3 },
+      { c: 3, r: 4, len: 2, dir: "N", hue: 4 }
     ],
-    blocks: [{ c: 4, r: 5, kind: "rock" }, { c: 1, r: 5, kind: "buoy" }, { c: 3, r: 1, kind: "rock" }]
+    blocks: [{ c: 0, r: 4, kind: "rock" }]
   },
   {
     id: 17,
     area: "dock",
     cols: 6,
-    rows: 6,
+    rows: 5,
     boats: [
-      { c: 4, r: 4, len: 3, dir: "S", hue: 0 },
-      { c: 2, r: 5, len: 3, dir: "W", hue: 1 },
-      { c: 0, r: 3, len: 3, dir: "N", hue: 2 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 3 },
-      { c: 5, r: 2, len: 3, dir: "S", hue: 4 },
-      { c: 5, r: 4, len: 2, dir: "S", hue: 5 },
-      { c: 0, r: 1, len: 3, dir: "W", hue: 0 }
+      { c: 1, r: 1, len: 2, dir: "E", hue: 0 },
+      { c: 4, r: 1, len: 1, dir: "E", hue: 1 },
+      { c: 5, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 4, r: 2, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: [{ c: 4, r: 1, kind: "rock" }, { c: 1, r: 2, kind: "buoy" }]
+    blocks: [{ c: 2, r: 0, kind: "buoy" }, { c: 0, r: 4, kind: "rock" }]
   },
   {
     id: 18,
     area: "dock",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 2, r: 2, len: 3, dir: "N", hue: 0 },
-      { c: 2, r: 0, len: 3, dir: "W", hue: 1 },
-      { c: 0, r: 2, len: 3, dir: "S", hue: 2 },
-      { c: 2, r: 6, len: 3, dir: "E", hue: 3 },
-      { c: 5, r: 4, len: 3, dir: "N", hue: 4 },
-      { c: 5, r: 1, len: 1, dir: "N", hue: 5 },
-      { c: 0, r: 5, len: 3, dir: "W", hue: 1 }
+      { c: 2, r: 1, len: 3, dir: "E", hue: 0 },
+      { c: 3, r: 1, len: 1, dir: "E", hue: 1 },
+      { c: 5, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "N", hue: 3 },
+      { c: 5, r: 3, len: 2, dir: "N", hue: 4 },
+      { c: 2, r: 4, len: 1, dir: "N", hue: 5 }
     ],
-    blocks: [{ c: 1, r: 4, kind: "rock" }, { c: 1, r: 1, kind: "buoy" }, { c: 1, r: 2, kind: "rock" }]
+    blocks: [{ c: 0, r: 5, kind: "rock" }]
   },
   {
     id: 19,
     area: "dock",
     cols: 6,
-    rows: 7,
+    rows: 5,
     boats: [
-      { c: 3, r: 5, len: 3, dir: "E", hue: 0 },
-      { c: 5, r: 3, len: 3, dir: "N", hue: 1 },
-      { c: 3, r: 0, len: 3, dir: "W", hue: 2 },
-      { c: 0, r: 2, len: 3, dir: "S", hue: 3 },
-      { c: 2, r: 6, len: 3, dir: "E", hue: 4 },
-      { c: 4, r: 5, len: 3, dir: "S", hue: 5 },
-      { c: 4, r: 6, len: 1, dir: "E", hue: 0 },
-      { c: 5, r: 1, len: 3, dir: "E", hue: 1 }
+      { c: 1, r: 1, len: 2, dir: "E", hue: 0 },
+      { c: 3, r: 1, len: 2, dir: "E", hue: 1 },
+      { c: 4, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: [{ c: 4, r: 2, kind: "rock" }, { c: 1, r: 4, kind: "buoy" }, { c: 3, r: 4, kind: "rock" }]
+    blocks: [{ c: 4, r: 2, kind: "rock" }, { c: 0, r: 4, kind: "buoy" }]
   },
   {
     id: 20,
     area: "dock",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 4, r: 4, len: 3, dir: "E", hue: 0 },
-      { c: 5, r: 2, len: 3, dir: "N", hue: 1 },
-      { c: 3, r: 0, len: 3, dir: "W", hue: 2 },
-      { c: 1, r: 2, len: 3, dir: "S", hue: 3 },
-      { c: 1, r: 6, len: 3, dir: "W", hue: 4 },
-      { c: 1, r: 5, len: 3, dir: "W", hue: 5 },
-      { c: 0, r: 2, len: 3, dir: "S", hue: 0 },
-      { c: 0, r: 6, len: 3, dir: "S", hue: 1 }
+      { c: 2, r: 1, len: 3, dir: "E", hue: 0 },
+      { c: 3, r: 1, len: 1, dir: "E", hue: 1 },
+      { c: 5, r: 1, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "N", hue: 3 },
+      { c: 2, r: 4, len: 2, dir: "N", hue: 4 }
     ],
-    blocks: [{ c: 2, r: 3, kind: "rock" }, { c: 4, r: 5, kind: "buoy" }, { c: 2, r: 1, kind: "rock" }, { c: 4, r: 3, kind: "buoy" }]
+    blocks: [{ c: 0, r: 5, kind: "rock" }]
   },
   {
     id: 21,
@@ -345,16 +325,15 @@ export const LEVELS = [
   {
     id: 23,
     area: "ice",
-    cols: 5,
+    cols: 6,
     rows: 6,
     boats: [
-      { c: 2, r: 4, len: 3, dir: "S", hue: 0, tie: 1 },
-      { c: 2, r: 5, len: 3, dir: "E", hue: 1 },
-      { c: 4, r: 3, len: 3, dir: "N", hue: 2 },
-      { c: 2, r: 0, len: 3, dir: "W", hue: 3 },
-      { c: 2, r: 1, len: 3, dir: "W", hue: 4 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 2, r: 2, len: 2, dir: "W", hue: 2 },
+      { c: 2, r: 4, len: 2, dir: "N", hue: 3 }
     ],
-    blocks: []
+    blocks: [{ c: 5, r: 5, kind: "floe" }]
   },
   {
     id: 24,
@@ -362,12 +341,11 @@ export const LEVELS = [
     cols: 6,
     rows: 6,
     boats: [
-      { c: 2, r: 2, len: 3, dir: "E", hue: 0, tie: 5 },
-      { c: 5, r: 4, len: 3, dir: "S", hue: 1, tie: 4 },
-      { c: 4, r: 2, len: 3, dir: "N", hue: 2 },
-      { c: 2, r: 0, len: 3, dir: "W", hue: 3 },
-      { c: 3, r: 5, len: 3, dir: "W", hue: 4 },
-      { c: 1, r: 5, len: 3, dir: "S", hue: 5 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 2, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "W", hue: 3 },
+      { c: 1, r: 4, len: 2, dir: "N", hue: 4 }
     ],
     blocks: []
   },
@@ -377,14 +355,12 @@ export const LEVELS = [
     cols: 6,
     rows: 6,
     boats: [
-      { c: 2, r: 1, len: 3, dir: "N", hue: 0, tie: 1 },
-      { c: 4, r: 0, len: 3, dir: "E", hue: 1, tie: 2 },
-      { c: 5, r: 2, len: 3, dir: "S", hue: 2 },
-      { c: 3, r: 5, len: 3, dir: "W", hue: 3 },
-      { c: 1, r: 3, len: 3, dir: "N", hue: 4 },
-      { c: 5, r: 4, len: 3, dir: "E", hue: 5 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 3, r: 2, len: 2, dir: "W", hue: 2 },
+      { c: 0, r: 5, len: 2, dir: "S", hue: 3 }
     ],
-    blocks: [{ c: 2, r: 4, kind: "floe" }]
+    blocks: []
   },
   {
     id: 26,
@@ -392,80 +368,71 @@ export const LEVELS = [
     cols: 6,
     rows: 6,
     boats: [
-      { c: 2, r: 5, len: 3, dir: "W", hue: 0 },
-      { c: 0, r: 3, len: 3, dir: "N", hue: 1 },
-      { c: 2, r: 1, len: 3, dir: "E", hue: 2, tie: 4 },
-      { c: 5, r: 3, len: 3, dir: "S", hue: 3, tie: 5 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 4 },
-      { c: 4, r: 1, len: 3, dir: "N", hue: 5 },
-      { c: 5, r: 0, len: 1, dir: "N", hue: 0 }
+      { c: 2, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 1, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 3, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 3, r: 2, len: 1, dir: "W", hue: 3 },
+      { c: 3, r: 3, len: 2, dir: "N", hue: 4 }
     ],
-    blocks: [{ c: 4, r: 4, kind: "floe" }]
+    blocks: [{ c: 0, r: 5, kind: "floe" }]
   },
   {
     id: 27,
     area: "ice",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 3, r: 2, len: 3, dir: "E", hue: 0 },
-      { c: 5, r: 4, len: 3, dir: "S", hue: 1 },
-      { c: 3, r: 6, len: 3, dir: "W", hue: 2 },
-      { c: 0, r: 4, len: 3, dir: "N", hue: 3, tie: 6 },
-      { c: 2, r: 1, len: 3, dir: "E", hue: 4, tie: 5 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 5 },
-      { c: 1, r: 6, len: 3, dir: "S", hue: 0 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 2, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 3, r: 2, len: 2, dir: "W", hue: 3 },
+      { c: 2, r: 4, len: 2, dir: "N", hue: 4 }
     ],
-    blocks: [{ c: 1, r: 3, kind: "floe" }, { c: 4, r: 5, kind: "floe" }]
+    blocks: []
   },
   {
     id: 28,
     area: "ice",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 3, r: 4, len: 3, dir: "S", hue: 0 },
-      { c: 1, r: 6, len: 3, dir: "W", hue: 1, tie: 2 },
-      { c: 4, r: 5, len: 3, dir: "E", hue: 2, tie: 3 },
-      { c: 5, r: 3, len: 3, dir: "N", hue: 3 },
-      { c: 3, r: 1, len: 3, dir: "W", hue: 4 },
-      { c: 0, r: 1, len: 3, dir: "N", hue: 5, tie: 6 },
-      { c: 1, r: 1, len: 3, dir: "N", hue: 0 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 2, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "W", hue: 3 },
+      { c: 3, r: 3, len: 2, dir: "N", hue: 4 },
+      { c: 4, r: 4, len: 1, dir: "E", hue: 5, tie: 4 }
     ],
-    blocks: [{ c: 4, r: 2, kind: "floe" }]
+    blocks: []
   },
   {
     id: 29,
     area: "ice",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 3, r: 1, len: 3, dir: "W", hue: 0 },
-      { c: 1, r: 1, len: 3, dir: "N", hue: 1, tie: 2 },
-      { c: 0, r: 3, len: 3, dir: "S", hue: 2 },
-      { c: 2, r: 5, len: 3, dir: "E", hue: 3, tie: 4 },
-      { c: 2, r: 6, len: 3, dir: "E", hue: 4 },
-      { c: 5, r: 5, len: 3, dir: "S", hue: 5, tie: 7 },
-      { c: 4, r: 5, len: 3, dir: "S", hue: 0 },
-      { c: 5, r: 6, len: 2, dir: "E", hue: 1 }
+      { c: 2, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 1, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 3, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 3, r: 3, len: 2, dir: "N", hue: 3 },
+      { c: 2, r: 2, len: 2, dir: "W", hue: 4 }
     ],
-    blocks: [{ c: 1, r: 4, kind: "floe" }, { c: 5, r: 2, kind: "floe" }]
+    blocks: [{ c: 0, r: 5, kind: "floe" }]
   },
   {
     id: 30,
     area: "ice",
     cols: 6,
-    rows: 7,
+    rows: 6,
     boats: [
-      { c: 1, r: 4, len: 3, dir: "W", hue: 0, tie: 1 },
-      { c: 0, r: 2, len: 3, dir: "N", hue: 1 },
-      { c: 2, r: 0, len: 3, dir: "E", hue: 2 },
-      { c: 4, r: 2, len: 3, dir: "S", hue: 3, tie: 6 },
-      { c: 4, r: 6, len: 3, dir: "E", hue: 4, tie: 7 },
-      { c: 4, r: 5, len: 3, dir: "E", hue: 5 },
-      { c: 5, r: 2, len: 3, dir: "S", hue: 0 },
-      { c: 5, r: 6, len: 3, dir: "S", hue: 1 }
+      { c: 1, r: 0, len: 2, dir: "E", hue: 0 },
+      { c: 0, r: 2, len: 2, dir: "S", hue: 1, tie: 0 },
+      { c: 2, r: 0, len: 1, dir: "E", hue: 2 },
+      { c: 2, r: 2, len: 2, dir: "W", hue: 3 },
+      { c: 3, r: 3, len: 2, dir: "N", hue: 4 },
+      { c: 4, r: 4, len: 1, dir: "E", hue: 5, tie: 4 },
+      { c: 4, r: 5, len: 1, dir: "N", hue: 0 }
     ],
-    blocks: [{ c: 1, r: 1, kind: "floe" }, { c: 1, r: 3, kind: "floe" }]
+    blocks: []
   }
 ];

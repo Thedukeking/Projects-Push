@@ -50,13 +50,13 @@ export const THEMES = {
 const ANG = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
 
 export function layoutFor(level, maxW, maxH) {
-  const rimRatio = 0.2;
-  const pad = 10;
+  const rimRatio = 0.07;
+  const pad = 4;
   const cell = Math.max(8, Math.floor(Math.min(
     (maxW - pad * 2) / (level.cols + rimRatio * 2),
     (maxH - pad * 2) / (level.rows + rimRatio * 2),
   )));
-  const rim = Math.max(10, Math.round(cell * rimRatio));
+  const rim = Math.max(8, Math.round(cell * rimRatio));
   return {
     cell,
     rim,
@@ -123,17 +123,19 @@ function roundRect(ctx, x, y, w, h, r) {
 
 function hullPath(ctx, len, cell) {
   const span = (len - 1) * cell;
-  const back = -span - cell * 0.3;
-  const shoulder = cell * 0.02;
-  const tip = cell * 0.5;
-  const w = cell * (len === 1 ? 0.3 : 0.34);
+  const back = -span - cell * 0.36;
+  const neck = -cell * 0.02;
+  const tip = cell * 0.7;
+  const w = cell * 0.34;
+  const stern = w * 0.62;
   ctx.beginPath();
-  ctx.moveTo(back, -w * 0.7);
-  ctx.quadraticCurveTo(back + cell * 0.22, -w, shoulder, -w);
-  ctx.quadraticCurveTo(tip * 0.62, -w * 0.96, tip, 0);
-  ctx.quadraticCurveTo(tip * 0.62, w * 0.96, shoulder, w);
-  ctx.quadraticCurveTo(back + cell * 0.22, w, back, w * 0.7);
-  ctx.quadraticCurveTo(back - cell * 0.1, 0, back, -w * 0.7);
+  ctx.moveTo(back, -stern);
+  ctx.lineTo(back + cell * 0.1, -w);
+  ctx.lineTo(neck, -w * 0.92);
+  ctx.lineTo(tip, 0);
+  ctx.lineTo(neck, w * 0.92);
+  ctx.lineTo(back + cell * 0.1, w);
+  ctx.lineTo(back, stern);
   ctx.closePath();
   return w;
 }
@@ -161,16 +163,9 @@ function drawBoatShape(ctx, len, cell, color, frost) {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.beginPath();
-  ctx.ellipse(-span * 0.15, -w * 0.35, cell * 0.55, w * 0.45, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
   hullPath(ctx, len, cell);
-  ctx.lineJoin = "round";
+  ctx.lineJoin = "miter";
+  ctx.miterLimit = 2.5;
   ctx.lineWidth = Math.max(3, cell * 0.075);
   ctx.strokeStyle = "rgba(255,255,255,0.92)";
   ctx.stroke();
@@ -179,9 +174,9 @@ function drawBoatShape(ctx, len, cell, color, frost) {
   ctx.stroke();
 
   if (len >= 2) {
-    const cabinW = cell * (len === 3 ? 0.86 : 0.52);
-    const cabinH = w * 1.15;
-    const cabinX = -span * 0.38 - cabinW * 0.35;
+    const cabinW = cell * (len === 3 ? 0.72 : 0.46);
+    const cabinH = w * 1.05;
+    const cabinX = -span * 0.55 - cabinW * 0.2;
     roundRect(ctx, cabinX, -cabinH / 2, cabinW, cabinH, cell * 0.1);
     ctx.fillStyle = "#fffaf4";
     ctx.fill();
@@ -377,32 +372,25 @@ export function drawBoard(ctx, layout, level, view) {
   ctx.fillStyle = water;
   ctx.fill();
 
-  if (theme.night) {
-    const mx = waterX + waterW * 0.78;
-    const my = waterY + waterH * 0.16;
-    const glow = ctx.createRadialGradient(mx, my, 2, mx, my, layout.cell * 1.4);
-    glow.addColorStop(0, "rgba(255, 244, 214, 0.95)");
-    glow.addColorStop(0.4, "rgba(255, 244, 214, 0.25)");
-    glow.addColorStop(1, "rgba(255, 244, 214, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(mx, my, layout.cell * 1.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.1)";
-    ctx.beginPath();
-    ctx.ellipse(mx, my + waterH * 0.42, layout.cell * 0.28, waterH * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const drift = Math.sin((view.time || 0) / 1400);
-  ctx.fillStyle = theme.night ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.16)";
-  ctx.beginPath();
-  ctx.ellipse(waterX + waterW * 0.3, waterY + waterH * (0.35 + drift * 0.02), waterW * 0.22, layout.cell * 0.35, -0.4, 0, Math.PI * 2);
-  ctx.fill();
-
   ctx.save();
   roundRect(ctx, waterX, waterY, waterW, waterH, waterR);
   ctx.clip();
+
+  const phase = (view.time || 0) / 2200;
+  ctx.strokeStyle = theme.night ? "rgba(210, 230, 255, 0.14)" : "rgba(255,255,255,0.2)";
+  ctx.lineWidth = 1.25;
+  for (let i = 0; i < 3; i++) {
+    const base = waterY + waterH * (0.28 + i * 0.22);
+    ctx.beginPath();
+    const left = waterX + layout.cell * 0.3;
+    const right = waterX + waterW - layout.cell * 0.3;
+    ctx.moveTo(left, base);
+    for (let x = left; x <= right; x += 10) {
+      const y = base + Math.sin(x / 36 + phase * 2 + i * 1.4) * 2;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
 
   for (let r = 0; r < level.rows; r++) {
     for (let c = 0; c < level.cols; c++) {
@@ -493,10 +481,6 @@ export function drawHero(ctx, w, h, time, paletteName) {
   ctx.save();
   roundRect(ctx, 0, 0, w, h, radius);
   ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.beginPath();
-  ctx.ellipse(w * 0.3, h * 0.42 + Math.sin(time / 800) * 3, w * 0.22, 14, -0.3, 0, Math.PI * 2);
-  ctx.fill();
   const boats = [
     { x: w * 0.24, y: h * 0.66, len: 2, ang: 0.15, color: palette[0], phase: 0 },
     { x: w * 0.56, y: h * 0.36, len: 3, ang: -0.08, color: palette[2], phase: 1.2 },

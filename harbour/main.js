@@ -245,21 +245,39 @@ function showMap() {
   sleep();
 }
 
+const AREA_ART = {
+  bay: '<svg viewBox="0 0 112 44" aria-hidden="true"><rect width="112" height="44" rx="12" fill="#1f8ea3"/><path d="M14 28h22l10-6-10-6H14z" fill="#e23b32"/><path d="M52 30h28l12-8-12-8H52z" fill="#148f4e"/></svg>',
+  dock: '<svg viewBox="0 0 112 44" aria-hidden="true"><rect width="112" height="44" rx="12" fill="#1f6f86"/><path d="M12 29h26l10-7-10-7H12z" fill="#f0b429"/><circle cx="78" cy="22" r="7" fill="#ff8a1d"/><rect x="71" y="19" width="14" height="5" fill="#fff"/><path d="M88 16l8 6-8 6z" fill="#e23b32"/></svg>',
+  ice: '<svg viewBox="0 0 112 44" aria-hidden="true"><rect width="112" height="44" rx="12" fill="#16386e"/><path d="M12 28h24l10-6-10-6H12z" fill="#d7e6ff"/><path d="M58 30h26l12-8-12-8H58z" fill="#ef5da8"/><path d="M46 18c6 4 6 8 0 12" fill="none" stroke="#d7e6ff" stroke-width="2"/></svg>',
+};
+
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const PLAY_ICON = '<svg viewBox="0 0 20 20" class="play" aria-hidden="true"><path d="M7 4l9 6-9 6z"/></svg>';
+
 function renderMap() {
   mapEl.innerHTML = "";
   const nextId = continueId();
   AREAS.forEach((area, areaIndex) => {
-    const section = document.createElement("section");
-    section.className = "area";
-    const heading = document.createElement("h2");
-    heading.textContent = area.name;
-    section.appendChild(heading);
     const levels = LEVELS.filter((item) => item.area === area.id);
     const open = unlocked(levels[0].id);
+    const section = document.createElement("section");
+    section.className = "area-card " + area.id + (open ? "" : " locked");
+    const head = document.createElement("div");
+    head.className = "area-head";
+    const art = document.createElement("div");
+    art.className = "area-art";
+    art.innerHTML = AREA_ART[area.id];
+    head.appendChild(art);
+    const copy = document.createElement("div");
+    const heading = document.createElement("h2");
+    heading.innerHTML = area.name + (open ? "" : LOCK_ICON);
+    copy.appendChild(heading);
     const blurb = document.createElement("p");
     blurb.className = open ? "blurb" : "lock-note";
     blurb.textContent = open ? BLURB[area.id] : "Clear " + AREAS[areaIndex - 1].name + " first.";
-    section.appendChild(blurb);
+    copy.appendChild(blurb);
+    head.appendChild(copy);
+    section.appendChild(head);
     const grid = document.createElement("div");
     grid.className = "nodes";
     levels.forEach((item, index) => {
@@ -268,18 +286,19 @@ function renderMap() {
       button.className = "node";
       const best = starsOf(item.id);
       const isOpen = unlocked(item.id);
+      const current = isOpen && !best && item.id === nextId;
       if (!isOpen) button.disabled = true;
       if (best) button.classList.add("done");
-      if (isOpen && !best && item.id === nextId) button.classList.add("current");
+      if (current) button.classList.add("current");
       const num = document.createElement("strong");
       num.textContent = String(index + 1);
       button.appendChild(num);
       const mini = document.createElement("span");
       mini.className = "mini";
-      mini.innerHTML = starRow(best, true);
+      mini.innerHTML = current ? PLAY_ICON : starRow(best);
       button.appendChild(mini);
       const label = area.name + " " + (index + 1);
-      button.setAttribute("aria-label", best ? label + ", " + best + " stars" : isOpen ? label : label + ", locked");
+      button.setAttribute("aria-label", best ? label + ", " + best + " stars" : current ? label + ", play" : isOpen ? label : label + ", locked");
       button.addEventListener("click", () => {
         if (!unlocked(item.id)) return;
         audio.blip();
@@ -292,7 +311,7 @@ function renderMap() {
   });
 }
 
-function starRow(count, mini) {
+function starRow(count) {
   let html = "";
   for (let i = 0; i < 3; i++) {
     html += '<svg viewBox="0 0 24 24" class="star' + (i < count ? " on" : "") + '" aria-hidden="true"><path d="M12 3.2l2.4 5.2 5.6.7-4.1 3.8 1.1 5.6L12 15.8 7 18.5l1.1-5.6L4 9.1l5.6-.7z"/></svg>';
@@ -310,6 +329,7 @@ function startLevel(id) {
   overlay.hidden = true;
   anim = null;
   particles = [];
+  confetti = [];
   hover = -1;
   views = level.boats.map((boat) => ({
     offset: 0,
@@ -345,8 +365,9 @@ function renderHearts(broke) {
 
 function layoutBoard() {
   if (!level || screen !== "play") return;
-  const maxW = Math.max(120, stage.clientWidth - 4);
-  const maxH = Math.max(120, stage.clientHeight - 4);
+  const hintH = hintEl.hidden ? 0 : hintEl.offsetHeight;
+  const maxW = Math.max(120, stage.clientWidth);
+  const maxH = Math.max(120, stage.clientHeight - hintH);
   layout = layoutFor(level, maxW, maxH);
   box.style.width = layout.width + "px";
   box.style.height = layout.height + "px";
@@ -468,7 +489,9 @@ function finishExit(index) {
   anim = null;
   placeHits();
   if (mask === 0) {
-    anim = { kind: "pause", dur: (REDUCE ? 40 : 260) / SPEED, elapsed: 0, then: "win" };
+    spawnRing(layout.width / 2, layout.height / 2);
+    spawnRing(layout.width / 2, layout.height / 2);
+    anim = { kind: "pause", dur: (REDUCE ? 40 : 160) / SPEED, elapsed: 0, then: "win" };
   }
 }
 
@@ -599,7 +622,7 @@ function shatter(index) {
 function spawnConfetti() {
   const rect = app.getBoundingClientRect();
   const colors = PALETTES[activePalette()];
-  for (let n = 0; n < 26; n++) {
+  for (let n = 0; n < 36; n++) {
     confetti.push({
       x: rect.left + 16 + Math.random() * (rect.width - 32),
       y: rect.top + 30 + Math.random() * 20,

@@ -1,5 +1,5 @@
 import { AREAS, LEVELS } from "./levels.js";
-import { DIRS, boatCells, fullMask, solve, trace } from "./logic.js";
+import { DIRS, boatCells, freeBoats, fullMask, solve, trace } from "./logic.js";
 import { createAudio } from "./audio.js";
 import {
   PALETTE_LABELS,
@@ -40,7 +40,13 @@ const muteBtn = document.getElementById("mute");
 const muteIcon = document.getElementById("mute-icon");
 const themeMeta = document.querySelector('meta[name="theme-color"]');
 const playBtn = document.getElementById("play-btn");
+const continueWhere = document.getElementById("continue-where");
+const scoreEl = document.getElementById("score");
 const mapBtn = document.getElementById("map-btn");
+const restartBtn = document.getElementById("restart");
+const hintBtn = document.getElementById("hint-btn");
+const hintCountEl = document.getElementById("hint-count");
+const cardColours = document.getElementById("card-colours");
 const coloursEl = document.getElementById("colours");
 const swatchesEl = document.getElementById("swatches");
 const mapEl = document.getElementById("map");
@@ -83,6 +89,7 @@ let confetti = [];
 let overlayMode = null;
 let pendingFail = false;
 let hover = -1;
+let blockFlash = null;
 let time = 0;
 let last = 0;
 let running = false;
@@ -91,7 +98,7 @@ audio.setMuted(save.mute);
 paintMute();
 
 function freshSave() {
-  return { stars: {}, mute: false, palette: "harbour" };
+  return { stars: {}, mute: false, palette: "harbour", hints: 3 };
 }
 
 function loadSave() {
@@ -103,6 +110,7 @@ function loadSave() {
       stars: data.stars && typeof data.stars === "object" ? data.stars : {},
       mute: !!data.mute,
       palette: typeof data.palette === "string" ? data.palette : "harbour",
+      hints: Number.isFinite(data.hints) ? data.hints : 3,
     };
   } catch {
     return freshSave();
@@ -199,12 +207,28 @@ function paintMute() {
     : '<path fill="currentColor" d="M4 9h3l4-3v12l-4-3H4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 10l4 4M20 10l-4 4"/>';
 }
 
+function totalStars() {
+  return LEVELS.reduce((sum, item) => sum + starsOf(item.id), 0);
+}
+
 function showTitle() {
   overlayMode = null;
   showScreen("title");
   const done = allClear();
   const any = LEVELS.some((item) => starsOf(item.id) > 0);
-  playBtn.textContent = done ? "Play again" : any ? "Continue" : "Play";
+  const next = LEVELS.find((item) => item.id === continueId());
+  if (!any) {
+    playBtn.textContent = "Play";
+    continueWhere.hidden = true;
+  } else if (done) {
+    playBtn.textContent = "Play again";
+    continueWhere.hidden = true;
+  } else {
+    playBtn.textContent = "Continue";
+    continueWhere.hidden = false;
+    continueWhere.textContent = levelLabel(next);
+  }
+  scoreEl.textContent = totalStars() + "/" + (LEVELS.length * 3);
   renderSwatches();
   layoutHero();
   wake();
@@ -241,6 +265,9 @@ function showMap() {
   particles = [];
   showScreen("map");
   renderMap();
+  const current = mapEl.querySelector(".node.current");
+  const card = current ? current.closest(".area-card") : null;
+  if (card) card.scrollIntoView({ block: "start" });
   fitCanvas(fx, window.innerWidth, window.innerHeight);
   sleep();
 }
@@ -272,10 +299,13 @@ function renderMap() {
     const heading = document.createElement("h2");
     heading.innerHTML = area.name + (open ? "" : LOCK_ICON);
     copy.appendChild(heading);
-    const blurb = document.createElement("p");
-    blurb.className = open ? "blurb" : "lock-note";
-    blurb.textContent = open ? BLURB[area.id] : "Clear " + AREAS[areaIndex - 1].name + " first.";
-    copy.appendChild(blurb);
+    const got = levels.reduce((sum, item) => sum + starsOf(item.id), 0);
+    const tally = document.createElement("p");
+    tally.className = open ? "blurb" : "lock-note";
+    tally.textContent = open
+      ? got + "/" + (levels.length * 3) + ". " + BLURB[area.id]
+      : "Clear " + AREAS[areaIndex - 1].name + " first.";
+    copy.appendChild(tally);
     head.appendChild(copy);
     section.appendChild(head);
     const grid = document.createElement("div");
@@ -320,8 +350,9 @@ function starRow(count) {
 }
 
 function startLevel(id) {
-  level = LEVELS.find((item) => item.id === id);
-  if (!level || !unlocked(id)) return;
+  const next = LEVELS.find((item) => item.id === id);
+  if (!next || !unlocked(id)) return;
+  level = next;
   mask = fullMask(level);
   hearts = 3;
   pendingFail = false;
@@ -331,6 +362,8 @@ function startLevel(id) {
   particles = [];
   confetti = [];
   hover = -1;
+  blockFlash = null;
+  overlay.classList.remove("unlock");
   views = level.boats.map((boat) => ({
     offset: 0,
     shake: 0,
@@ -338,6 +371,8 @@ function startLevel(id) {
     frozen: boat.tie != null,
     hidden: false,
     pulse: 0,
+    flash: 0,
+    hint: 0,
     lastWake: 0,
   }));
   showScreen("play");
@@ -347,6 +382,7 @@ function startLevel(id) {
   hintEl.hidden = level.id !== first.id;
   hintEl.textContent = level.id === first.id ? area.hint : "";
   renderHearts(false);
+  paintHint();
   layoutBoard();
   wake();
 }
@@ -425,7 +461,7 @@ function placeHits() {
 }
 
 function boatLabel(boat) {
-  const size = boat.len === 3 ? "Long boat" : boat.len === 1 ? "Small boat" : "Boat";
+  const size = boat.len === 3 ? "Ferry" : boat.len === 1 ? "Dinghy" : "Tug";
   const facing = { N: "north", E: "east", S: "south", W: "west" }[boat.dir];
   const tied = boat.tie != null && (mask & (1 << boat.tie)) !== 0 ? ", tied" : "";
   return size + " facing " + facing + tied;
@@ -435,6 +471,8 @@ function tryMove(index) {
   if (screen !== "play" || anim || overlayMode || !level) return;
   if (views[index].hidden) return;
   const result = trace(level, mask, index);
+  const spot = boatSpot(index);
+  spawnRing(spot.x, spot.y);
   if (result.type === "tie") {
     shiver(index);
     return;
@@ -443,7 +481,7 @@ function tryMove(index) {
     sailOut(index, result.steps);
     return;
   }
-  if (result.type === "boat" || result.type === "block") bump(index, result.steps);
+  if (result.type === "boat" || result.type === "block") bump(index, result);
 }
 
 function sailOut(index, steps) {
@@ -453,8 +491,9 @@ function sailOut(index, steps) {
   audio.sail();
 }
 
-function bump(index, steps) {
+function bump(index, result) {
   const cell = layout.cell;
+  const steps = result.steps;
   const to = steps === 0 ? cell * 0.28 : (steps + 0.14) * cell;
   const dur = (110 + steps * 70) / SPEED;
   anim = {
@@ -465,8 +504,18 @@ function bump(index, steps) {
     dur: REDUCE ? 30 : dur,
     elapsed: 0,
     steps,
+    blocker: result.type === "boat" ? result.boat : null,
+    blockAt: result.at || null,
   };
   audio.sail();
+}
+
+function boatSpot(index) {
+  const boat = level.boats[index];
+  const center = cellCenter(layout, boat.c, boat.r);
+  const d = DIRS[boat.dir];
+  const mid = ((boat.len - 1) / 2) * layout.cell;
+  return { x: center.x - d.c * mid, y: center.y - d.r * mid };
 }
 
 function shiver(index) {
@@ -518,24 +567,86 @@ function loseHeart() {
   }
 }
 
+const INTRO = {
+  dock: "Rocks in the lanes. Dock paint is yours.",
+  ice: "Some boats are tied. Moon gloss is yours.",
+};
+
+function paintCardColours(name) {
+  cardColours.innerHTML = "";
+  if (!name || !PALETTES[name]) {
+    cardColours.hidden = true;
+    return;
+  }
+  cardColours.hidden = false;
+  for (const color of PALETTES[name].slice(0, 4)) {
+    const chip = document.createElement("span");
+    chip.style.background = color;
+    cardColours.appendChild(chip);
+  }
+}
+
+function paintHint() {
+  const n = save.hints;
+  hintCountEl.textContent = String(n);
+  hintBtn.disabled = n <= 0;
+  hintBtn.setAttribute("aria-label", n === 1 ? "Hint, 1 left" : "Hint, " + n + " left");
+}
+
+function useHint() {
+  if (screen !== "play" || anim || overlayMode || !level) return;
+  if (save.hints <= 0) {
+    say("No hints left.");
+    return;
+  }
+  const free = freeBoats(level, mask).filter((index) => !views[index].hidden);
+  if (!free.length) {
+    say("Nothing can leave yet.");
+    return;
+  }
+  save.hints -= 1;
+  persist();
+  paintHint();
+  views.forEach((view) => { view.hint = 0; });
+  views[free[0]].hint = 1;
+  audio.blip();
+  say("That one can go.");
+}
+
 function showWin() {
   const id = String(level.id);
   const before = areaClear(level.area);
   const earned = hearts;
-  const firstClear = !save.stars[id];
-  save.stars[id] = Math.max(save.stars[id] || 0, earned);
+  const prev = save.stars[id] || 0;
+  if (earned === 3 && prev < 3) save.hints += 1;
+  save.stars[id] = Math.max(prev, earned);
   persist();
-  const just = firstClear && !before && areaClear(level.area);
+  paintHint();
+  const just = prev === 0 && !before && areaClear(level.area);
   const area = AREAS.find((item) => item.id === level.area);
-  overlayMode = "win";
+  const nextArea = AREAS[AREAS.findIndex((item) => item.id === level.area) + 1];
+  overlay.classList.remove("unlock");
+  paintCardColours(null);
   hits.inert = true;
-  cardKicker.textContent = levelLabel(level);
-  cardTitle.textContent = "All clear.";
   cardStars.innerHTML = starRow(earned);
   cardStars.setAttribute("aria-label", earned + (earned === 1 ? " star" : " stars"));
-  cardNote.textContent = just ? area.done : STAR_LINE[earned];
-  cardGo.textContent = level.id === 30 ? "Levels" : "Next";
-  cardMap.hidden = level.id === 30;
+  if (just && nextArea) {
+    overlayMode = "unlock";
+    overlay.classList.add("unlock");
+    cardKicker.textContent = area.name + " is done.";
+    cardTitle.textContent = nextArea.name;
+    cardNote.textContent = INTRO[nextArea.id];
+    paintCardColours(nextArea.perk);
+    cardGo.textContent = "Let's go";
+    cardMap.hidden = true;
+  } else {
+    overlayMode = "win";
+    cardKicker.textContent = levelLabel(level);
+    cardTitle.textContent = "All clear.";
+    cardNote.textContent = just ? area.done : STAR_LINE[earned];
+    cardGo.textContent = level.id === LEVELS.length ? "Levels" : "Next";
+    cardMap.hidden = level.id === LEVELS.length;
+  }
   hintEl.hidden = true;
   overlay.hidden = false;
   cardGo.focus();
@@ -552,6 +663,8 @@ function showWin() {
 function showFail() {
   pendingFail = false;
   overlayMode = "fail";
+  overlay.classList.remove("unlock");
+  paintCardColours(null);
   hits.inert = true;
   cardKicker.textContent = levelLabel(level);
   cardTitle.textContent = "Out of hearts.";
@@ -572,8 +685,8 @@ function spawnWake(index) {
     x: pose.sternX,
     y: pose.sternY,
     life: 0,
-    max: 380,
-    size: layout.cell * 0.12,
+    max: 260,
+    size: layout.cell * 0.16,
   });
 }
 
@@ -665,7 +778,9 @@ function update(dt) {
           view.offset = anim.to;
           audio.bump();
           spawnImpact(anim.i);
-          box.classList.add("shake");
+          if (anim.blocker != null && views[anim.blocker]) views[anim.blocker].flash = 1;
+          if (anim.blockAt) blockFlash = { c: anim.blockAt.c, r: anim.blockAt.r, t: 1 };
+          if (!REDUCE) box.classList.add("shake");
           loseHeart();
         }
       } else if (anim.phase === "shake") {
@@ -710,7 +825,13 @@ function update(dt) {
       views[index].frozen = frozen;
       const target = frozen ? 1 : 0;
       views[index].frost += (target - views[index].frost) * Math.min(1, dt / (REDUCE ? 16 : 160));
+      if (views[index].flash > 0) views[index].flash = Math.max(0, views[index].flash - dt / (REDUCE ? 90 : 480));
+      if (views[index].hint > 0) views[index].hint = Math.max(0, views[index].hint - dt / (REDUCE ? 220 : 1700));
     });
+  }
+  if (blockFlash) {
+    blockFlash.t -= dt / (REDUCE ? 90 : 480);
+    if (blockFlash.t <= 0) blockFlash = null;
   }
 
   for (const particle of particles) {
@@ -744,6 +865,8 @@ function render() {
       boats: views,
       particles,
       hover,
+      reduce: REDUCE,
+      blockFlash,
     });
   }
   const fxCtx = fitCanvas(fx, window.innerWidth, window.innerHeight);
@@ -799,6 +922,14 @@ backBtn.addEventListener("click", () => {
   else showTitle();
 });
 
+restartBtn.addEventListener("click", () => {
+  if (!level || screen !== "play") return;
+  audio.blip();
+  startLevel(level.id);
+});
+
+hintBtn.addEventListener("click", () => useHint());
+
 muteBtn.addEventListener("click", () => {
   save.mute = !save.mute;
   audio.setMuted(save.mute);
@@ -843,6 +974,7 @@ window.addEventListener("resize", () => {
   if (screen === "title") layoutHero();
 });
 
+paintHint();
 showTitle();
 
 if (params.has("debug")) {
@@ -853,6 +985,7 @@ if (params.has("debug")) {
         screen,
         levelId: level ? level.id : null,
         hearts,
+        hints: save.hints,
         busy: !!anim,
         overlay: overlayMode,
         stars: { ...save.stars },

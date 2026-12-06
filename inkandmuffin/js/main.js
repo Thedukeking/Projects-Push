@@ -228,7 +228,7 @@ function showHome() {
   app.innerHTML = `
     <div class="view home">
       <div class="brand">
-        <img class="logo" src="art/logo.webp" alt="Ink and Muffin">
+        <img class="logo" src="art/logo-text.webp" alt="Ink and Muffin">
         <div class="heroes">
           <img class="hero ink idle" src="art/ink-sit.webp" alt="">
           <img class="hero muffin idle" src="art/muffin-sit.webp" alt="">
@@ -552,8 +552,10 @@ function showLevel(def, daily, opts = {}) {
   function paintGoal() {
     const n = starsFor(moves, level.par);
     const goal = app.querySelector("#goal");
-    goal.innerHTML = [0, 1, 2].map((i) => starImg(i < n)).join("");
-    goal.setAttribute("aria-label", n === 1 ? "1 star goal" : `${n} star goal`);
+    const stars = [0, 1, 2].map((i) => starImg(i < n)).join("");
+    goal.innerHTML = `<span class="goalstars">${stars}</span><small>Goal ${level.par}</small>`;
+    const starWord = n === 1 ? "star" : "stars";
+    goal.setAttribute("aria-label", `Goal ${level.par}, ${n} ${starWord}`);
   }
 
   function buildBoard() {

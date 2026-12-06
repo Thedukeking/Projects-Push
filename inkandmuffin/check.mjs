@@ -1,212 +1,165 @@
-// Verifies the next 60 puzzle days. Run: node inkandmuffin/check.mjs
+import { CAMPAIGN, DAILIES, MEADOW, POND, dailyForKey } from "./levels.mjs";
+import { parse, solve, playDirs, slide, initialState, won, starsFor, DIRS } from "./solver.mjs";
 
-import { LAUNCH, addDays, londonDate } from "./js/date.js";
-import { assess, boardKey, dailyCastOff, fullMask, trace } from "./js/castoff.js";
-import { chainStars, dailyChain, isWord, oneApart } from "./js/chain.js";
-import { dailyLedger, ledgerKey, ledgerStars, legalDigits, solveLedger } from "./js/ledger.js";
-import {
-  advanceStreak,
-  fullSetCrumbs,
-  grantFreeze,
-  retryAvailable,
-  solveCrumbs,
-  streakMultiplier,
-} from "./js/economy.js";
-import { sanitize } from "./js/storage.js";
-
-const days = 60;
-const start = londonDate() > LAUNCH ? londonDate() : LAUNCH;
+const DIR = Object.fromEntries(DIRS.map((d) => [d.id, d]));
 let failed = 0;
 
-function fail(message) {
-  failed++;
-  console.error("FAIL " + message);
-}
-
-const castKeys = new Set();
-const chainKeys = new Set();
-const ledgerKeys = new Set();
-const lengths = { 4: 0, 5: 0 };
-const chains = [];
-const pars = [];
-const empties = [];
-
-for (let i = 0; i < days; i++) {
-  const date = addDays(start, i);
-
-  let level;
-  try {
-    level = dailyCastOff(date);
-  } catch (error) {
-    fail(date + " cast off " + error.message);
-    continue;
-  }
-  const again = dailyCastOff(date);
-  if (boardKey(again) !== boardKey(level)) fail(date + " cast off not stable");
-  const report = assess(level);
-  if (!report.ok) fail(date + " cast off unsolvable");
-  if (level.cols !== 6 || level.rows !== 6) fail(date + " cast off grid");
-  if (level.boats.length < 6 || level.boats.length > 7) fail(date + " cast off boat count");
-  if (report.chain < 3 || report.chain > 5) fail(date + " cast off chain " + report.chain);
-  if (report.free < 1 || report.free > 2) fail(date + " cast off free " + report.free);
-  if (report.dirs < 3) fail(date + " cast off directions");
-  if (report.longs < 1) fail(date + " cast off needs a long boat");
-  let mask = fullMask(level);
-  for (const index of report.solution) {
-    if (trace(level, mask, index).type !== "clear") fail(date + " cast off step blocked");
-    mask &= ~(1 << index);
-  }
-  if (mask !== 0) fail(date + " cast off did not clear");
-  const key = boardKey(level);
-  if (castKeys.has(key)) fail(date + " cast off repeats an earlier board");
-  castKeys.add(key);
-  chains.push(report.chain);
-
-  let chain;
-  try {
-    chain = dailyChain(date);
-  } catch (error) {
-    fail(date + " chain " + error.message);
-    continue;
-  }
-  if (dailyChain(date).path.join() !== chain.path.join()) fail(date + " chain not stable");
-  if (chain.length !== 4 && chain.length !== 5) fail(date + " chain length");
-  if (chain.start.length !== chain.length || chain.end.length !== chain.length) fail(date + " chain word size");
-  if (!isWord(chain.start) || !isWord(chain.end)) fail(date + " chain word missing");
-  if (chain.par < 4 || chain.par > 6) fail(date + " chain par " + chain.par);
-  if (chain.path.length !== chain.par + 1) fail(date + " chain path length");
-  if (chain.path[0] !== chain.start || chain.path[chain.path.length - 1] !== chain.end) fail(date + " chain ends");
-  const seen = new Set();
-  for (let s = 0; s < chain.path.length; s++) {
-    const word = chain.path[s];
-    if (!isWord(word)) fail(date + " chain step not a word " + word);
-    if (seen.has(word)) fail(date + " chain repeats " + word);
-    seen.add(word);
-    if (s > 0 && !oneApart(chain.path[s - 1], word)) fail(date + " chain jump");
-  }
-  const pair = chain.start + ">" + chain.end;
-  if (chainKeys.has(pair)) fail(date + " chain repeats a pair");
-  chainKeys.add(pair);
-  lengths[chain.length]++;
-  pars.push(chain.par);
-  if (chainStars(chain.par, chain.par) !== 3) fail("chain stars at par");
-  if (chainStars(chain.par + 2, chain.par) !== 2) fail("chain stars over par");
-
-  let ledger;
-  try {
-    ledger = dailyLedger(date);
-  } catch (error) {
-    fail(date + " ledger " + error.message);
-    continue;
-  }
-  if (ledgerKey(dailyLedger(date)) !== ledgerKey(ledger)) fail(date + " ledger not stable");
-  if (ledger.size !== 4) fail(date + " ledger size");
-  let empty = 0;
-  for (let r = 0; r < 4; r++) {
-    const rowDigits = new Set();
-    const colDigits = new Set();
-    let rowSum = 0;
-    let colSum = 0;
-    let rowGiven = 0;
-    let rowEmpty = 0;
-    let colGiven = 0;
-    let colEmpty = 0;
-    for (let c = 0; c < 4; c++) {
-      const given = ledger.givens[r][c];
-      const solved = ledger.solution[r][c];
-      const down = ledger.solution[c][r];
-      if (given && given !== solved) fail(date + " ledger given disagrees");
-      if (!given) {
-        empty++;
-        rowEmpty++;
-      } else rowGiven++;
-      if (solved < 1 || solved > 9) fail(date + " ledger digit");
-      if (rowDigits.has(solved)) fail(date + " ledger row repeat");
-      rowDigits.add(solved);
-      rowSum += solved;
-      if (colDigits.has(down)) fail(date + " ledger column repeat");
-      colDigits.add(down);
-      colSum += down;
-      if (ledger.givens[c][r]) colGiven++;
-      else colEmpty++;
-    }
-    if (rowSum !== ledger.rowSums[r]) fail(date + " ledger row sum");
-    if (colSum !== ledger.colSums[r]) fail(date + " ledger col sum");
-    if (!rowGiven || !rowEmpty || !colGiven || !colEmpty) fail(date + " ledger line balance");
-  }
-  if (empty < 8 || empty > 10) fail(date + " ledger empties " + empty);
-  const solved = solveLedger(ledger, 2);
-  if (solved.count !== 1) fail(date + " ledger solutions " + solved.count);
-  const flatA = solved.solution.flat().join();
-  const flatB = ledger.solution.flat().join();
-  if (flatA !== flatB) fail(date + " ledger solution mismatch");
-  const lkey = ledgerKey(ledger);
-  if (ledgerKeys.has(lkey)) fail(date + " ledger repeats");
-  ledgerKeys.add(lkey);
-  empties.push(empty);
-  if (ledgerStars(0, 0) !== 3 || ledgerStars(1, 1) !== 2 || ledgerStars(3, 0) !== 1) {
-    fail("ledger stars");
-  }
-  const grid = ledger.givens.map((row) => row.slice());
-  const holes = [];
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) if (!grid[r][c]) holes.push([r, c]);
-  }
-  while (holes.length) {
-    const index = holes.findIndex(([r, c]) => legalDigits(ledger, grid, r, c).includes(ledger.solution[r][c]));
-    if (index < 0) {
-      fail(date + " ledger solution cannot be entered");
-      break;
-    }
-    const [r, c] = holes.splice(index, 1)[0];
-    grid[r][c] = ledger.solution[r][c];
+function assert(cond, msg) {
+  if (!cond) {
+    failed++;
+    console.error("FAIL", msg);
   }
 }
 
-if (lengths[4] < 8 || lengths[5] < 8) fail("both word lengths should show up, got " + JSON.stringify(lengths));
+function avg(xs) {
+  return xs.reduce((a, b) => a + b, 0) / xs.length;
+}
 
-if (solveCrumbs(3, false, 0) !== 5) fail("crumbs for a clean solve");
-if (solveCrumbs(3, true, 10) !== 2) fail("archive crumbs ignore streak");
-if (solveCrumbs(0, false, 4) !== 0) fail("a miss earns nothing");
-if (streakMultiplier(10) !== 0.5) fail("streak cap");
-if (streakMultiplier(9) !== 0.4) fail("streak step");
-if (fullSetCrumbs(true, 4) !== 0) fail("archive full set");
-if (fullSetCrumbs(false, 0) !== 4) fail("full set bonus");
+// Movement rules.
+{
+  const level = parse({
+    id: "wall",
+    zone: "meadow",
+    par: 1,
+    rows: ["C.B", "...", "I.M"],
+  });
+  const next = slide(level, initialState(level), DIR.U);
+  assert(next.ix === 0 && next.iy === 0, "Ink should stop on the cushion");
+  assert(next.mx === 2 && next.my === 0, "Muffin should stop on the basket");
+  assert(won(level, next), "stopping on both homes wins");
+  const side = slide(level, initialState(level), DIR.L);
+  assert(!won(level, side), "a side swipe is not a win");
+  assert(!side.moved || side.ix === 0, "Ink is already at the left edge");
+}
 
-const streak = { streak: 0, bestStreak: 0, freeze: 1, freezeWeek: "x", lastStreakDate: null };
-grantFreeze(streak, start);
-advanceStreak(streak, start);
-if (streak.streak !== 1) fail("first streak");
-advanceStreak(streak, addDays(start, 2));
-if (streak.streak !== 2 || streak.freeze !== 0) fail("freeze should cover one missed day");
-advanceStreak(streak, addDays(start, 5));
-if (streak.streak !== 1) fail("a longer gap resets");
-if (streak.bestStreak < 2) fail("best streak");
-if (retryAvailable({ retryTokens: 0 }) !== false) fail("retry hook should stay closed");
-if (retryAvailable({ retryTokens: 1 }) !== true) fail("retry hook should notice a token");
+{
+  const level = parse({
+    id: "pass",
+    zone: "meadow",
+    par: 1,
+    rows: ["...", "IC.", "..M", ".B."],
+  });
+  const next = slide(level, initialState(level), DIR.R);
+  assert(next.ix !== level.cushion.x || next.iy !== level.cushion.y, "sliding over the cushion does not count");
+  assert(!won(level, next), "passing a home is not a win");
+}
 
-const migrated = sanitize({
-  crumbs: "nope",
-  mute: 1,
-  owned: ["helper-owl", 4],
-  days: { bad: {}, "2026-12-06": { castoff: { status: "solved", stars: 9, awarded: 4 } } },
-});
-if (migrated.v !== 1 || migrated.crumbs !== 0) fail("migration crumbs");
-if (!migrated.owned.includes("helper-ink") || !migrated.owned.includes("helper-owl")) fail("migration owned");
-if (!migrated.mute) fail("migration mute");
-if (!migrated.days["2026-12-06"] || migrated.days["2026-12-06"].castoff.stars !== 3) fail("migration day");
-if (migrated.days.bad) fail("migration dropped a bad date");
+{
+  const level = parse({
+    id: "block",
+    zone: "meadow",
+    par: 1,
+    rows: ["C.B", "M#.", "I.."],
+  });
+  const next = slide(level, initialState(level), DIR.U);
+  assert(next.mx === 0 && next.my === 0, "Muffin slides up to the edge");
+  assert(next.ix === 0 && next.iy === 1, "Ink stops behind Muffin");
+}
+
+{
+  const level = parse({
+    id: "lily",
+    zone: "pond",
+    par: 1,
+    rows: ["C..B", "L...", "I..M"],
+  });
+  const next = slide(level, initialState(level), DIR.U);
+  assert(next.sunk !== 0, "a lily sinks once Ink leaves it");
+  assert(level.tiles[1][0] === "L", "the board itself stays a lily");
+}
+
+{
+  const level = parse({
+    id: "handoff",
+    zone: "pond",
+    par: 1,
+    rows: ["C...", "L...", "I...", "M.B."],
+  });
+  const mid = slide(level, initialState(level), DIR.U);
+  const onLily = mid.my === 1 && mid.mx === 0;
+  assert(onLily, "Muffin should end on the lily Ink left");
+  assert(mid.sunk === 0, "a lily stays while the other pet is standing on it");
+}
+
+{
+  const level = parse({
+    id: "berry",
+    zone: "meadow",
+    par: 1,
+    rows: ["C.B", "*..", "I.M"],
+  });
+  const next = slide(level, initialState(level), DIR.U);
+  const picked = next.frames.flatMap((f) => f.berries);
+  assert(picked.length === 1, "passing a berry collects it");
+}
+
+{
+  const level = parse({ id: "still", zone: "meadow", par: 1, rows: ["IM.", "C.B"] });
+  const next = slide(level, initialState(level), DIR.L);
+  assert(!next.moved, "a blocked swipe does nothing");
+}
+
+assert(starsFor(4, 4) === 3, "par is 3 stars");
+assert(starsFor(6, 4) === 2, "par+2 is 2 stars");
+assert(starsFor(7, 4) === 1, "slower is 1 star");
+
+const all = [...CAMPAIGN, ...DAILIES];
+const rows = [];
+
+for (const def of all) {
+  const level = parse(def);
+  assert(level.lilies.length <= 12, `${def.id} has too many lilies`);
+  assert(level.ink.x !== level.muffin.x || level.ink.y !== level.muffin.y, `${def.id} pets overlap`);
+  const sol = solve(level);
+  assert(sol, `${def.id} is unsolvable`);
+  if (!sol) continue;
+  assert(sol.par === def.par, `${def.id} par is ${sol.par}, file says ${def.par} (${sol.dirs.join("")})`);
+  const played = playDirs(level, sol.dirs);
+  assert(played.won, `${def.id} solution does not win`);
+  assert(sol.par >= 1 && sol.par <= 12, `${def.id} par ${sol.par} is out of range`);
+  if (level.lilies.length) {
+    const flat = parse({ ...def, rows: def.rows.map((r) => r.replaceAll("L", ".")) });
+    const alt = solve(flat);
+    rows.push({ id: def.id, par: sol.par, dirs: sol.dirs.join(""), alt: alt ? alt.par : null, zone: def.zone });
+  } else {
+    rows.push({ id: def.id, par: sol.par, dirs: sol.dirs.join(""), alt: null, zone: def.zone });
+  }
+}
+
+const meadow = rows.filter((r) => r.id.startsWith("m"));
+const pond = rows.filter((r) => r.id.startsWith("p"));
+assert(meadow.length >= 10 && meadow.length <= 12, "meadow size");
+assert(pond.length >= 8 && pond.length <= 10, "pond size");
+assert(meadow[0].par <= 2, "first level is a short swipe");
+assert(avg(meadow.slice(0, 4).map((r) => r.par)) < avg(meadow.slice(-4).map((r) => r.par)), "meadow ramps");
+assert(avg(pond.slice(0, 3).map((r) => r.par)) < avg(pond.slice(-3).map((r) => r.par)), "pond ramps");
+const pars = CAMPAIGN.map((l) => l.par);
+const third = Math.floor(pars.length / 3);
+assert(avg(pars.slice(0, third)) < avg(pars.slice(-third)), "campaign ramps");
+assert(meadow.at(-1).par > meadow[0].par, "meadow finale is harder than the start");
+assert(pond.at(-1).par > pond[0].par, "pond finale is harder than the start");
+
+const sinkMatters = pond.filter((r) => r.alt === null || r.alt !== r.par);
+assert(sinkMatters.length >= 3, "several pond levels change if lilies never sink");
+
+const seen = new Set();
+for (let n = 0; n < 40; n++) {
+  const key = `2026-01-${String((n % 28) + 1).padStart(2, "0")}`;
+  seen.add(dailyForKey(key).id);
+}
+assert(seen.size >= 4, "dailies vary by date");
+
+console.log("id   par  solution");
+for (const r of rows) {
+  const extra = r.alt === null ? "" : r.alt === r.par ? "  lily cosmetic" : `  lily matters (open ${r.alt ?? "no"})`;
+  console.log(`${r.id.padEnd(4)} ${String(r.par).padStart(3)}  ${r.dirs}${extra}`);
+}
+console.log(
+  `\nmeadow ${meadow.length} avg ${avg(meadow.map((r) => r.par)).toFixed(1)}  pond ${pond.length} avg ${avg(pond.map((r) => r.par)).toFixed(1)}`
+);
 
 if (failed) {
-  console.error(failed + " failed");
+  console.error(`\n${failed} failed`);
   process.exit(1);
 }
-
-function span(list) {
-  return Math.min(...list) + "-" + Math.max(...list);
-}
-
-console.log("60 days from " + start + " are fair");
-console.log("cast off chain depth " + span(chains));
-console.log("chain lengths 4:" + lengths[4] + " 5:" + lengths[5] + " par " + span(pars));
-console.log("ledger empties " + span(empties));
+console.log("\nall checks passed");

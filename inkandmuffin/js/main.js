@@ -132,6 +132,14 @@ function palsSvg() {
   return `<svg viewBox="0 0 80 64" aria-hidden="true"><circle cx="28" cy="30" r="12" fill="#3b2a20" opacity="0.35"/><circle cx="52" cy="34" r="14" fill="#3b2a20" opacity="0.35"/></svg>`;
 }
 
+function scarfSvg() {
+  return `<svg viewBox="0 0 88 64" aria-hidden="true"><path d="M18 26c2-16 22-18 28-8 6-10 24-8 26 8 1 8-4 12-10 12H28c-6 0-11-4-10-12z" fill="#3b2a20" opacity="0.38"/><path d="M30 38c8 6 22 6 30 0" fill="none" stroke="#3b2a20" stroke-width="7" stroke-linecap="round" opacity="0.38"/><path d="M24 46c10 8 30 8 40 0" fill="none" stroke="#3b2a20" stroke-width="6" stroke-linecap="round" opacity="0.28"/></svg>`;
+}
+
+function friendSvg() {
+  return `<svg viewBox="0 0 88 64" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#3b2a20" opacity="0.35"/><ellipse cx="24" cy="46" rx="12" ry="10" fill="#3b2a20" opacity="0.35"/><circle cx="48" cy="20" r="12" fill="#3b2a20" opacity="0.42"/><ellipse cx="48" cy="46" rx="14" ry="12" fill="#3b2a20" opacity="0.42"/><circle cx="70" cy="26" r="8" fill="#3b2a20" opacity="0.28"/><ellipse cx="70" cy="46" rx="10" ry="9" fill="#3b2a20" opacity="0.28"/></svg>`;
+}
+
 function lockSvg() {
   return `<svg viewBox="0 0 32 32" aria-hidden="true" width="28" height="28"><rect x="7" y="14" width="18" height="14" rx="3" fill="#fff" stroke="#3b2a20" stroke-width="2.4"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#3b2a20" stroke-width="2.4"/></svg>`;
 }
@@ -140,10 +148,10 @@ function prop(kind) {
   const pics = {
     hedge: `<svg viewBox="0 0 72 56"><circle cx="24" cy="34" r="16" fill="#3cb85a" stroke="#3b2a20" stroke-width="3"/><circle cx="48" cy="32" r="18" fill="#4ed06a" stroke="#3b2a20" stroke-width="3"/><circle cx="34" cy="22" r="12" fill="#b6f58a" stroke="#3b2a20" stroke-width="3"/></svg>`,
     rock: `<svg viewBox="0 0 64 52"><ellipse cx="32" cy="36" rx="22" ry="12" fill="#7f93a8" stroke="#3b2a20" stroke-width="3"/><ellipse cx="32" cy="30" rx="20" ry="13" fill="#a9bdd0" stroke="#3b2a20" stroke-width="3"/><ellipse cx="24" cy="26" rx="6" ry="3" fill="#e4eef6"/></svg>`,
-    cushion: `<svg viewBox="0 0 64 50"><ellipse cx="32" cy="36" rx="24" ry="9" fill="#d63a52"/><ellipse cx="22" cy="26" rx="16" ry="12" fill="#ff8b98" stroke="#3b2a20" stroke-width="3"/><ellipse cx="42" cy="26" rx="16" ry="12" fill="#ff7088" stroke="#3b2a20" stroke-width="3"/><path d="M32 16v18" stroke="#3b2a20" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-    basket: `<svg viewBox="0 0 64 56"><path d="M14 28c8-16 28-16 36 0" fill="none" stroke="#3b2a20" stroke-width="3.2" stroke-linecap="round"/><path d="M16 30h32l-5 15a14 8 0 0 1-22 0z" fill="#ffbf3c" stroke="#3b2a20" stroke-width="3"/><path d="M24 33v11M32 31v13M40 33v11M18 40h28" stroke="#c47d12" stroke-width="2" stroke-linecap="round"/></svg>`,
+    cushion: `<svg viewBox="0 0 64 48"><ellipse cx="32" cy="38" rx="27" ry="7" fill="#d23b52"/><path d="M5 24c1-11 12-16 27-16s26 5 27 16c1 9-11 14-27 14S4 33 5 24z" fill="#ff93a4" stroke="#3b2a20" stroke-width="3"/><path d="M16 22c6 7 26 7 32 0" fill="none" stroke="#3b2a20" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="7" ry="4" fill="#ffd0d8"/></svg>`,
+    basket: `<svg viewBox="0 0 64 58"><path d="M20 20c3-10 21-10 24 0" fill="none" stroke="#3b2a20" stroke-width="3.2" stroke-linecap="round"/><path d="M8 26h48l-7 20c-2 6-8 8-17 8s-15-2-17-8z" fill="#ffc44d" stroke="#3b2a20" stroke-width="3"/><path d="M14 28c3 9 10 13 18 13s15-4 18-13" fill="#3aa6e8" stroke="#3b2a20" stroke-width="2.4"/><path d="M22 34v14M32 32v18M42 34v14M12 40h40" stroke="#b87410" stroke-width="2.2" stroke-linecap="round"/></svg>`,
     berry: berrySvg(),
-    pad: `<svg viewBox="0 0 64 48"><ellipse cx="32" cy="30" rx="24" ry="14" fill="#3ecf6e" stroke="#3b2a20" stroke-width="3"/><path d="M32 30c8-8 16-6 18-2" fill="none" stroke="#1f7a38" stroke-width="2.4"/><circle cx="32" cy="30" r="4" fill="#ffd0e4" stroke="#3b2a20" stroke-width="2"/></svg>`,
+    pad: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="24" ry="15" fill="#3cbe58" stroke="#3b2a20" stroke-width="3"/><path d="M32 24c10 2 18 8 18 14" fill="none" stroke="#1c7a34" stroke-width="2.2" stroke-linecap="round"/><path d="M32 36 L46 26" fill="none" stroke="#157a32" stroke-width="2.4" stroke-linecap="round"/><g stroke="#3b2a20" stroke-width="1.3"><circle cx="30" cy="30" r="3.2" fill="#ff8ab4"/><circle cx="36" cy="33" r="3.2" fill="#ff8ab4"/><circle cx="28" cy="36" r="3.2" fill="#ff8ab4"/><circle cx="34" cy="39" r="3.2" fill="#ff8ab4"/><circle cx="32" cy="35" r="2.3" fill="#ffd447"/></g></svg>`,
   };
   const cls = kind === "cushion" || kind === "basket" ? "bed" : kind === "pad" ? "pad" : kind;
   return `<div class="prop ${cls}">${pics[kind]}</div>`;
@@ -235,43 +243,69 @@ function showHome() {
   say("Home");
 }
 
+function treeSvg() {
+  return `<svg viewBox="0 0 64 80" aria-hidden="true"><rect x="27" y="48" width="10" height="24" rx="3" fill="#8a4e2a" stroke="#3b2a20" stroke-width="2.4"/><circle cx="32" cy="36" r="20" fill="#3cbe58" stroke="#3b2a20" stroke-width="2.6"/><circle cx="18" cy="44" r="12" fill="#62d86e" stroke="#3b2a20" stroke-width="2.4"/><circle cx="46" cy="44" r="13" fill="#49c85e" stroke="#3b2a20" stroke-width="2.4"/></svg>`;
+}
+
+function flowerAt(x, y, color) {
+  return `<g transform="translate(${x} ${y})" stroke="#3b2a20" stroke-width="1.4"><circle cx="0" cy="-6" r="5" fill="${color}"/><circle cx="6" cy="0" r="5" fill="${color}"/><circle cx="0" cy="6" r="5" fill="${color}"/><circle cx="-6" cy="0" r="5" fill="${color}"/><circle cx="0" cy="0" r="3.2" fill="#ffd447"/></g>`;
+}
+
+function flowersSvg() {
+  return `<svg viewBox="0 0 92 44" aria-hidden="true">${flowerAt(22, 22, "#ff6b9a")}${flowerAt(50, 16, "#ff8a73")}${flowerAt(74, 26, "#ff6b57")}</svg>`;
+}
+
+function reedsSvg() {
+  return `<svg viewBox="0 0 70 64" aria-hidden="true"><path d="M16 60c2-24 4-36 0-52M34 60c0-28-6-40-2-54M52 60c-2-22 4-38 8-52" fill="none" stroke="#1f8a3c" stroke-width="3" stroke-linecap="round"/><ellipse cx="16" cy="10" rx="4" ry="6" fill="#8a5a32" stroke="#3b2a20" stroke-width="1.5"/><ellipse cx="32" cy="8" rx="4" ry="6" fill="#c47a3a" stroke="#3b2a20" stroke-width="1.5"/><ellipse cx="60" cy="10" rx="4" ry="6" fill="#8a5a32" stroke="#3b2a20" stroke-width="1.5"/></svg>`;
+}
+
 function showMap() {
   const cur = currentIndex();
   const items = [];
-  let y = 36;
-  items.push({ type: "banner", y });
-  y += 78;
-  items.push({ type: "frost", y });
-  y += 108;
+  let y = 28;
+  items.push({ type: "frostbanner", y });
+  y += 92;
   items.push({ type: "pals", y });
-  y += 96;
-  for (let i = CAMPAIGN.length - 1; i >= 0; i--) {
+  y += 110;
+  for (let i = CAMPAIGN.length - 1; i > MEADOW.length; i--) {
     items.push({ type: "level", index: i, y });
-    y += 108;
-    if (i === MEADOW.length) {
-      items.push({ type: "bram", y: y - 8 });
-      y += 88;
-    }
+    y += 116;
   }
-  y += 36;
-  const pondStart = items.find((item) => item.type === "level" && item.index === CAMPAIGN.length - 1);
+  items.push({ type: "pondbanner", y });
+  y += 108;
+  items.push({ type: "level", index: MEADOW.length, y });
+  y += 116;
+  items.push({ type: "bram", y });
+  y += 108;
+  for (let i = MEADOW.length - 1; i > 0; i--) {
+    items.push({ type: "level", index: i, y });
+    y += 116;
+  }
+  items.push({ type: "meadowbanner", y });
+  y += 108;
+  items.push({ type: "level", index: 0, y });
+  y += 120;
   const bram = items.find((item) => item.type === "bram");
-  const meadowEnd = items.find((item) => item.type === "level" && item.index === 0);
-  const frost = items.find((item) => item.type === "frost");
-  const wobble = [0, 42, 58, 22, -16, -52, -28, 12];
+  const pondBanner = items.find((item) => item.type === "pondbanner");
+  const meadowBanner = items.find((item) => item.type === "meadowbanner");
+  const pondTop = Math.min(...items.filter((item) => item.type === "level" && item.index >= MEADOW.length).map((item) => item.y)) - 70;
+  const wobble = [0, 36, 54, 18, -20, -48, -24, 14];
 
   const bands = `
-    <div class="band frost" style="top:0;height:${(bram ? bram.y : 200)}px"></div>
-    <div class="band pond" style="top:${frost.y}px;height:${(bram ? bram.y - frost.y + 40 : 200)}px"></div>
-    <div class="band meadow" style="top:${(bram ? bram.y - 20 : 300)}px;height:${y - (bram ? bram.y - 20 : 300)}px"></div>`;
+    <div class="band frost" style="top:0;height:${pondTop}px"></div>
+    <div class="band pond" style="top:${pondTop}px;height:${bram.y - pondTop + 10}px"></div>
+    <div class="band meadow" style="top:${bram.y - 16}px;height:${y - bram.y + 30}px"></div>
+    <svg class="pondwash" style="top:${pondTop - 10}px" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C 40 8 80 48 130 30 S 220 6 270 32 360 52 400 24 V 90 H 0 Z" fill="#4eb3ea"/><path d="M0 48 C 60 30 100 66 160 50 S 260 28 320 54 380 70 400 48 V 90 H 0 Z" fill="#2f98d4" opacity="0.85"/></svg>`;
 
   const nodes = items.map((item) => {
-    if (item.type === "banner") {
-      return `<div class="banner" style="top:${item.y}px">Coming next week</div>`;
+    if (item.type === "frostbanner") {
+      return `<div class="zonebanner frost" style="top:${item.y}px"><b>Frost</b><small>Coming next week</small></div>`;
     }
-    if (item.type === "frost") {
-      return `<div class="frostgate pin" style="top:${item.y + 20}px;left:calc(50% + ${wobble[2]}px)">
-        <div class="lock">${lockSvg()}</div><span>Frost</span></div>`;
+    if (item.type === "pondbanner") {
+      return `<div class="zonebanner pond" style="top:${item.y}px">Pond</div>`;
+    }
+    if (item.type === "meadowbanner") {
+      return `<div class="zonebanner meadow" style="top:${item.y}px">Meadow</div>`;
     }
     if (item.type === "pals") {
       return `<div class="pal dim" style="top:${item.y}px;left:calc(50% - 70px)">${birdSilhouette()}</div>
@@ -288,17 +322,21 @@ function showMap() {
     const state = item.index < cur ? "done" : item.index === cur ? "now" : "lock";
     const stars = state === "done" ? starRow(bestStars(def), false) : "";
     const chip = state === "now" ? `<span class="playchip bounce">Play</span>` : "";
-    const label = state === "lock" ? "" : num;
-    const zone = item.index === 0
-      ? `<span class="zonename" style="top:${item.y}px;left:calc(50% + ${ox - 96}px)">Meadow</span>`
-      : item.index === MEADOW.length
-        ? `<span class="zonename" style="top:${item.y}px;left:calc(50% + ${ox + 96}px)">Pond</span>`
-        : "";
-    if (state === "lock") {
-      return `${zone}<div class="node lock pin" style="top:${item.y}px;left:calc(50% + ${ox}px)">${num}</div>`;
-    }
-    return `${zone}<button class="node ${state} pin" style="top:${item.y}px;left:calc(50% + ${ox}px)" data-id="${def.id}" aria-label="Level ${num}">${label}${stars}${chip}</button>`;
+    const lock = state === "lock" ? `<span class="badge" aria-hidden="true">${lockSvg()}</span>` : "";
+    const tag = state === "lock" ? "div" : "button";
+    const extra = state === "lock" ? "" : ` data-id="${def.id}"`;
+    return `<${tag} class="node ${state} pin" style="top:${item.y}px;left:calc(50% + ${ox}px)"${extra} aria-label="Level ${num}"><span class="num">${num}</span>${stars}${chip}${lock}</${tag}>`;
   }).join("");
+
+  const scenery = `
+    <div class="deco tree" style="top:${meadowBanner.y - 210}px;left:4%">${treeSvg()}</div>
+    <div class="deco flowers" style="top:${meadowBanner.y - 40}px;left:74%">${flowersSvg()}</div>
+    <div class="deco tree" style="top:${meadowBanner.y - 520}px;left:76%">${treeSvg()}</div>
+    <div class="deco flowers" style="top:${meadowBanner.y - 700}px;left:6%">${flowersSvg()}</div>
+    <div class="deco tree small" style="top:${meadowBanner.y - 980}px;left:5%">${treeSvg()}</div>
+    <div class="deco reeds" style="top:${pondBanner.y - 30}px;left:4%">${reedsSvg()}</div>
+    <div class="deco reeds" style="top:${pondBanner.y - 250}px;left:78%">${reedsSvg()}</div>
+    <div class="deco reeds" style="top:${pondBanner.y - 520}px;left:6%">${reedsSvg()}</div>`;
 
   app.innerHTML = `
     <div class="view">
@@ -310,6 +348,7 @@ function showMap() {
       <div class="mapscroll" id="scroller">
         <div class="world" id="world" style="height:${y}px">
           ${bands}
+          ${scenery}
           <svg class="trail" id="trail" aria-hidden="true">
             <path class="under" id="under"></path>
             <path class="dots" id="dots"></path>
@@ -385,11 +424,21 @@ function showShop() {
         <h1>Shop</h1>
         <span style="width:48px"></span>
       </header>
-      <div class="page">
+      <div class="page shoppage">
         <h1>Coming soon</h1>
         <div class="teases">
           <div class="tease">${hatSvg()}Cosy hats</div>
           <div class="tease">${palsSvg()}New friends</div>
+        </div>
+        <div class="sooncol">
+          <article class="soon">
+            <div class="art">${scarfSvg()}</div>
+            <div><h2>Hats and scarves</h2><p>Coming soon</p></div>
+          </article>
+          <article class="soon">
+            <div class="art">${friendSvg()}</div>
+            <div><h2>Friends</h2><p>Coming soon</p></div>
+          </article>
         </div>
       </div>
     </div>`;
@@ -544,33 +593,39 @@ function showLevel(def, daily) {
   }
 
   function layout() {
-    const tile = Math.floor(Math.min(
-      (stage.clientWidth - 28) / level.w,
-      (stage.clientHeight - 36) / level.h,
-      78
-    ));
-    board.style.setProperty("--tile", `${Math.max(44, tile - 4)}px`);
-  }
-
-  function boxFor(pose, who) {
-    if (pose === "sleep" && who === "muffin") return { w: 1.7, h: 0.98 };
-    if (pose === "sleep") return { w: 1.32, h: 1.2 };
-    if (pose === "run") return { w: 1.42, h: 1.12 };
-    return { w: 1.22, h: 1.34 };
-  }
-
-  function origin(x, y, pose, who) {
-    const tile = parseFloat(getComputedStyle(board).getPropertyValue("--tile"));
+    const cs = getComputedStyle(stage);
+    const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const gap = 4;
     const pad = 8;
-    const box = boxFor(pose, who);
-    const w = tile * box.w;
-    const h = tile * box.h;
+    const border = 3;
+    const innerW = availW - pad * 2 - border * 2;
+    const innerH = availH - pad * 2 - border * 2;
+    const tile = Math.floor(Math.min(
+      (innerW - gap * (level.w - 1)) / level.w,
+      (innerH - gap * (level.h - 1)) / level.h
+    ));
+    board.style.setProperty("--tile", `${Math.max(48, tile)}px`);
+    board.style.setProperty("--gap", `${gap}px`);
+    board.style.setProperty("--pad", `${pad}px`);
+  }
+
+  function metrics() {
+    const cs = getComputedStyle(board);
     return {
-      left: pad + x * (tile + gap) + tile / 2 - w / 2,
-      top: pad + y * (tile + gap) + tile * 0.9 - h,
-      w,
-      h,
+      tile: parseFloat(cs.getPropertyValue("--tile")),
+      gap: parseFloat(cs.getPropertyValue("--gap")),
+      pad: parseFloat(cs.getPropertyValue("--pad")),
+    };
+  }
+
+  function origin(x, y) {
+    const { tile, gap, pad } = metrics();
+    return {
+      left: pad + x * (tile + gap),
+      top: pad + y * (tile + gap),
+      w: tile,
+      h: tile,
     };
   }
 
@@ -580,7 +635,7 @@ function showLevel(def, daily) {
     el.dataset.pose = pose;
     const img = el.querySelector("img");
     img.src = `art/${el.dataset.who}-${pose}.webp`;
-    const o = origin(x, y, pose, el.dataset.who);
+    const o = origin(x, y);
     el.style.width = `${o.w}px`;
     el.style.height = `${o.h}px`;
     el.style.left = `${o.left}px`;
@@ -603,8 +658,8 @@ function showLevel(def, daily) {
   }
 
   function glide(el, x0, y0, x1, y1, ms) {
-    const from = origin(x0, y0, "run", el.dataset.who);
-    const to = origin(x1, y1, "run", el.dataset.who);
+    const from = origin(x0, y0);
+    const to = origin(x1, y1);
     el.style.width = `${from.w}px`;
     el.style.height = `${from.h}px`;
     return new Promise((resolve) => {

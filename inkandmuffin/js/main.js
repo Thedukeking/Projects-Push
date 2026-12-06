@@ -83,16 +83,15 @@ function say(text) {
 }
 
 function berrySvg() {
-  return `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="30" cy="14" rx="8" ry="5" fill="#3cb85a" stroke="#3b2a20" stroke-width="3" transform="rotate(24 30 14)"/><circle cx="24" cy="28" r="13" fill="#ff4f86" stroke="#3b2a20" stroke-width="3"/><circle cx="19" cy="24" r="3" fill="#ffd0e2"/></svg>`;
+  return `<img class="berryicon" src="art/berry.webp" alt="">`;
 }
 
-function starSvg(on) {
-  const fill = on ? "#ffd447" : "#fff";
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.7 8.6 21.4 9.3 16.4 13.8 17.8 20.5 12 17.1 6.2 20.5 7.6 13.8 2.6 9.3 9.3 8.6Z" fill="${fill}" stroke="#3b2a20" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+function starImg(on) {
+  return `<img src="art/${on ? "star_full" : "star_empty"}.webp" alt="">`;
 }
 
 function starRow(n, pop) {
-  return `<span class="stars${pop ? " big" : ""}">${[0, 1, 2].map((i) => `<span class="star${pop && i < n ? " pop" : ""}">${starSvg(i < n)}</span>`).join("")}</span>`;
+  return `<span class="stars${pop ? " big" : ""}">${[0, 1, 2].map((i) => `<span class="star${pop && i < n ? " pop" : ""}">${starImg(i < n)}</span>`).join("")}</span>`;
 }
 
 function iconArrow(dir) {
@@ -105,60 +104,11 @@ function iconArrow(dir) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="#3b2a20" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
-function hedgehog(color) {
-  const body = color ? "#d4843c" : "#3b2a20";
-  const belly = color ? "#f2c7a0" : "#3b2a20";
-  const spine = color ? "#8a4b22" : "#3b2a20";
-  const eye = color ? "#3b2a20" : "#3b2a20";
-  return `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <path d="M18 42 8 28l12 6M28 30 24 14l12 12M42 26l6-14 4 16M56 34l14-8-6 14" fill="${spine}"/>
-    <ellipse cx="40" cy="48" rx="22" ry="18" fill="${body}" stroke="#3b2a20" stroke-width="3"/>
-    <ellipse cx="46" cy="52" rx="12" ry="10" fill="${belly}"/>
-    <circle cx="34" cy="46" r="2.4" fill="${eye}"/>
-    <circle cx="48" cy="46" r="2.4" fill="${eye}"/>
-    <ellipse cx="42" cy="54" rx="4" ry="3" fill="${color ? "#e88b93" : "#3b2a20"}"/>
-  </svg>`;
-}
+const HEDGE_ART = ["obstacle_bush", "obstacle_log", "obstacle_crate"];
 
-function birdSilhouette() {
-  return `<svg viewBox="0 0 80 80" aria-hidden="true"><ellipse cx="40" cy="46" rx="16" ry="14" fill="#3b2a20"/><circle cx="52" cy="38" r="10" fill="#3b2a20"/><path d="M18 42c10-8 16-4 18 2" fill="#3b2a20"/><path d="M60 36l10-4-8 8z" fill="#3b2a20"/></svg>`;
-}
-
-function mouseSilhouette() {
-  return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="48" r="16" fill="#3b2a20"/><circle cx="28" cy="30" r="8" fill="#3b2a20"/><circle cx="52" cy="30" r="8" fill="#3b2a20"/><ellipse cx="58" cy="62" rx="14" ry="6" fill="#3b2a20"/></svg>`;
-}
-
-function hatSvg() {
-  return `<svg viewBox="0 0 80 64" aria-hidden="true"><ellipse cx="40" cy="44" rx="28" ry="8" fill="#ff6b9a" stroke="#3b2a20" stroke-width="3"/><path d="M22 42c2-18 36-18 36 0" fill="#ff8aab" stroke="#3b2a20" stroke-width="3"/><circle cx="40" cy="20" r="5" fill="#ffd447" stroke="#3b2a20" stroke-width="3"/></svg>`;
-}
-
-function palsSvg() {
-  return `<svg viewBox="0 0 80 64" aria-hidden="true"><circle cx="28" cy="30" r="12" fill="#3b2a20" opacity="0.35"/><circle cx="52" cy="34" r="14" fill="#3b2a20" opacity="0.35"/></svg>`;
-}
-
-function scarfSvg() {
-  return `<svg viewBox="0 0 88 64" aria-hidden="true"><path d="M18 26c2-16 22-18 28-8 6-10 24-8 26 8 1 8-4 12-10 12H28c-6 0-11-4-10-12z" fill="#3b2a20" opacity="0.38"/><path d="M30 38c8 6 22 6 30 0" fill="none" stroke="#3b2a20" stroke-width="7" stroke-linecap="round" opacity="0.38"/><path d="M24 46c10 8 30 8 40 0" fill="none" stroke="#3b2a20" stroke-width="6" stroke-linecap="round" opacity="0.28"/></svg>`;
-}
-
-function friendSvg() {
-  return `<svg viewBox="0 0 88 64" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#3b2a20" opacity="0.35"/><ellipse cx="24" cy="46" rx="12" ry="10" fill="#3b2a20" opacity="0.35"/><circle cx="48" cy="20" r="12" fill="#3b2a20" opacity="0.42"/><ellipse cx="48" cy="46" rx="14" ry="12" fill="#3b2a20" opacity="0.42"/><circle cx="70" cy="26" r="8" fill="#3b2a20" opacity="0.28"/><ellipse cx="70" cy="46" rx="10" ry="9" fill="#3b2a20" opacity="0.28"/></svg>`;
-}
-
-function lockSvg() {
-  return `<svg viewBox="0 0 32 32" aria-hidden="true" width="28" height="28"><rect x="7" y="14" width="18" height="14" rx="3" fill="#fff" stroke="#3b2a20" stroke-width="2.4"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#3b2a20" stroke-width="2.4"/></svg>`;
-}
-
-function prop(kind) {
-  const pics = {
-    hedge: `<svg viewBox="0 0 72 58"><ellipse cx="36" cy="48" rx="26" ry="6" fill="#6b3d22"/><rect x="14" y="40" width="44" height="10" rx="4" fill="#a86a3a" stroke="#3b2a20" stroke-width="2.4"/><circle cx="22" cy="32" r="15" fill="#2fa84c" stroke="#3b2a20" stroke-width="3"/><circle cx="48" cy="30" r="17" fill="#46c85e" stroke="#3b2a20" stroke-width="3"/><circle cx="34" cy="20" r="12" fill="#b6f58a" stroke="#3b2a20" stroke-width="3"/><ellipse cx="28" cy="18" rx="5" ry="3" fill="#fff" opacity=".55"/></svg>`,
-    rock: `<svg viewBox="0 0 64 52"><ellipse cx="32" cy="40" rx="22" ry="7" fill="#5c6d7e"/><path d="M10 32c2-14 12-20 22-20s20 6 22 20c1 8-8 14-22 14S9 40 10 32z" fill="#9aafc2" stroke="#3b2a20" stroke-width="3"/><path d="M18 28c4-8 10-10 14-10" fill="none" stroke="#e7f1f8" stroke-width="3" stroke-linecap="round"/><path d="M24 34l6 6 8-10" fill="none" stroke="#5d7386" stroke-width="2" stroke-linecap="round"/></svg>`,
-    cushion: `<svg viewBox="0 0 64 48"><ellipse cx="32" cy="38" rx="27" ry="7" fill="#d23b52"/><path d="M5 24c1-11 12-16 27-16s26 5 27 16c1 9-11 14-27 14S4 33 5 24z" fill="#ff93a4" stroke="#3b2a20" stroke-width="3"/><path d="M16 22c6 7 26 7 32 0" fill="none" stroke="#3b2a20" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="7" ry="4" fill="#ffd0d8"/></svg>`,
-    basket: `<svg viewBox="0 0 64 58"><path d="M20 20c3-10 21-10 24 0" fill="none" stroke="#3b2a20" stroke-width="3.2" stroke-linecap="round"/><path d="M8 26h48l-7 20c-2 6-8 8-17 8s-15-2-17-8z" fill="#ffc44d" stroke="#3b2a20" stroke-width="3"/><path d="M14 28c3 9 10 13 18 13s15-4 18-13" fill="#3aa6e8" stroke="#3b2a20" stroke-width="2.4"/><path d="M22 34v14M32 32v18M42 34v14M12 40h40" stroke="#b87410" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-    berry: berrySvg(),
-    pad: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="24" ry="15" fill="#3cbe58" stroke="#3b2a20" stroke-width="3"/><path d="M32 24c10 2 18 8 18 14" fill="none" stroke="#1c7a34" stroke-width="2.2" stroke-linecap="round"/><path d="M32 36 L46 26" fill="none" stroke="#157a32" stroke-width="2.4" stroke-linecap="round"/><g stroke="#3b2a20" stroke-width="1.3"><circle cx="30" cy="30" r="3.2" fill="#ff8ab4"/><circle cx="36" cy="33" r="3.2" fill="#ff8ab4"/><circle cx="28" cy="36" r="3.2" fill="#ff8ab4"/><circle cx="34" cy="39" r="3.2" fill="#ff8ab4"/><circle cx="32" cy="35" r="2.3" fill="#ffd447"/></g></svg>`,
-  };
-  const cls = kind === "cushion" || kind === "basket" ? "bed" : kind === "pad" ? "pad" : kind;
-  return `<div class="prop ${cls}">${pics[kind]}</div>`;
+function prop(kind, src) {
+  const cls = kind === "cushion" || kind === "basket" ? "bed" : kind;
+  return `<div class="prop ${cls}"><img src="${src}" alt=""></div>`;
 }
 
 function streakText() {
@@ -277,20 +227,14 @@ function showHome() {
   const done = save.lastDaily === today;
   app.innerHTML = `
     <div class="view home">
-      <div class="sky">
-        <div class="logo-lockup">
-          <img class="peek ink idle" src="art/ink-sit.webp" alt="">
-          <img class="peek muffin idle" src="art/muffin-sit.webp" alt="">
-          <svg class="wordmark" viewBox="0 0 340 86" role="img" aria-label="Ink and Muffin">
-            <text x="170" y="64" text-anchor="middle">Ink &amp; Muffin</text>
-          </svg>
-        </div>
+      <div class="brand">
+        <img class="logo" src="art/logo.webp" alt="Ink and Muffin">
         <div class="heroes">
           <img class="hero ink idle" src="art/ink-sit.webp" alt="">
           <img class="hero muffin idle" src="art/muffin-sit.webp" alt="">
         </div>
       </div>
-      <div class="ground">
+      <div class="homeplate">
         <div class="pills">
           <span class="pill">${streakText()}</span>
           <span class="pill">${berrySvg()} ${save.berries}</span>
@@ -304,8 +248,8 @@ function showHome() {
         </section>
         <button class="btn coral big" id="play">Play</button>
         <div class="row">
-          <button class="btn ghost" id="shop">Shop</button>
-          <button class="btn ghost" id="settings">Settings</button>
+          <button class="btn cream" id="shop">Shop</button>
+          <button class="btn cream" id="settings">Settings</button>
         </div>
         <p class="fine">inkandmuffin.com</p>
       </div>
@@ -320,101 +264,64 @@ function showHome() {
   say("Home");
 }
 
-function treeSvg() {
-  return `<svg viewBox="0 0 64 80" aria-hidden="true"><rect x="27" y="48" width="10" height="24" rx="3" fill="#8a4e2a" stroke="#3b2a20" stroke-width="2.4"/><circle cx="32" cy="36" r="20" fill="#3cbe58" stroke="#3b2a20" stroke-width="2.6"/><circle cx="18" cy="44" r="12" fill="#62d86e" stroke="#3b2a20" stroke-width="2.4"/><circle cx="46" cy="44" r="13" fill="#49c85e" stroke="#3b2a20" stroke-width="2.4"/></svg>`;
+// Path spots are percentages of each painted section, bottom level first.
+// They follow the sandy path in bg_map_meadow and bg_map_pond.
+const MEADOW_SPOTS = [
+  [90, 60],
+  [82.5, 51.4],
+  [75, 40.5],
+  [67.5, 57.4],
+  [60, 50.3],
+  [52.5, 39.8],
+  [45, 58],
+  [37.5, 46.6],
+  [30, 41.7],
+  [22.5, 60.5],
+  [15, 43],
+  [7.5, 48],
+];
+const POND_SPOTS = [
+  [91, 38],
+  [81, 48],
+  [71, 73],
+  [62, 68],
+  [50, 30],
+  [40, 36],
+  [30, 73],
+  [18, 42],
+  [7, 40],
+];
+
+function signPost(label, note, left, top) {
+  const noteHtml = note ? `<small>${note}</small>` : "";
+  return `<div class="signpost${note ? " stack" : ""}" style="left:${left}%;top:${top}%">
+    <img src="art/sign.webp" alt="">
+    <b>${label}</b>${noteHtml}
+  </div>`;
 }
 
-function flowerAt(x, y, color) {
-  return `<g transform="translate(${x} ${y})" stroke="#3b2a20" stroke-width="1.4"><circle cx="0" cy="-6" r="5" fill="${color}"/><circle cx="6" cy="0" r="5" fill="${color}"/><circle cx="0" cy="6" r="5" fill="${color}"/><circle cx="-6" cy="0" r="5" fill="${color}"/><circle cx="0" cy="0" r="3.2" fill="#ffd447"/></g>`;
-}
-
-function flowersSvg() {
-  return `<svg viewBox="0 0 92 44" aria-hidden="true">${flowerAt(22, 22, "#ff6b9a")}${flowerAt(50, 16, "#ff8a73")}${flowerAt(74, 26, "#ff6b57")}</svg>`;
-}
-
-function reedsSvg() {
-  return `<svg viewBox="0 0 70 64" aria-hidden="true"><path d="M16 60c2-24 4-36 0-52M34 60c0-28-6-40-2-54M52 60c-2-22 4-38 8-52" fill="none" stroke="#1f8a3c" stroke-width="3" stroke-linecap="round"/><ellipse cx="16" cy="10" rx="4" ry="6" fill="#8a5a32" stroke="#3b2a20" stroke-width="1.5"/><ellipse cx="32" cy="8" rx="4" ry="6" fill="#c47a3a" stroke="#3b2a20" stroke-width="1.5"/><ellipse cx="60" cy="10" rx="4" ry="6" fill="#8a5a32" stroke="#3b2a20" stroke-width="1.5"/></svg>`;
+function mapNode(index, cur) {
+  const def = CAMPAIGN[index];
+  const pond = index >= MEADOW.length;
+  const [top, left] = (pond ? POND_SPOTS : MEADOW_SPOTS)[pond ? index - MEADOW.length : index];
+  const state = index < cur ? "done" : index === cur ? "now" : "lock";
+  const art = state === "now" ? "node_gold" : state === "lock" ? "node_grey" : "node_green";
+  const num = index + 1;
+  const stars = state === "done" ? starRow(bestStars(def), false) : "";
+  const lock = state === "lock" ? `<img class="lock" src="art/padlock.webp" alt="">` : "";
+  const marker = state === "now" ? `<i class="marker" aria-hidden="true"></i>` : "";
+  const tag = state === "lock" ? "div" : "button";
+  const extra = state === "lock" ? "" : ` data-id="${def.id}"`;
+  return `<${tag} class="node ${state}" style="left:${left}%;top:${top}%"${extra} aria-label="Level ${num}">
+    <img class="disc" src="art/${art}.webp" alt="">
+    ${marker}<span class="num">${num}</span>${lock}${stars}
+  </${tag}>`;
 }
 
 function showMap() {
   const cur = currentIndex();
-  const items = [];
-  let y = 28;
-  items.push({ type: "frostbanner", y });
-  y += 92;
-  items.push({ type: "pals", y });
-  y += 110;
-  for (let i = CAMPAIGN.length - 1; i > MEADOW.length; i--) {
-    items.push({ type: "level", index: i, y });
-    y += 116;
-  }
-  items.push({ type: "pondbanner", y });
-  y += 108;
-  items.push({ type: "level", index: MEADOW.length, y });
-  y += 116;
-  items.push({ type: "bram", y });
-  y += 108;
-  for (let i = MEADOW.length - 1; i > 0; i--) {
-    items.push({ type: "level", index: i, y });
-    y += 116;
-  }
-  items.push({ type: "meadowbanner", y });
-  y += 108;
-  items.push({ type: "level", index: 0, y });
-  y += 120;
-  const bram = items.find((item) => item.type === "bram");
-  const pondBanner = items.find((item) => item.type === "pondbanner");
-  const meadowBanner = items.find((item) => item.type === "meadowbanner");
-  const pondTop = Math.min(...items.filter((item) => item.type === "level" && item.index >= MEADOW.length).map((item) => item.y)) - 70;
-  const wobble = [0, 36, 54, 18, -20, -48, -24, 14];
-
-  const bands = `
-    <div class="band frost" style="top:0;height:${pondTop}px"></div>
-    <div class="band pond" style="top:${pondTop}px;height:${bram.y - pondTop + 10}px"></div>
-    <div class="band meadow" style="top:${bram.y - 16}px;height:${y - bram.y + 30}px"></div>
-    <svg class="pondwash" style="top:${pondTop - 10}px" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C 40 8 80 48 130 30 S 220 6 270 32 360 52 400 24 V 90 H 0 Z" fill="#4eb3ea"/><path d="M0 48 C 60 30 100 66 160 50 S 260 28 320 54 380 70 400 48 V 90 H 0 Z" fill="#2f98d4" opacity="0.85"/></svg>`;
-
-  const nodes = items.map((item) => {
-    if (item.type === "frostbanner") {
-      return `<div class="zonebanner frost" style="top:${item.y}px"><b>Frost</b><small>Coming next week</small></div>`;
-    }
-    if (item.type === "pondbanner") {
-      return `<div class="zonebanner pond" style="top:${item.y}px">Pond</div>`;
-    }
-    if (item.type === "meadowbanner") {
-      return `<div class="zonebanner meadow" style="top:${item.y}px">Meadow</div>`;
-    }
-    if (item.type === "pals") {
-      return `<div class="pal dim" style="top:${item.y}px;left:calc(50% - 70px)">${birdSilhouette()}</div>
-        <div class="pal dim" style="top:${item.y + 16}px;left:calc(50% + 70px)">${mouseSilhouette()}</div>`;
-    }
-    if (item.type === "bram") {
-      const met = meadowDone();
-      return `<div class="pal pin${met ? "" : " dim"}" style="top:${item.y}px;left:calc(50% + ${wobble[4]}px)">
-        ${hedgehog(met)}${met ? "<b>Bram</b>" : ""}</div>`;
-    }
-    const def = CAMPAIGN[item.index];
-    const ox = wobble[item.index % wobble.length];
-    const num = item.index + 1;
-    const state = item.index < cur ? "done" : item.index === cur ? "now" : "lock";
-    const stars = state === "done" ? starRow(bestStars(def), false) : "";
-    const chip = state === "now" ? `<span class="playchip bounce">Play</span>` : "";
-    const lock = state === "lock" ? `<span class="badge" aria-hidden="true">${lockSvg()}</span>` : "";
-    const tag = state === "lock" ? "div" : "button";
-    const extra = state === "lock" ? "" : ` data-id="${def.id}"`;
-    return `<${tag} class="node ${state} pin" style="top:${item.y}px;left:calc(50% + ${ox}px)"${extra} aria-label="Level ${num}"><span class="num">${num}</span>${stars}${chip}${lock}</${tag}>`;
-  }).join("");
-
-  const scenery = `
-    <div class="deco tree" style="top:${meadowBanner.y - 210}px;left:4%">${treeSvg()}</div>
-    <div class="deco flowers" style="top:${meadowBanner.y - 40}px;left:74%">${flowersSvg()}</div>
-    <div class="deco tree" style="top:${meadowBanner.y - 520}px;left:76%">${treeSvg()}</div>
-    <div class="deco flowers" style="top:${meadowBanner.y - 700}px;left:6%">${flowersSvg()}</div>
-    <div class="deco tree small" style="top:${meadowBanner.y - 980}px;left:5%">${treeSvg()}</div>
-    <div class="deco reeds" style="top:${pondBanner.y - 30}px;left:4%">${reedsSvg()}</div>
-    <div class="deco reeds" style="top:${pondBanner.y - 250}px;left:78%">${reedsSvg()}</div>
-    <div class="deco reeds" style="top:${pondBanner.y - 520}px;left:6%">${reedsSvg()}</div>`;
-
+  const meadowNodes = MEADOW.map((_, i) => mapNode(i, cur)).join("");
+  const pondNodes = CAMPAIGN.slice(MEADOW.length).map((_, i) => mapNode(MEADOW.length + i, cur)).join("");
   app.innerHTML = `
     <div class="view">
       <header class="topbar mapbar">
@@ -423,14 +330,23 @@ function showMap() {
         <span style="width:48px"></span>
       </header>
       <div class="mapscroll" id="scroller">
-        <div class="world" id="world" style="height:${y}px">
-          ${bands}
-          ${scenery}
-          <svg class="trail" id="trail" aria-hidden="true">
-            <path class="under" id="under"></path>
-            <path class="dots" id="dots"></path>
-          </svg>
-          ${nodes}
+        <div class="world" id="world">
+          <section class="zone frost">
+            <div class="snow" aria-hidden="true"></div>
+            <div class="fog"></div>
+            ${signPost("Frost", "Coming next week", 50, 42)}
+            <img class="biglock" src="art/padlock.webp" alt="">
+          </section>
+          <section class="zone pond">
+            <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/bg_map_pond.webp">
+            ${signPost("Pond", "", 72, 14)}
+            ${pondNodes}
+          </section>
+          <section class="zone meadow">
+            <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/bg_map_meadow.webp">
+            ${signPost("Meadow", "", 18, 84)}
+            ${meadowNodes}
+          </section>
         </div>
       </div>
     </div>`;
@@ -440,33 +356,20 @@ function showMap() {
     btn.onclick = () => { location.hash = `#/play/${btn.dataset.id}`; };
   });
 
-  const world = app.querySelector("#world");
-  const drawPath = () => {
-    const pins = [...world.querySelectorAll(".pin")];
-    const wr = world.getBoundingClientRect();
-    const pts = pins.map((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2 - wr.left, y: r.top + r.height / 2 - wr.top };
-    }).sort((a, b) => b.y - a.y);
-    const svg = app.querySelector("#trail");
-    svg.setAttribute("viewBox", `0 0 ${world.clientWidth} ${world.clientHeight}`);
-    const d = curve(pts);
-    app.querySelector("#under").setAttribute("d", d);
-    app.querySelector("#dots").setAttribute("d", d);
-  };
   requestAnimationFrame(() => {
-    drawPath();
-    const scroller = app.querySelector("#scroller");
-    const focus = app.querySelector(".node.now") || app.querySelector(".banner");
-    if (focus && scroller) {
-      scroller.scrollTop = Math.max(0, focus.offsetTop - scroller.clientHeight * 0.45);
-    }
+    const focus = app.querySelector(".node.now");
+    if (focus) focus.scrollIntoView({ block: "center" });
   });
 
   if (meadowDone() && !save.metBram) {
     const meet = document.createElement("div");
     meet.className = "meet";
-    meet.innerHTML = `<div class="meetcard">${hedgehog(true)}<h2>Bram</h2><button class="btn coral" id="hi">Hi</button></div>`;
+    meet.innerHTML = `<div class="meetcard">
+      <div class="cheers"><img src="art/ink-sit.webp" alt=""><img src="art/muffin-sit.webp" alt=""></div>
+      <h2>Bram</h2>
+      <p>A new friend on the path.</p>
+      <button class="btn coral" id="hi">Hi</button>
+    </div>`;
     app.querySelector(".view").appendChild(meet);
     meet.querySelector("#hi").onclick = () => {
       save.metBram = true;
@@ -478,43 +381,30 @@ function showMap() {
   return () => {};
 }
 
-function curve(pts) {
-  if (pts.length < 2) return "";
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    d += ` Q ${a.x.toFixed(1)} ${a.y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
-  }
-  const last = pts[pts.length - 1];
-  d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
-  return d;
-}
-
 function showShop() {
   app.innerHTML = `
     <div class="view">
       <header class="topbar">
         <button class="iconbtn" id="back" aria-label="Home">${iconArrow("left")}</button>
         <h1>Shop</h1>
-        <span style="width:48px"></span>
+        <span class="berrycount">${berrySvg()} ${save.berries}</span>
       </header>
       <div class="page shoppage">
-        <h1>Coming soon</h1>
-        <div class="teases">
-          <div class="tease">${hatSvg()}Cosy hats</div>
-          <div class="tease">${palsSvg()}New friends</div>
-        </div>
         <div class="sooncol">
           <article class="soon">
-            <div class="art">${scarfSvg()}</div>
-            <div><h2>Hats and scarves</h2><p>Coming soon</p></div>
+            <img src="art/item_hat.webp" alt="">
+            <h2>Cosy hats</h2>
+            <p>Coming soon</p>
           </article>
           <article class="soon">
-            <div class="art">${friendSvg()}</div>
-            <div><h2>Friends</h2><p>Coming soon</p></div>
+            <img src="art/item_scarf.webp" alt="">
+            <h2>Warm scarves</h2>
+            <p>Coming soon</p>
+          </article>
+          <article class="soon">
+            <img src="art/gift.webp" alt="">
+            <h2>Gifts</h2>
+            <p>Coming soon</p>
           </article>
         </div>
       </div>
@@ -536,7 +426,7 @@ function showSettings() {
           <span style="width:48px"></span>
         </header>
         <div class="page">
-          <button class="btn ghost howto" id="howto">How to play</button>
+          <button class="btn cream howto" id="howto">How to play</button>
           <button class="setting" id="sound" role="switch" aria-checked="${sound}">
             Sound <span class="switch${sound ? " on" : ""}"><i></i></span>
           </button>
@@ -567,7 +457,7 @@ function showSettings() {
       box.innerHTML = `<p style="text-align:center;font-weight:800;margin:0 0 4px">Reset?</p>
         <div class="row">
           <button class="btn coral" id="yes">Yes</button>
-          <button class="btn ghost" id="no">No</button>
+          <button class="btn cream" id="no">No</button>
         </div>`;
       box.querySelector("#yes").onclick = () => {
         save = blank();
@@ -601,15 +491,17 @@ function showDaily() {
         <span class="berrycount">${berrySvg()} ${save.berries}</span>
       </header>
       <div class="page dailypage">
-        <div class="dailyfaces">
-          <img src="art/ink-sit.webp" alt="">
-          <img src="art/muffin-sit.webp" alt="">
+        <div class="dailycard">
+          <div class="dailyfaces">
+            <img src="art/ink-sit.webp" alt="">
+            <img src="art/muffin-sit.webp" alt="">
+          </div>
+          <p class="dateline">${when}</p>
+          <div class="dailyhero">${done ? "Done for today" : "One path today. Same for everyone."}</div>
+          ${done
+            ? `<p class="countdown">Next walk in ${untilTomorrow()}</p>`
+            : `<button class="btn coral big" id="go">Walk</button>`}
         </div>
-        <p class="dateline">${when}</p>
-        <div class="dailyhero">${done ? "Done for today" : "One path today. Same for everyone."}</div>
-        ${done
-          ? `<p class="countdown">Next walk in ${untilTomorrow()}</p>`
-          : `<button class="btn coral big" id="go">Walk</button>`}
       </div>
     </div>`;
   app.querySelector("#back").onclick = () => { location.hash = "#/"; };
@@ -644,7 +536,7 @@ function showLevel(def, daily, opts = {}) {
     <div class="view">
       <header class="topbar levelbar">
         <button class="iconbtn" id="back" aria-label="${backLabel}">${iconArrow("left")}</button>
-        <div class="moves"><b id="count">0</b><small class="goal">Par ${level.par}</small></div>
+        <div class="moves"><b id="count">0</b><span class="goal" id="goal"></span></div>
         ${side}
       </header>
       <div class="stage ${level.zone}" id="stage">
@@ -654,6 +546,15 @@ function showLevel(def, daily, opts = {}) {
 
   const board = app.querySelector("#board");
   const stage = app.querySelector("#stage");
+  const zoneBg = level.zone === "pond" ? "bg_map_pond" : "bg_map_meadow";
+  stage.style.setProperty("--zone-bg", `url("art/${zoneBg}.webp")`);
+
+  function paintGoal() {
+    const n = starsFor(moves, level.par);
+    const goal = app.querySelector("#goal");
+    goal.innerHTML = [0, 1, 2].map((i) => starImg(i < n)).join("");
+    goal.setAttribute("aria-label", n === 1 ? "1 star goal" : `${n} star goal`);
+  }
 
   function buildBoard() {
     board.innerHTML = "";
@@ -662,19 +563,23 @@ function showLevel(def, daily, opts = {}) {
       for (let x = 0; x < level.w; x++) {
         const id = y * level.w + x;
         const cell = document.createElement("div");
-        cell.className = `tile ${tileKind(level, x, y)}`;
+        const shade = (x + y) % 2 === 0 ? " shade" : "";
+        cell.className = `tile ${tileKind(level, x, y)}${shade}`;
         cell.dataset.cell = String(id);
         cell.style.zIndex = String(y);
-        cell.innerHTML = `<i class="face"></i>`;
         const t = level.tiles[y][x];
-        if (t === "#") cell.insertAdjacentHTML("beforeend", prop("hedge"));
-        if (t === "R") cell.insertAdjacentHTML("beforeend", prop("rock"));
-        if (t === "L" && (state.sunk & (1 << level.lilyIndex.get(id))) === 0) {
-          cell.insertAdjacentHTML("beforeend", prop("pad"));
+        if (t === "#") {
+          const art = HEDGE_ART[(x * 2 + y) % HEDGE_ART.length];
+          cell.insertAdjacentHTML("beforeend", prop("hedge", `art/${art}.webp`));
         }
-        if (level.cushion.x === x && level.cushion.y === y) cell.insertAdjacentHTML("beforeend", prop("cushion"));
-        if (level.basket.x === x && level.basket.y === y) cell.insertAdjacentHTML("beforeend", prop("basket"));
-        if (level.berries.includes(id) && !picked.has(id)) cell.insertAdjacentHTML("beforeend", prop("berry"));
+        if (t === "R") cell.insertAdjacentHTML("beforeend", prop("rock", "art/obstacle_rock.webp"));
+        if (t === "W" && (x + y) % 2 === 0) cell.insertAdjacentHTML("beforeend", prop("lily", "art/lily.webp"));
+        if (t === "L" && (state.sunk & (1 << level.lilyIndex.get(id))) === 0) {
+          cell.insertAdjacentHTML("beforeend", prop("pad", "art/lily_flower.webp"));
+        }
+        if (level.cushion.x === x && level.cushion.y === y) cell.insertAdjacentHTML("beforeend", prop("cushion", "art/home_cushion.webp"));
+        if (level.basket.x === x && level.basket.y === y) cell.insertAdjacentHTML("beforeend", prop("basket", "art/home_basket.webp"));
+        if (level.berries.includes(id) && !picked.has(id)) cell.insertAdjacentHTML("beforeend", prop("berry", "art/berry.webp"));
         board.appendChild(cell);
       }
     }
@@ -708,9 +613,9 @@ function showLevel(def, daily, opts = {}) {
     const cs = getComputedStyle(stage);
     const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const gap = 4;
-    const pad = 8;
-    const border = 3;
+    const gap = 5;
+    const pad = 10;
+    const border = 9;
     const innerW = availW - pad * 2 - border * 2;
     const innerH = availH - pad * 2 - border * 2;
     const tile = Math.floor(Math.min(
@@ -796,7 +701,11 @@ function showLevel(def, daily, opts = {}) {
 
   function sinkPad(id) {
     const cell = board.querySelector(`[data-cell="${id}"]`);
-    cell?.querySelector(".prop.pad")?.remove();
+    const img = cell?.querySelector(".prop.pad img");
+    if (!img) return;
+    img.src = "art/lily_sinking.webp";
+    img.classList.add("sinking");
+    setTimeout(() => img.closest(".prop")?.remove(), motionOn() ? 280 : 0);
   }
 
   function takeBerry(id) {
@@ -851,6 +760,7 @@ function showLevel(def, daily, opts = {}) {
     setBusy(true);
     moves += 1;
     app.querySelector("#count").textContent = String(moves);
+    paintGoal();
     say(`${moves} ${moves === 1 ? "move" : "moves"}`);
     blip("move");
     buzz("move");
@@ -938,7 +848,7 @@ function showLevel(def, daily, opts = {}) {
         <button class="btn coral" id="next">Next</button>
         <div class="row">
           <button class="btn yellow" id="again">Replay</button>
-          <button class="btn ghost" id="tomap">Map</button>
+          <button class="btn cream" id="tomap">Map</button>
         </div>
       </div>`;
     app.querySelector(".view").appendChild(sheet);
@@ -979,6 +889,7 @@ function showLevel(def, daily, opts = {}) {
   }
 
   buildBoard();
+  paintGoal();
   board.dataset.busy = "0";
   board.dataset.level = level.id;
   app.querySelector("#back").onclick = () => { location.hash = backHash; };

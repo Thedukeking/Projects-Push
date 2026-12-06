@@ -160,7 +160,12 @@ export function slide(level, state, dir) {
     sunk = sinkLeft(level, pmx, pmy, pmx !== mx || pmy !== my, ix, iy, mx, my, sunk, sink);
 
     const berries = [];
-    for (const id of [iy * level.w + ix, my * level.w + my]) {
+    // Every tile entered this step, for whoever actually moved.
+    // Muffin's column is mx, not my (that mix-up skipped berries he crossed).
+    const entered = [];
+    if (iGo) entered.push(iy * level.w + ix);
+    if (mGo) entered.push(my * level.w + mx);
+    for (const id of entered) {
       if (berryAt.has(id) && !picked.has(id)) {
         picked.add(id);
         berries.push(id);

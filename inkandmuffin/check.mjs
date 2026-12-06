@@ -81,6 +81,10 @@ function avg(xs) {
   assert(mid.sunk === 0, "a lily stays while the other pet is standing on it");
 }
 
+function pickedBerries(level, state, dir) {
+  return slide(level, state, dir).frames.flatMap((frame) => frame.berries);
+}
+
 {
   const level = parse({
     id: "berry",
@@ -88,9 +92,58 @@ function avg(xs) {
     par: 1,
     rows: ["C.B", "*..", "I.M"],
   });
-  const next = slide(level, initialState(level), DIR.U);
-  const picked = next.frames.flatMap((f) => f.berries);
-  assert(picked.length === 1, "passing a berry collects it");
+  const got = pickedBerries(level, initialState(level), DIR.U);
+  assert(got.length === 1 && got[0] === level.berries[0], "Ink collects a berry she slides over");
+}
+
+{
+  const level = parse({
+    id: "muffin-pass",
+    zone: "meadow",
+    par: 1,
+    rows: ["C...B", ".....", "I.*.M"],
+  });
+  const next = slide(level, initialState(level), DIR.L);
+  const got = next.frames.flatMap((frame) => frame.berries);
+  assert(next.mx !== 2, "Muffin should slide past the berry");
+  assert(got.includes(level.berries[0]), "Muffin collects a berry he only passes over");
+}
+
+{
+  const level = parse({
+    id: "muffin-stop",
+    zone: "meadow",
+    par: 1,
+    rows: ["CB.", "...", "M*#", "I.."],
+  });
+  const next = slide(level, initialState(level), DIR.R);
+  const got = next.frames.flatMap((frame) => frame.berries);
+  assert(next.mx === 1 && next.my === 2, "Muffin should stop on the berry");
+  assert(got.includes(level.berries[0]), "stopping on a berry collects it");
+}
+
+{
+  const level = parse({
+    id: "one-blocked",
+    zone: "meadow",
+    par: 1,
+    rows: ["C.B", "...", "I*M"],
+  });
+  const next = slide(level, initialState(level), DIR.R);
+  const got = next.frames.flatMap((frame) => frame.berries);
+  assert(!next.frames.some((frame, i) => i > 0 && frame.mx !== next.frames[0].mx), "Muffin is blocked and stays put");
+  assert(got.includes(level.berries[0]), "Ink still collects when Muffin is blocked");
+}
+
+{
+  const level = parse({
+    id: "both-berries",
+    zone: "meadow",
+    par: 1,
+    rows: ["C..B", "*..*", "I..M"],
+  });
+  const got = pickedBerries(level, initialState(level), DIR.U);
+  assert(got.length === 2, "both pets collect the berries they cross");
 }
 
 {

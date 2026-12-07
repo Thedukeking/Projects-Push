@@ -1,4 +1,4 @@
-const CACHE = "ink-muffin-v6";
+const CACHE = "ink-muffin-v7";
 const SHELL = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const SHELL = [
   "./js/audio.js",
   "./js/tips.js",
   "./js/catalog.mjs",
+  "./js/maplayout.mjs",
   "./solver.mjs",
   "./levels.mjs",
   "./manifest.webmanifest",

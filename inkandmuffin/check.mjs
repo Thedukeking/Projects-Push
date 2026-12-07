@@ -1,6 +1,7 @@
 import { CAMPAIGN, DAILIES, MEADOW, POND, dailyForKey } from "./levels.mjs";
 import { parse, solve, playDirs, slide, initialState, won, starsFor, DIRS } from "./solver.mjs";
 import { blankWear, buyItem, equipItem, takeOff, claimDay, canClaim, avatarSrc } from "./js/catalog.mjs";
+import { LAYOUT_WIDTHS, layoutProblems } from "./js/maplayout.mjs";
 
 const DIR = Object.fromEntries(DIRS.map((d) => [d.id, d]));
 let failed = 0;
@@ -227,6 +228,11 @@ assert(seen.size >= 4, "dailies vary by date");
   assert(day3.ok && day3.state.owned.flower, "day 3 gives the flower crown");
   const day10 = claimDay({ ...start, streak: 10, owned: { ...start.owned } }, 10);
   assert(day10.ok && day10.state.owned.crown, "day 10 gives the gold crown");
+}
+
+for (const width of LAYOUT_WIDTHS) {
+  const problems = layoutProblems(width);
+  assert(problems.length === 0, problems[0] || `map signs clear nodes at ${width}`);
 }
 
 console.log("id   par  solution");

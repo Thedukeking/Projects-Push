@@ -1,5 +1,6 @@
 import { CAMPAIGN, DAILIES, MEADOW, POND, dailyForKey } from "./levels.mjs";
 import { parse, solve, playDirs, slide, initialState, won, starsFor, DIRS } from "./solver.mjs";
+import { blankWear, buyItem, equipItem, takeOff, claimDay, canClaim, avatarSrc } from "./js/catalog.mjs";
 
 const DIR = Object.fromEntries(DIRS.map((d) => [d.id, d]));
 let failed = 0;
@@ -201,6 +202,32 @@ for (let n = 0; n < 40; n++) {
   seen.add(dailyForKey(key).id);
 }
 assert(seen.size >= 4, "dailies vary by date");
+
+{
+  const start = { ...blankWear(), berries: 5, streak: 0, claims: {} };
+  const poor = buyItem({ ...start, berries: 0 }, "beanie");
+  assert(!poor.ok && poor.reason === "berries", "beanie needs berries");
+  const bought = buyItem(start, "beanie");
+  assert(bought.ok && bought.state.berries === 3 && bought.state.owned.beanie, "beanie costs 2");
+  const again = buyItem(bought.state, "beanie");
+  assert(!again.ok && again.reason === "owned", "beanie is bought once");
+  const streakLock = buyItem(start, "flower");
+  assert(!streakLock.ok && streakLock.reason === "streak", "flower crown is not for sale");
+  const worn = equipItem(bought.state, "ink", "beanie");
+  assert(worn.ok && worn.state.equip.ink.head === "beanie", "beanie equips on the head");
+  assert(avatarSrc("ink", worn.state.equip.ink) === "art/avatars/ink/ink_beanie_scarf_none.webp", "avatar name follows the outfit");
+  const bare = takeOff(worn.state, "ink", "neck");
+  assert(bare.equip.ink.neck === "none", "a slot can come off");
+  assert(!canClaim(start, 1), "day 1 waits for a streak");
+  const day1 = claimDay({ ...start, streak: 1 }, 1);
+  assert(day1.ok && day1.state.berries === 7 && day1.state.claims[1], "day 1 pays 2 berries");
+  assert(!claimDay(day1.state, 1).ok, "day 1 is claimed once");
+  assert(!canClaim({ ...start, streak: 1 }, 3), "day 3 stays locked on day 1");
+  const day3 = claimDay({ ...start, streak: 3 }, 3);
+  assert(day3.ok && day3.state.owned.flower, "day 3 gives the flower crown");
+  const day10 = claimDay({ ...start, streak: 10, owned: { ...start.owned } }, 10);
+  assert(day10.ok && day10.state.owned.crown, "day 10 gives the gold crown");
+}
 
 console.log("id   par  solution");
 for (const r of rows) {

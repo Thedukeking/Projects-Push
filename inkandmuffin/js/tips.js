@@ -1,4 +1,4 @@
-// Small tip sequence. Each step has text, an optional target selector, and maybe a swipe gate.
+// Tip cards. Next sits at the bottom right. A side-swipe step waits for left or right.
 
 export function openTips(root, steps, hooks = {}) {
   let index = 0;
@@ -28,43 +28,47 @@ export function openTips(root, steps, hooks = {}) {
     layer.replaceChildren();
     const host = hostBox();
     const target = step.target ? targetBox(step.target) : null;
+    root.classList.toggle("dimmed", true);
 
     if (target) {
-      const ring = document.createElement("div");
-      ring.className = "tipring";
-      ring.style.left = `${target.left - host.left - 6}px`;
-      ring.style.top = `${target.top - host.top - 6}px`;
-      ring.style.width = `${target.width + 12}px`;
-      ring.style.height = `${target.height + 12}px`;
-      layer.appendChild(ring);
+      const glow = document.createElement("div");
+      glow.className = "tipglow";
+      glow.style.left = `${target.left - host.left - 8}px`;
+      glow.style.top = `${target.top - host.top - 8}px`;
+      glow.style.width = `${target.width + 16}px`;
+      glow.style.height = `${target.height + 16}px`;
+      layer.appendChild(glow);
     }
 
-    const card = document.createElement("button");
-    card.type = "button";
+    const card = document.createElement("div");
     card.className = "tipcard";
+    if (step.speaker) {
+      const who = document.createElement("b");
+      who.className = "tipspeaker";
+      who.textContent = step.speaker === "ink" ? "Ink" : step.speaker === "muffin" ? "Muffin" : "Ink and Muffin";
+      card.appendChild(who);
+    }
     const text = document.createElement("p");
     text.textContent = step.text;
-    const hint = document.createElement("span");
-    hint.className = "tiphint";
-    hint.textContent = step.swipe ? "Swipe" : "Tap";
-    card.append(text, hint);
+    card.appendChild(text);
+
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "tipnext";
+    next.textContent = "Next";
+    card.appendChild(next);
     layer.appendChild(card);
 
-    const width = Math.min(280, host.width - 24);
+    const width = Math.min(300, host.width - 24);
     card.style.width = `${width}px`;
     const ch = card.offsetHeight;
     let top = 18;
-    let arrow = "none";
     if (target) {
       const below = host.bottom - target.bottom;
       const above = target.top - host.top;
-      if (below > ch + 28) {
-        top = target.bottom - host.top + 18;
-        arrow = "up";
-      } else if (above > ch + 28) {
-        top = target.top - host.top - ch - 18;
-        arrow = "down";
-      }
+      if (below > ch + 28) top = target.bottom - host.top + 16;
+      else if (above > ch + 28) top = target.top - host.top - ch - 16;
+      else top = Math.max(12, host.height - ch - 16);
     } else {
       top = Math.max(18, (host.height - ch) / 2);
     }
@@ -72,26 +76,30 @@ export function openTips(root, steps, hooks = {}) {
     const left = Math.min(host.width - width - 12, Math.max(12, mid - width / 2));
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
-    card.dataset.arrow = arrow;
 
     if (step.swipe) {
-      card.disabled = true;
+      next.disabled = true;
       const finger = document.createElement("div");
-      finger.className = "finger";
+      finger.className = "finger side";
       const board = root.querySelector(".board");
       const br = board ? board.getBoundingClientRect() : host;
-      finger.style.left = `${br.left - host.left + br.width / 2 - 18}px`;
-      finger.style.top = `${br.top - host.top + br.height * 0.62}px`;
+      finger.style.left = `${br.left - host.left + br.width * 0.25}px`;
+      finger.style.top = `${br.top - host.top + br.height * 0.55}px`;
       layer.appendChild(finger);
     } else {
-      card.onclick = () => next();
+      next.onclick = () => advance();
+      card.addEventListener("click", (event) => {
+        if (event.target === next) return;
+        advance();
+      });
     }
   }
 
-  function next() {
+  function advance() {
     index += 1;
     if (index >= steps.length) {
       alive = false;
+      root.classList.remove("dimmed");
       layer.remove();
       hooks.onDone?.();
       return;
@@ -101,14 +109,17 @@ export function openTips(root, steps, hooks = {}) {
 
   place();
   return {
-    notifySwipe() {
-      if (alive && steps[index]?.swipe) next();
+    notifySwipe(dir) {
+      if (!alive || !steps[index]?.swipe) return;
+      if (steps[index].swipe === "side" && dir !== "L" && dir !== "R") return;
+      advance();
     },
     isSwipe() {
       return alive && !!steps[index]?.swipe;
     },
     close() {
       alive = false;
+      root.classList.remove("dimmed");
       layer.remove();
     },
   };

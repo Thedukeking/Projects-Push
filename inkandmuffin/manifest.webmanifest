@@ -1,0 +1,12 @@
+{
+  "name": "Ink & Muffin",
+  "short_name": "Ink & Muffin",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#9edc74",
+  "theme_color": "#3e9a48",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

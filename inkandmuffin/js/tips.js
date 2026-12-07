@@ -63,28 +63,46 @@ export function openTips(root, steps, hooks = {}) {
     card.appendChild(next);
     layer.appendChild(card);
 
-    const width = Math.min(300, host.width - 24);
+    const width = Math.min(280, host.width - 24);
     card.style.width = `${width}px`;
     const ch = card.offsetHeight;
-    let top = Math.max(12, (host.height - ch) / 2);
+    const forbidden = [];
+    const toLocal = (rect) => ({
+      left: rect.left - host.left,
+      top: rect.top - host.top,
+      right: rect.right - host.left,
+      bottom: rect.bottom - host.top,
+    });
     if (target) {
-      const relTop = target.top - host.top;
-      const relBottom = target.bottom - host.top;
-      const spaceAbove = relTop;
-      const spaceBelow = host.height - relBottom;
-      if (spaceBelow >= spaceAbove) top = relBottom + 16;
-      else top = relTop - ch - 16;
-      top = Math.max(8, Math.min(top, host.height - ch - 8));
-      if (top < relBottom && top + ch > relTop) {
-        top = spaceBelow >= spaceAbove
-          ? Math.min(host.height - ch - 8, relBottom + 12)
-          : Math.max(8, relTop - ch - 12);
-      }
+      forbidden.push(toLocal({
+        left: target.left - 22,
+        top: target.top - 22,
+        right: target.right + 22,
+        bottom: target.bottom + 22,
+      }));
     }
-    const mid = target ? (target.left + target.right) / 2 - host.left : host.width / 2;
-    const left = Math.min(host.width - width - 12, Math.max(12, mid - width / 2));
+    root.querySelectorAll(".piece").forEach((el) => {
+      if (el.getClientRects().length) forbidden.push(toLocal(el.getBoundingClientRect()));
+    });
+    const overlaps = (a, b) => a.left < b.right + 8 && a.right > b.left - 8 && a.top < b.bottom + 8 && a.bottom > b.top - 8;
+    const left = Math.max(12, Math.round((host.width - width) / 2));
+    let best = null;
+    const prefer = target
+      ? ((host.height - (target.bottom - host.top)) >= (target.top - host.top)
+        ? target.bottom - host.top + 14
+        : target.top - host.top - ch - 14)
+      : (host.height - ch) / 2;
+    for (let top = 8; top <= host.height - ch - 8; top += 6) {
+      const box = { left, top, right: left + width, bottom: top + ch };
+      if (forbidden.some((rect) => overlaps(box, rect))) continue;
+      const score = -Math.abs(top - prefer);
+      if (!best || score > best.score) best = { top, score };
+    }
+    if (!best) {
+      best = { top: Math.max(8, Math.min(prefer, host.height - ch - 8)) };
+    }
     card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    card.style.top = `${best.top}px`;
 
     if (step.swipe) {
       next.disabled = true;

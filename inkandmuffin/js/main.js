@@ -2,6 +2,7 @@ import { CAMPAIGN, MEADOW, POND, dailyForKey } from "../levels.mjs";
 import { parse, slide, initialState, starsFor, DIRS } from "../solver.mjs";
 import { blip, buzz, unlock, setSound, setHaptics } from "./audio.js";
 import { openTips } from "./tips.js";
+import { pathD, pathX, spotFor, signSpots, petSpots, bubbleSpot } from "./maplayout.mjs";
 import {
   ITEMS, SLOTS, STREAKS, blankWear, avatarSrc, bustSrc,
   buyItem, equipItem, takeOff, canClaim, claimDay, itemById,
@@ -192,38 +193,6 @@ function needsTutorial() {
   return true;
 }
 
-function pathX(t) {
-  // Each zone starts and ends on the centre line so the bridge joins stay smooth,
-  // and each third wiggles on its own shape.
-  if (t < 1 / 3) {
-    const u = t * 3;
-    return 50 - Math.sin(u * Math.PI) * 16 + Math.sin(u * Math.PI * 2) * 10;
-  }
-  if (t < 2 / 3) {
-    const u = (t - 1 / 3) * 3;
-    return 50 + Math.sin(u * Math.PI * 2) * 18;
-  }
-  const u = (t - 2 / 3) * 3;
-  return 50 + Math.sin(u * Math.PI) * 14 + Math.sin(u * Math.PI * 3) * 12;
-}
-
-function spotFor(zone, indexInZone, count) {
-  const local = 0.88 - (indexInZone / Math.max(1, count - 1)) * 0.74;
-  const origin = zone === "meadow" ? 2 : zone === "pond" ? 1 : 0;
-  const globalT = (origin + local) / 3;
-  const worldTop = (origin * 100) / 3 + local * (100 / 3);
-  return { top: worldTop, left: pathX(globalT), local };
-}
-
-function pathD() {
-  let d = "";
-  for (let i = 0; i <= 90; i++) {
-    const t = i / 90;
-    d += `${i ? "L" : "M"}${pathX(t).toFixed(2)} ${(t * 300).toFixed(2)} `;
-  }
-  return d;
-}
-
 const TUTORIAL_LEVEL = {
   id: "tutorial",
   zone: "meadow",
@@ -324,10 +293,15 @@ function showMap() {
   const d = pathD();
   const meadowNodes = MEADOW.map((level, i) => mapNode(level, i, "meadow", cur)).join("");
   const pondNodes = POND.map((level, i) => mapNode(level, i, "pond", cur, !pondOpen)).join("");
-  const bridge = (t) => {
-    const x = pathX(t);
-    return `<img class="bridge" alt="" style="top:${t * 100}%;left:${x}%" src="art/ui/bridge.webp">`;
+  const width = app.clientWidth || 390;
+  const signs = signSpots(width);
+  const sign = (zone, title, detail) => {
+    const spot = signs[zone];
+    return `<div class="sign" data-zone="${zone}" style="left:${spot.left}%;top:${spot.top}%;width:${spot.w}px"><img src="art/ui/sign2.webp" alt=""><b>${title}</b><small>${detail}</small></div>`;
   };
+  const bridge = (t) => `<img class="bridge" alt="" style="top:${t * 100}%;left:${pathX(t)}%" src="art/ui/bridge.webp">`;
+  const petIndex = Math.min(cur, CAMPAIGN.length - 1);
+  const bubble = save.seenTips.friend ? null : bubbleSpot(width, petIndex);
   app.innerHTML = `
     <div class="view mapview">
       <header class="topbar">
@@ -339,20 +313,20 @@ function showMap() {
           <section class="zone frost locked">
             <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/map/frost.webp">
             <div class="dim"></div>
-            <div class="sign frostsign"><img src="art/ui/sign2.webp" alt=""><b>Frost</b><small>Coming next week</small></div>
+            ${sign("frost", "Frost", "Coming next week")}
             <img class="biglock" src="art/padlock.webp" alt="">
           </section>
           <section class="zone pond${pondOpen ? "" : " locked"}">
             <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/map/pond.webp">
             ${pondOpen ? "" : `<div class="dim"></div>`}
-            <div class="sign" style="left:72%;top:16%"><img src="art/ui/sign2.webp" alt=""><b>Pond</b><small>${zoneStars(POND)}</small></div>
+            ${sign("pond", "Pond", zoneStars(POND))}
             <img class="critter duck" src="art/ui/duck.webp" alt="">
             ${pondOpen ? "" : `<img class="biglock" src="art/padlock.webp" alt="">`}
-            <p class="tease">A new friend is on the way. Coming soon.</p>
+            ${bubble ? `<p class="tease" style="left:${bubble.left}%;top:${bubble.top}%">A new friend is on the way. Coming soon.</p>` : ""}
           </section>
           <section class="zone meadow">
             <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/map/meadow.webp">
-            <div class="sign" style="left:16%;top:48%"><img src="art/ui/sign2.webp" alt=""><b>Meadow</b><small>${zoneStars(MEADOW)}</small></div>
+            ${sign("meadow", "Meadow", zoneStars(MEADOW))}
             <img class="critter lady" src="art/ui/ladybird.webp" alt="">
           </section>
           <svg class="mappath" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
@@ -364,7 +338,7 @@ function showMap() {
           ${bridge(1 / 3)}
           ${meadowNodes}
           ${pondNodes}
-          ${mapPets()}
+          ${mapPets(width, petIndex)}
         </div>
       </div>
     </div>`;
@@ -377,8 +351,19 @@ function showMap() {
     const focus = app.querySelector(".node.now");
     if (focus) focus.scrollIntoView({ block: "center" });
   });
+  let teaseTimer = 0;
+  const tease = app.querySelector(".tease");
+  if (tease) {
+    teaseTimer = window.setTimeout(() => {
+      tease.classList.add("bye");
+      save.seenTips = { ...save.seenTips, friend: true };
+      write();
+      window.setTimeout(() => tease.remove(), 700);
+    }, 4200);
+  }
   if (pondOpen && !save.welcomed.pond) showWelcome("pond");
   say("Map");
+  return () => window.clearTimeout(teaseTimer);
 }
 
 function mapNode(level, indexInZone, zone, cur, forceLock) {
@@ -398,19 +383,13 @@ function mapNode(level, indexInZone, zone, cur, forceLock) {
   </${tag}>`;
 }
 
-function mapPets() {
-  const cur = Math.min(currentIndex(), CAMPAIGN.length - 1);
-  const level = CAMPAIGN[cur];
-  if (!level) return "";
-  const zone = level.zone;
-  const indexInZone = (zone === "meadow" ? MEADOW : POND).findIndex((item) => item.id === level.id);
-  const spot = spotFor(zone, Math.max(0, indexInZone), zone === "meadow" ? MEADOW.length : POND.length);
+function mapPets(width, index) {
+  const spots = petSpots(width, index);
+  if (!spots) return "";
   const ink = bustSrc("ink", save.equip.ink);
   const muffin = bustSrc("muffin", save.equip.muffin);
-  return `<div class="mappets" style="left:${Math.min(82, spot.left + 14)}%;top:${spot.top}%">
-    <img class="hop" src="${ink}" alt="">
-    <img class="hop" src="${muffin}" alt="">
-  </div>`;
+  const pet = (who, spot, src) => `<img class="mappet hop ${who}" alt="" style="left:${spot.left}%;top:${spot.top}%" src="${src}">`;
+  return pet("ink", spots.ink, ink) + pet("muffin", spots.muffin, muffin);
 }
 
 function showWelcome(zone) {
@@ -596,7 +575,7 @@ function showStreak() {
   write();
   const n = streakCount();
   app.innerHTML = `
-    <div class="view streakpage">
+    <div class="view streakpage softpage">
       <header class="topbar">
         ${btn("coral", "← Home", "back")}
         <h1>Streak</h1>
@@ -642,7 +621,7 @@ function showSettings() {
     const haptics = save.settings.haptics !== false;
     const motion = motionOn();
     app.innerHTML = `
-      <div class="view">
+      <div class="view softpage">
         <header class="topbar">
           ${btn("coral", "← Home", "back")}
           <h1>Settings</h1>
@@ -738,7 +717,7 @@ function showLevel(def, daily, opts = {}) {
   let lineTimer = 0;
   const campaignIndex = CAMPAIGN.findIndex((item) => item.id === level.id);
   const levelNo = campaignIndex >= 0 ? campaignIndex + 1 : 0;
-  const peekPet = levelNo % 2 === 0 ? "ink" : "muffin";
+  const peekPet = tutorial ? "" : (levelNo % 2 === 0 ? "ink" : "muffin");
   const backHash = tutorial ? "#/map" : daily ? "#/" : "#/map";
   const backLabel = daily && !tutorial ? "← Home" : "← Map";
   const title = daily ? "Daily Challenge" : `Level ${tutorial ? 1 : levelNo}`;
@@ -757,7 +736,7 @@ function showLevel(def, daily, opts = {}) {
       </div>
       <div class="livestars goal" id="goal"></div>
       <div class="stage ${level.zone}" id="stage"><div class="board ${level.zone}" id="board"></div></div>
-      <div class="peekslot ${peekPet}"><img alt="" src="${avatarSrc(peekPet, save.equip[peekPet])}"></div>
+      ${peekPet ? `<div class="peekslot ${peekPet}"><img alt="" src="${avatarSrc(peekPet, save.equip[peekPet])}"></div>` : ""}
       <p class="speech" id="line"></p>
     </div>`;
 

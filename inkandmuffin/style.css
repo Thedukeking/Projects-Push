@@ -41,7 +41,7 @@ img { display: block; max-width: 100%; }
 }
 
 @media (min-width: 900px) {
-  body { align-items: center; background: linear-gradient(#79d2ff, #d7f4ff 48%, #8ed56f 48%); }
+  body { align-items: center; background: #d4efc0; }
   #app {
     height: min(844px, calc(100dvh - 32px));
     border-radius: 28px;
@@ -577,13 +577,13 @@ img { display: block; max-width: 100%; }
 .petpick::after {
   content: "";
   position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: 4px;
-  height: 16px;
+  left: 18%;
+  right: 18%;
+  bottom: -6px;
+  height: 18px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.35);
-  filter: blur(3px);
+  background: rgba(20, 12, 8, 0.55);
+  filter: blur(4px);
   z-index: 0;
 }
 .petpick img { position: relative; z-index: 1; height: 180px; margin: 0 auto; }

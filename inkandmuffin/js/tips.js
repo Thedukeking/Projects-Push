@@ -42,12 +42,16 @@ export function openTips(root, steps, hooks = {}) {
 
     const card = document.createElement("div");
     card.className = "tipcard";
-    if (step.speaker) {
-      const who = document.createElement("b");
-      who.className = "tipspeaker";
-      who.textContent = step.speaker === "ink" ? "Ink" : step.speaker === "muffin" ? "Muffin" : "Ink and Muffin";
-      card.appendChild(who);
-    }
+    const who = document.createElement("div");
+    who.className = "tipwho";
+    const faces = step.speaker === "muffin" ? ["muffin"] : step.speaker === "ink" ? ["ink"] : ["ink", "muffin"];
+    faces.forEach((name) => {
+      const face = document.createElement("img");
+      face.src = name === "ink" ? "art/ink-sit.webp" : "art/muffin-sit.webp";
+      face.alt = "";
+      who.appendChild(face);
+    });
+    card.appendChild(who);
     const text = document.createElement("p");
     text.textContent = step.text;
     card.appendChild(text);
@@ -62,15 +66,20 @@ export function openTips(root, steps, hooks = {}) {
     const width = Math.min(300, host.width - 24);
     card.style.width = `${width}px`;
     const ch = card.offsetHeight;
-    let top = 18;
+    let top = Math.max(12, (host.height - ch) / 2);
     if (target) {
-      const below = host.bottom - target.bottom;
-      const above = target.top - host.top;
-      if (below > ch + 28) top = target.bottom - host.top + 16;
-      else if (above > ch + 28) top = target.top - host.top - ch - 16;
-      else top = Math.max(12, host.height - ch - 16);
-    } else {
-      top = Math.max(18, (host.height - ch) / 2);
+      const relTop = target.top - host.top;
+      const relBottom = target.bottom - host.top;
+      const spaceAbove = relTop;
+      const spaceBelow = host.height - relBottom;
+      if (spaceBelow >= spaceAbove) top = relBottom + 16;
+      else top = relTop - ch - 16;
+      top = Math.max(8, Math.min(top, host.height - ch - 8));
+      if (top < relBottom && top + ch > relTop) {
+        top = spaceBelow >= spaceAbove
+          ? Math.min(host.height - ch - 8, relBottom + 12)
+          : Math.max(8, relTop - ch - 12);
+      }
     }
     const mid = target ? (target.left + target.right) / 2 - host.left : host.width / 2;
     const left = Math.min(host.width - width - 12, Math.max(12, mid - width / 2));

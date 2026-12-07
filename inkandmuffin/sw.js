@@ -1,4 +1,4 @@
-const CACHE = "ink-muffin-v4";
+const CACHE = "ink-muffin-v5";
 const SHELL = [
   "./",
   "./index.html",

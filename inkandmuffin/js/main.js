@@ -193,8 +193,18 @@ function needsTutorial() {
 }
 
 function pathX(t) {
-  const swing = Math.sin(t * Math.PI * 5.2) * 16 + Math.sin(t * Math.PI * 2.1 + 0.6) * 7;
-  return Math.max(30, Math.min(70, 50 + swing));
+  // Each zone starts and ends on the centre line so the bridge joins stay smooth,
+  // and each third wiggles on its own shape.
+  if (t < 1 / 3) {
+    const u = t * 3;
+    return 50 - Math.sin(u * Math.PI) * 16 + Math.sin(u * Math.PI * 2) * 10;
+  }
+  if (t < 2 / 3) {
+    const u = (t - 1 / 3) * 3;
+    return 50 + Math.sin(u * Math.PI * 2) * 18;
+  }
+  const u = (t - 2 / 3) * 3;
+  return 50 + Math.sin(u * Math.PI) * 14 + Math.sin(u * Math.PI * 3) * 12;
 }
 
 function spotFor(zone, indexInZone, count) {
@@ -222,7 +232,7 @@ const TUTORIAL_LEVEL = {
 };
 
 const TUTORIAL_STEPS = [
-  { text: "This is Ink and Muffin.", speaker: "both" },
+  { text: "This is Ink and Muffin.", speaker: "both", target: ".piece" },
   { text: "This is Ink's cat bed.", speaker: "muffin", target: ".prop.cushion" },
   { text: "This is Muffin's basket.", speaker: "ink", target: ".prop.basket" },
   { text: "Help them get back.", speaker: "both", target: ".prop.bed" },
@@ -342,7 +352,7 @@ function showMap() {
           </section>
           <section class="zone meadow">
             <img class="zonebg" alt="" decoding="async" loading="lazy" src="art/map/meadow.webp">
-            <div class="sign" style="left:18%;top:72%"><img src="art/ui/sign2.webp" alt=""><b>Meadow</b><small>${zoneStars(MEADOW)}</small></div>
+            <div class="sign" style="left:16%;top:48%"><img src="art/ui/sign2.webp" alt=""><b>Meadow</b><small>${zoneStars(MEADOW)}</small></div>
             <img class="critter lady" src="art/ui/ladybird.webp" alt="">
           </section>
           <svg class="mappath" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
@@ -445,8 +455,7 @@ function showWardrobe() {
       <div class="view wardrobe">
         <header class="topbar">
           ${btn("coral", "← Home", "back")}
-          <span></span>
-          <span class="berrypill">${berryImg()} ${save.berries}</span>
+          <span class="btn green berrybtn"><span>${berryImg()} ${save.berries}</span></span>
         </header>
         <div class="seg">
           <button type="button" class="${mode === "outfits" ? "on" : ""}" id="outfits">Outfits</button>
@@ -730,9 +739,9 @@ function showLevel(def, daily, opts = {}) {
   const campaignIndex = CAMPAIGN.findIndex((item) => item.id === level.id);
   const levelNo = campaignIndex >= 0 ? campaignIndex + 1 : 0;
   const peekPet = levelNo % 2 === 0 ? "ink" : "muffin";
-  const backHash = daily || tutorial ? "#/" : "#/map";
-  const backLabel = daily || tutorial ? "← Home" : "← Map";
-  const title = tutorial ? "How to play" : daily ? "Daily Challenge" : `Level ${levelNo}`;
+  const backHash = tutorial ? "#/map" : daily ? "#/" : "#/map";
+  const backLabel = daily && !tutorial ? "← Home" : "← Map";
+  const title = daily ? "Daily Challenge" : `Level ${tutorial ? 1 : levelNo}`;
 
   app.innerHTML = `
     <div class="view play${levelNo % 2 === 0 ? " even" : " odd"}">
@@ -754,7 +763,10 @@ function showLevel(def, daily, opts = {}) {
 
   const board = app.querySelector("#board");
   const stage = app.querySelector("#stage");
-  stage.style.setProperty("--zone-bg", `url("art/map/${level.zone === "pond" ? "pond" : "meadow"}.webp")`);
+  const play = app.querySelector(".play");
+  const zoneUrl = `url("art/map/${level.zone === "pond" ? "pond" : "meadow"}.webp")`;
+  play.style.setProperty("--zone-bg", zoneUrl);
+  stage.style.setProperty("--zone-bg", zoneUrl);
 
   function paintGoal(dropAt) {
     const n = starsFor(moves, level.par);
@@ -821,7 +833,7 @@ function showLevel(def, daily, opts = {}) {
 
   function layout() {
     const peek = app.querySelector(".peekslot");
-    if (peek) peek.hidden = stage.clientHeight < 280;
+    if (peek) peek.hidden = window.innerHeight < 700;
     const cs = getComputedStyle(stage);
     const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -993,6 +1005,8 @@ function showLevel(def, daily, opts = {}) {
   function showSheet(stars, gained) {
     const giftName = zoneGiftName(level.id);
     const text = shareLines(stars, moves);
+    const berry = app.querySelector(".hudcard .berrypill");
+    if (berry) berry.innerHTML = `${berryImg()} ${save.berries}`;
     const sheet = document.createElement("div");
     sheet.className = "sheet";
     sheet.innerHTML = `

@@ -37,10 +37,23 @@ export const Assets = {
   },
   giftClosed: "img/icons/gift_closed.webp",
   giftOpen: "img/icons/gift_open.webp",
+  homeBg: "img/ui/home_bg.webp",
+  iconHome: "img/ui/icon_home.webp",
+  iconCog: "img/ui/icon_cog.webp",
+  iconRecycle: "img/ui/icon_recycle.webp",
+  iconShop: "img/ui/icon_shop.webp",
+  iconDaily: "img/ui/icon_daily.webp",
+  iconClock: "img/ui/icon_clock.webp",
+  iconLockBox: "img/ui/icon_lock_box.webp",
+  cobweb: "img/ui/cobweb.webp",
+  jar(level) {
+    return `img/ui/jar_${level}.webp`;
+  },
 };
 
 export function applyAssetVars() {
   const root = document.documentElement;
   root.style.setProperty("--btn-green", `url("${Assets.btnGreen}")`);
   root.style.setProperty("--btn-cream", `url("${Assets.btnCream}")`);
+  root.style.setProperty("--home-bg", `url("${Assets.homeBg}")`);
 }

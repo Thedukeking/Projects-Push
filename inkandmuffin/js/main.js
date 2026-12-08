@@ -1,8 +1,8 @@
-import { applyAssetVars } from "./assets.js";
+import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
 import { applyRecolour, render } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
-import { createGame, tutorialView } from "./state.js";
+import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
 
 applyAssetVars();
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
@@ -21,8 +21,11 @@ function fit() {
   const safe = document.getElementById("safe");
   const rect = safe.getBoundingClientRect();
   if (rect.width < 20 || rect.height < 20) return;
-  const scale = Math.min(1, rect.width / 390, rect.height / 844);
-  frame.style.width = `${390 * scale}px`;
+  const heightScale = Math.min(1, rect.height / 844);
+  const logicalW = Math.max(360, Math.min(450, rect.width / heightScale));
+  const scale = Math.min(rect.width / logicalW, rect.height / 844);
+  stage.style.width = `${logicalW}px`;
+  frame.style.width = `${logicalW * scale}px`;
   frame.style.height = `${844 * scale}px`;
   stage.style.transform = `scale(${scale})`;
 }
@@ -32,16 +35,27 @@ function fitScene() {
   const sceneFrame = stage.querySelector(".scene-frame");
   const scene = fitBox && fitBox.querySelector(".scene");
   if (!fitBox || !sceneFrame || !scene) return;
-  const scale = Math.min(1, fitBox.clientWidth / 390, fitBox.clientHeight / 634);
+  const scale = Math.min(fitBox.clientWidth / 390, fitBox.clientHeight / 634);
   sceneFrame.style.width = `${390 * scale}px`;
   sceneFrame.style.height = `${634 * scale}px`;
   scene.style.transform = `scale(${scale})`;
 }
 
+function fitBoard() {
+  const grid = stage.querySelector(".grid");
+  const wrap = stage.querySelector(".boardwrap");
+  if (!grid || !wrap) return;
+  const scale = Math.min(1, (stage.offsetWidth - 8) / 378);
+  grid.style.transform = `scale(${scale})`;
+  grid.style.transformOrigin = "top center";
+  wrap.style.height = `${432 * scale}px`;
+}
+
 function show() {
   stage.innerHTML = render(game.state, layout, toasts);
-  stage.dataset.screen = game.state.introDone ? game.state.screen : "intro";
+  stage.dataset.screen = game.state.screen;
   fitScene();
+  fitBoard();
   placeRing();
   applyRecolour(stage);
   movePets();
@@ -61,33 +75,55 @@ function pushToast(text) {
 
 function placeRing() {
   const tut = tutorialView(game.state);
-  if (!tut || tut.hl === "tutor-next") return;
-  const nodes = [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
-  if (!nodes.length) return;
-  const outer = stage.getBoundingClientRect();
-  const scale = outer.width / 390 || 1;
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const node of nodes) {
-    const box = node.getBoundingClientRect();
-    left = Math.min(left, box.left);
-    top = Math.min(top, box.top);
-    right = Math.max(right, box.right);
-    bottom = Math.max(bottom, box.bottom);
-  }
-  const ring = document.createElement("div");
-  ring.className = "ring";
-  const pad = 6;
-  ring.style.left = `${(left - outer.left) / scale - pad}px`;
-  ring.style.top = `${(top - outer.top) / scale - pad}px`;
-  ring.style.width = `${(right - left) / scale + pad * 2}px`;
-  ring.style.height = `${(bottom - top) / scale + pad * 2}px`;
-  stage.appendChild(ring);
   const bubble = stage.querySelector(".tutor-bubble");
-  const mid = ((top + bottom) / 2 - outer.top) / scale;
-  if (bubble && mid > 420) bubble.classList.add("at-top");
+  if (!tut) return;
+  const nodes = tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
+  const outer = stage.getBoundingClientRect();
+  const scale = outer.width / (stage.offsetWidth || 390) || 1;
+  let ringTop = null;
+  let ringBottom = null;
+  if (nodes.length) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const node of nodes) {
+      const box = node.getBoundingClientRect();
+      left = Math.min(left, box.left);
+      top = Math.min(top, box.top);
+      right = Math.max(right, box.right);
+      bottom = Math.max(bottom, box.bottom);
+    }
+    const ring = document.createElement("div");
+    ring.className = "ring";
+    const pad = 6;
+    ring.style.left = `${(left - outer.left) / scale - pad}px`;
+    ring.style.top = `${(top - outer.top) / scale - pad}px`;
+    ring.style.width = `${(right - left) / scale + pad * 2}px`;
+    ring.style.height = `${(bottom - top) / scale + pad * 2}px`;
+    stage.appendChild(ring);
+    ringTop = (top - outer.top) / scale;
+    ringBottom = (bottom - outer.top) / scale;
+  } else {
+    const dim = document.createElement("div");
+    dim.className = "tutor-dim";
+    stage.appendChild(dim);
+  }
+  if (!bubble) return;
+  const bubbleH = bubble.offsetHeight || 120;
+  let top = (844 - bubbleH) / 2;
+  if (ringTop != null) {
+    const overlaps = top < ringBottom + 12 && top + bubbleH > ringTop - 12;
+    if (overlaps) {
+      const above = ringTop - bubbleH - 16;
+      const below = ringBottom + 16;
+      if (above >= 12) top = above;
+      else if (below + bubbleH <= 832) top = below;
+      else top = Math.max(12, Math.min(above, 844 - bubbleH - 12));
+    }
+  }
+  bubble.style.top = `${top}px`;
+  bubble.style.transform = "none";
 }
 
 function movePets() {
@@ -121,7 +157,7 @@ function dust(id) {
   if (!piece) return;
   const outer = stage.getBoundingClientRect();
   const box = piece.getBoundingClientRect();
-  const scale = outer.width / 390 || 1;
+  const scale = outer.width / (stage.offsetWidth || 390) || 1;
   for (let i = 0; i < 8; i++) {
     const bit = document.createElement("i");
     bit.className = "dust";
@@ -165,6 +201,27 @@ function actOf(target) {
   return node;
 }
 
+let pendingTap = 0;
+window.addEventListener("pointerup", (event) => {
+  if (drag) return;
+  const node = event.target && event.target.closest && event.target.closest("[data-act]");
+  if (!node || node.dataset.act === "stop") return;
+  const action = node.dataset.act;
+  const timer = window.setTimeout(() => {
+    pendingTap = 0;
+    if (suppressClick) return;
+    let arg;
+    if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
+    handle(game.perform(action, arg));
+  }, 90);
+  pendingTap = timer;
+});
+window.addEventListener("click", () => {
+  if (!pendingTap) return;
+  window.clearTimeout(pendingTap);
+  pendingTap = 0;
+}, true);
+
 stage.addEventListener("click", (event) => {
   if (suppressClick) {
     suppressClick = false;
@@ -180,7 +237,9 @@ stage.addEventListener("click", (event) => {
 });
 
 function parseRef(value) {
-  if (value === "sell" || value === "storage") return { area: value === "storage" ? "storage" : "sell" };
+  if (value === "sell" || value === "recycle" || value === "storage") {
+    return { area: value === "sell" ? "recycle" : value };
+  }
   const [area, index] = value.split(":");
   return { area: area === "store" ? "store" : area, index: Number(index) };
 }
@@ -192,11 +251,46 @@ function stopDragListeners() {
 }
 
 function clearDragChrome(current) {
+  if (current && current.hold) clearTimeout(current.hold);
   if (current && current.ghost) current.ghost.remove();
+  if (current && current.node) current.node.classList.remove("lifted");
   stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
   if (current && current.node) {
     try { current.node.releasePointerCapture(current.pointerId); } catch { /* already released */ }
   }
+}
+
+function beginLift(current, x, y) {
+  if (!current.ghost) {
+    const ghost = document.createElement("img");
+    ghost.className = "ghost";
+    ghost.src = current.src;
+    ghost.alt = "";
+    document.body.appendChild(ghost);
+    current.ghost = ghost;
+  }
+  current.node.classList.add("lifted");
+  current.lifted = true;
+  current.ghost.style.left = `${x}px`;
+  current.ghost.style.top = `${y}px`;
+}
+
+function snapBack(current, done) {
+  const ghost = current.ghost;
+  const box = current.node.getBoundingClientRect();
+  if (!ghost) {
+    current.node.classList.remove("lifted");
+    if (done) done();
+    return;
+  }
+  ghost.style.transition = "left .18s ease, top .18s ease";
+  ghost.style.left = `${box.left + box.width / 2}px`;
+  ghost.style.top = `${box.top + box.height / 2}px`;
+  setTimeout(() => {
+    ghost.remove();
+    if (current.node.isConnected) current.node.classList.remove("lifted");
+    if (done) done();
+  }, 190);
 }
 
 stage.addEventListener("pointerdown", (event) => {
@@ -209,11 +303,16 @@ stage.addEventListener("pointerdown", (event) => {
     x: event.clientX,
     y: event.clientY,
     moved: false,
+    lifted: false,
     src: image ? image.currentSrc || image.src : "",
     ghost: null,
     node,
     pointerId: event.pointerId,
+    hold: null,
   };
+  drag.hold = setTimeout(() => {
+    if (drag && drag.pointerId === event.pointerId) beginLift(drag, drag.x, drag.y);
+  }, 160);
   try { node.setPointerCapture(event.pointerId); } catch { /* the pointer can already be gone */ }
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
@@ -224,14 +323,9 @@ function onMove(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) {
     drag.moved = true;
-    const ghost = document.createElement("img");
-    ghost.className = "ghost";
-    ghost.src = drag.src;
-    ghost.alt = "";
-    document.body.appendChild(ghost);
-    drag.ghost = ghost;
+    beginLift(drag, event.clientX, event.clientY);
   }
-  if (!drag.moved || !drag.ghost) return;
+  if (!drag.ghost) return;
   drag.ghost.style.left = `${event.clientX}px`;
   drag.ghost.style.top = `${event.clientY}px`;
   stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
@@ -253,22 +347,47 @@ function onUp(event) {
   const current = drag;
   drag = null;
   stopDragListeners();
-  clearDragChrome(current);
-  if (!current.moved) {
+  if (current.hold) clearTimeout(current.hold);
+  stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
+  try { current.node.releasePointerCapture(current.pointerId); } catch { /* already released */ }
+  if (!current.moved && !current.lifted) {
     if (game.state.armed === "split" && current.from.area === "cell") {
       audio.unlock();
       handle(game.perform("split-at", current.from.index));
+      return;
     }
+    const act = current.node.closest("[data-act]");
+    if (act && !current.node.dataset.act) {
+      audio.unlock();
+      handle(game.perform(act.dataset.act));
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 40);
+    }
+    return;
+  }
+  if (!current.moved) {
+    snapBack(current);
     return;
   }
   suppressClick = true;
   setTimeout(() => { suppressClick = false; }, 40);
   const hit = document.elementFromPoint(event.clientX, event.clientY);
   const drop = hit && hit.closest("[data-drop]");
-  if (!drop) return;
+  if (!drop || drop === current.node) {
+    audio.play("nope");
+    snapBack(current);
+    return;
+  }
   audio.unlock();
-  const which = game.state.screen === "dailyplay" ? "daily" : "main";
-  handle(game.perform("drop", { which, from: current.from, to: parseRef(drop.dataset.drop) }));
+  const which = game.state.screen === "daily" ? "daily" : "main";
+  const res = game.perform("drop", { which, from: current.from, to: parseRef(drop.dataset.drop) });
+  if (!res || !res.ok) {
+    snapBack(current, () => handle(res));
+    return;
+  }
+  if (current.ghost) current.ghost.remove();
+  current.node.classList.remove("lifted");
+  handle(res);
 }
 
 function tick() {
@@ -281,11 +400,15 @@ function tick() {
   if (hammers) hammers.textContent = fmt(state.hammers);
   const coins = stage.querySelector("[data-bind='coins']");
   if (coins) coins.textContent = fmt(state.coins);
-  const jar = stage.querySelector("[data-bind='jar']");
-  if (jar) {
-    jar.hidden = state.jar <= 0;
-    if (state.jar > 0) jar.textContent = `+${fmt(state.jar)}`;
+  const jarCount = stage.querySelector("[data-bind='jarcount']");
+  if (jarCount) jarCount.textContent = fmt(state.jar);
+  const jarImg = stage.querySelector("[data-bind='jarimg']");
+  if (jarImg) {
+    const src = Assets.jar(jarIndex(state.jar));
+    if (!jarImg.getAttribute("src").endsWith(src)) jarImg.src = src;
   }
+  const reset = stage.querySelector("[data-bind='reset']");
+  if (reset) reset.textContent = countdownText(now);
   let dirty = false;
   for (const who of ["ink", "muffin"]) {
     if (state.excitedUntil[who] && state.excitedUntil[who] < now) {
@@ -296,7 +419,7 @@ function tick() {
   if (dirty && !drag) show();
 }
 
-window.addEventListener("resize", () => { fit(); fitScene(); });
+window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); });
 window.addEventListener("pointerdown", () => audio.unlock(), { once: false });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -316,3 +439,4 @@ fit();
 show();
 setInterval(tick, 1000);
 window.__ink = game;
+window.__ink.refresh = show;

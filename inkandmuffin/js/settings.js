@@ -6,6 +6,8 @@ export const SETTINGS = {
     cap: 200,
     refillSeconds: 75,
     luckyDropChance: 0.15,
+    // Jar art steps by how full the jar is, as a fraction of the cap.
+    jarSteps: [0, 0.01, 0.34, 0.67],
   },
 
   hammersPerBase: 6,
@@ -29,9 +31,13 @@ export const SETTINGS = {
     paws: 10,
   },
 
-  sell: {
-    byTier: { 1: 1, 2: 2, 3: 3, 4: 5, 5: 8, 6: 12, 7: 20, 8: 20, 9: 20 },
-    wild: 20,
+  // Recycle clears a square. Tier 1 and 2 pay nothing.
+  // Tier 3+ returns floor(2^(tier-1) / pawsPer) paws. Tier 6+ also returns a coin.
+  recycle: {
+    pawsPer: 4,
+    coinFromTier: 6,
+    coin: 1,
+    wildPaws: 5,
   },
 
   storageSlots: 4,
@@ -39,13 +45,27 @@ export const SETTINGS = {
   board: {
     cols: 7,
     rows: 8,
-    startOpenRows: 6,
+    // 14 locked squares: boxes, plus a few cobwebbed pieces beside them.
+    boxes: [1, 5, 8, 12, 15, 19, 22, 26, 29, 33],
+    webs: [
+      { index: 2, chain: "yarn", tier: 1 },
+      { index: 9, chain: "sticks", tier: 1 },
+      { index: 16, chain: "yarn", tier: 2 },
+      { index: 23, chain: "sticks", tier: 1 },
+    ],
   },
 
-  // Approved board shows two bubbles: Ink and Muffin.
+  baskets: {
+    yarn: "Yarn Basket",
+    sticks: "Wood Crate",
+    paint: "Paint Tin",
+  },
+
   orderSlots: 2,
 
   orders: {
+    inkCount: 2,
+    muffinCount: 1,
     pawsBackPerBase: 4,
     coinChance: 0.25,
     coinAmount: 15,
@@ -92,27 +112,20 @@ export const SETTINGS = {
     ],
   },
 
-  streak: [
-    { day: 1, paws: 20, label: "+20 Paws" },
-    { day: 2, boost: "split", label: "Split" },
-    { day: 3, paws: 40, label: "+40 Paws" },
-    { day: 4, boost: "split", label: "Split" },
-    { day: 5, paws: 60, label: "+60 Paws" },
-    { day: 6, boost: "wild", label: "Wild Item" },
-    { day: 7, paws: 100, boost: "pawpack", label: "+100 Paws And A Paw Pack" },
-  ],
-
   daily: {
     cols: 6,
     rows: 6,
-    budget: 60,
-    pityPerFail: 4,
-    maxTries: 3,
-    retryCoins: 30,
-    goalTier: 7,
     chain: "xmas",
     basketName: "Christmas Basket",
-    reward: { paws: 300, coins: 40, boosts: ["split", "pawpack"] },
+    treeTier: 7,
+    treeDays: 2,
+    highTier: [5, 6],
+    midTier: [3, 4],
+    inkCount: 2,
+    muffinCount: 1,
+    orderReward: { paws: 4, coins: 2 },
+    // The only streak. Finishing all 7 days opens the gift.
+    weekReward: { paws: 300, coins: 40, boosts: ["split", "pawpack"] },
   },
 
   tutorial: {
@@ -123,31 +136,26 @@ export const SETTINGS = {
     living: {
       name: "Living Room",
       // Later rooms can copy this block and raise costs by about 30%.
-      startUnlocked: 4,
       paintUnlockItem: "picture",
       paintUnlockStage: 1,
-      rowUnlocks: [
-        { rows: 7, item: "window", stage: 3 },
-        { rows: 8, item: "sofa", stage: 1 },
-      ],
       items: [
-        { id: "floorboards", name: "Floorboards", art: "floor", chain: "sticks", perfect: false,
+        { id: "floorboards", name: "Floorboards", art: "floor", chain: "sticks", perfect: false, unlockAfter: "",
           costs: [{ hammers: 100 }, { hammers: 200, tier: 4 }, { hammers: 300, tier: 5 }] },
-        { id: "window", name: "Window And Curtains", art: "window", chain: "yarn", perfect: false,
-          costs: [{ hammers: 100 }, { hammers: 200, tier: 4 }, { hammers: 400, tier: 5 }] },
-        { id: "sidetable", name: "Side Table", art: "sidetable", chain: "sticks", perfect: false,
-          costs: [{ hammers: 200 }, { hammers: 300, tier: 5 }, { hammers: 600, tier: 6 }] },
-        { id: "picture", name: "Picture", art: "picture", chain: "paint", perfect: false,
+        { id: "window", name: "Window And Curtains", art: "window", chain: "yarn", perfect: false, unlockAfter: "",
+          costs: [{ hammers: 100 }, { hammers: 200, tier: 4 }, { hammers: 500, tier: 6 }] },
+        { id: "sidetable", name: "Side Table", art: "sidetable", chain: "sticks", perfect: false, unlockAfter: "",
+          costs: [{ hammers: 200 }, { hammers: 300, tier: 5 }, { hammers: 700, tier: 6 }] },
+        { id: "picture", name: "Picture", art: "picture", chain: "paint", perfect: false, unlockAfter: "",
           costs: [{ hammers: 200 }, { hammers: 300, tier: 4 }, { hammers: 500, tier: 5 }] },
-        { id: "wall", name: "Back Wall", art: "wall", chain: "paint", perfect: false,
+        { id: "wall", name: "Back Wall", art: "wall", chain: "paint", perfect: false, unlockAfter: "picture",
           costs: [{ hammers: 200 }, { hammers: 300, tier: 4 }, { hammers: 500, tier: 5 }] },
-        { id: "bookshelf", name: "Bookshelf", art: "bookshelf", chain: "sticks", perfect: false,
-          costs: [{ hammers: 200 }, { hammers: 400, tier: 5 }, { hammers: 700, tier: 6 }] },
-        { id: "sofa", name: "Sofa", art: "sofa", chain: "yarn", perfect: true,
+        { id: "bookshelf", name: "Bookshelf", art: "bookshelf", chain: "sticks", perfect: false, unlockAfter: "wall",
+          costs: [{ hammers: 200 }, { hammers: 400, tier: 5 }, { hammers: 1000, tier: 7 }] },
+        { id: "sofa", name: "Sofa", art: "sofa", chain: "yarn", perfect: true, unlockAfter: "",
+          costs: [{ hammers: 300 }, { hammers: 500, tier: 5 }, { hammers: 1000, tier: 5 }] },
+        { id: "rug", name: "Rug", art: "rug", chain: "yarn", perfect: true, unlockAfter: "bookshelf",
           costs: [{ hammers: 300 }, { hammers: 500, tier: 5 }, { hammers: 1000, tier: 7 }] },
-        { id: "rug", name: "Rug", art: "rug", chain: "yarn", perfect: true,
-          costs: [{ hammers: 300 }, { hammers: 500, tier: 5 }, { hammers: 1000, tier: 7 }] },
-        { id: "petbed", name: "Pet Bed", art: "petbed", chain: "yarn", perfect: true,
+        { id: "petbed", name: "Pet Bed", art: "petbed", chain: "yarn", perfect: true, unlockAfter: "rug",
           costs: [{ hammers: 300 }, { hammers: 600, tier: 6 }, { hammers: 1200, tier: 7 }] },
       ],
     },

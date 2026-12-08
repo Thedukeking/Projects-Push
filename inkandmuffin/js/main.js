@@ -185,9 +185,23 @@ function parseRef(value) {
   return { area: area === "store" ? "store" : area, index: Number(index) };
 }
 
+function stopDragListeners() {
+  window.removeEventListener("pointermove", onMove);
+  window.removeEventListener("pointerup", onUp);
+  window.removeEventListener("pointercancel", onCancel);
+}
+
+function clearDragChrome(current) {
+  if (current && current.ghost) current.ghost.remove();
+  stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
+  if (current && current.node) {
+    try { current.node.releasePointerCapture(current.pointerId); } catch { /* already released */ }
+  }
+}
+
 stage.addEventListener("pointerdown", (event) => {
   const node = event.target.closest("[data-drag]");
-  if (!node || event.button > 0) return;
+  if (!node || event.button > 0 || drag) return;
   event.preventDefault();
   const image = node.querySelector("img");
   drag = {
@@ -197,13 +211,17 @@ stage.addEventListener("pointerdown", (event) => {
     moved: false,
     src: image ? image.currentSrc || image.src : "",
     ghost: null,
+    node,
+    pointerId: event.pointerId,
   };
+  try { node.setPointerCapture(event.pointerId); } catch { /* the pointer can already be gone */ }
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
-});
+  window.addEventListener("pointercancel", onCancel);
+}, { passive: false });
 
 function onMove(event) {
-  if (!drag) return;
+  if (!drag || event.pointerId !== drag.pointerId) return;
   if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) {
     drag.moved = true;
     const ghost = document.createElement("img");
@@ -213,7 +231,7 @@ function onMove(event) {
     document.body.appendChild(ghost);
     drag.ghost = ghost;
   }
-  if (!drag.moved) return;
+  if (!drag.moved || !drag.ghost) return;
   drag.ghost.style.left = `${event.clientX}px`;
   drag.ghost.style.top = `${event.clientY}px`;
   stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
@@ -222,13 +240,20 @@ function onMove(event) {
   if (drop) drop.classList.add("over");
 }
 
-function onUp(event) {
-  window.removeEventListener("pointermove", onMove);
-  window.removeEventListener("pointerup", onUp);
+function onCancel(event) {
+  if (!drag || (event && event.pointerId !== drag.pointerId)) return;
   const current = drag;
   drag = null;
-  if (!current) return;
-  if (current.ghost) current.ghost.remove();
+  stopDragListeners();
+  clearDragChrome(current);
+}
+
+function onUp(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const current = drag;
+  drag = null;
+  stopDragListeners();
+  clearDragChrome(current);
   if (!current.moved) {
     if (game.state.armed === "split" && current.from.area === "cell") {
       audio.unlock();

@@ -170,53 +170,82 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .home > .pill { position: absolute; top: 10px; left: 10px; z-index: 5; }
 .home > .iconbtn { position: absolute; top: 6px; right: 6px; z-index: 5; }
 .logo-glow {
-  margin-top: 36px;
-  padding: 16px 22px 12px;
+  margin-top: 8px;
+  padding: 12px 18px 8px;
   background: radial-gradient(ellipse at 50% 46%, rgba(255, 252, 247, 0.96) 0%, rgba(255, 248, 236, 0.86) 42%, rgba(255, 248, 236, 0) 74%);
 }
-.logo-glow img { width: min(230px, 68vw); height: auto; }
-.jar {
-  width: 132px;
-  height: 132px;
-  position: relative;
-  margin-top: 4px;
-}
-.jar img { width: 132px; height: 132px; object-fit: contain; }
-.jar .num {
+.logo-glow img { width: min(210px, 62%); height: auto; }
+.jar-stand {
   position: absolute;
-  left: 50%;
-  top: 52%;
-  transform: translate(-50%, -50%);
-  font-size: 28px;
-  line-height: 1;
-  color: #2b2118;
-  text-shadow: 0 0 6px #fff, 0 1px 0 #fff;
-  pointer-events: none;
+  right: 16px;
+  bottom: 188px;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 4;
 }
+.jar {
+  width: 84px;
+  height: 84px;
+  position: relative;
+}
+.jar img { width: 84px; height: 84px; object-fit: contain; }
+.jar-pill {
+  margin-top: -6px;
+  height: 26px;
+  min-width: 36px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffaf3;
+  border: 2.5px solid #2b2118;
+  border-radius: 999px;
+}
+.jar-pill .num { font-size: 16px; line-height: 1; }
+.jar-stand.ready .jar { animation: jar-bob 1.15s ease-in-out infinite; }
+.jar-stand.ready .jar-pill { animation: jar-glow 1.15s ease-in-out infinite; }
+@keyframes jar-bob {
+  50% { transform: translateY(-5px); }
+}
+@keyframes jar-glow {
+  50% { box-shadow: 0 0 0 4px rgba(255, 210, 90, 0.95); }
+}
+.home-dock {
+  width: 100%;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.home-dock .plate.hero { margin-top: 0; height: 68px; width: 100%; }
 .roomline { margin-top: 8px; }
 .home-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: auto;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 0;
 }
 .homecard {
-  min-height: 112px;
+  min-height: 92px;
   border: 3px solid #2b2118;
-  border-radius: 22px;
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 16px;
-  text-align: left;
+  gap: 4px;
+  padding: 8px 4px;
+  text-align: center;
 }
-.homecard img { width: 40px; height: 40px; object-fit: contain; }
-.homecard b { font-size: 22px; line-height: 1; }
+.homecard img { width: 32px; height: 32px; object-fit: contain; }
+.homecard b { font-size: 15px; line-height: 1.05; }
 .homecard.daily { background: #f6d56a; }
 .homecard.shop { background: #d7c4ef; }
+.homecard.house { background: #d5ecc8; }
 .homecard.settings { background: #e4e0da; }
 .homecard.wide { grid-column: 1 / -1; min-height: 88px; }
 
@@ -372,8 +401,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   width: 54px;
   height: 54px;
   border-radius: 8px;
-  background: #fbf6ea;
-  box-shadow: inset 0 0 0 1.5px #eadcbf;
+  background: #fffaf3;
+  box-shadow: inset 0 0 0 2px #c9b48a;
   display: grid;
   place-items: center;
 }
@@ -789,6 +818,17 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   box-shadow: 0 8px 0 rgba(43, 33, 24, 0.18);
 }
 .tutor-bubble p { margin-bottom: 8px; }
+.tutor-bubble.in-card {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  transform: none;
+  z-index: 2;
+  margin: 4px 0 8px;
+  box-shadow: none;
+}
+.tutor-bubble.in-card p:last-child { margin-bottom: 0; }
 .ring {
   position: absolute;
   z-index: 70;
@@ -847,5 +887,5 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .over { outline: 3px solid #f2c14d; }
 
 @media (prefers-reduced-motion: reduce) {
-  .disc.gold, .wave, .wag, .prize, .newbadge, .pet.react { animation: none; }
+  .disc.gold, .wave, .wag, .prize, .newbadge, .pet.react, .jar-stand.ready .jar, .jar-stand.ready .jar-pill { animation: none; }
 }

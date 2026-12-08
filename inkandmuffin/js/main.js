@@ -21,9 +21,11 @@ function fit() {
   const safe = document.getElementById("safe");
   const rect = safe.getBoundingClientRect();
   if (rect.width < 20 || rect.height < 20) return;
-  const heightScale = Math.min(1, rect.height / 844);
-  const logicalW = Math.max(360, Math.min(450, rect.width / heightScale));
-  const scale = Math.min(rect.width / logicalW, rect.height / 844);
+  // Height stays 844. Width follows the phone, clamped, and the scale fills the height.
+  let logicalW = 844 * (rect.width / rect.height);
+  logicalW = Math.max(360, Math.min(450, logicalW));
+  let scale = rect.height / 844;
+  if (logicalW * scale > rect.width) scale = rect.width / logicalW;
   stage.style.width = `${logicalW}px`;
   frame.style.width = `${logicalW * scale}px`;
   frame.style.height = `${844 * scale}px`;
@@ -110,7 +112,31 @@ function placeRing() {
     stage.appendChild(dim);
   }
   if (!bubble) return;
+  bubble.classList.remove("in-card");
   const bubbleH = bubble.offsetHeight || 120;
+  const card = stage.querySelector(".scrim .card");
+  if (card) {
+    const box = card.getBoundingClientRect();
+    const cardTop = (box.top - outer.top) / scale;
+    const cardBottom = (box.bottom - outer.top) / scale;
+    const gap = 10;
+    const candidates = [cardBottom + gap, cardTop - bubbleH - gap];
+    const fits = (top) => top >= 8 && top + bubbleH <= 836;
+    const hitsHighlight = (top) => ringTop != null && top < ringBottom + 8 && top + bubbleH > ringTop - 8;
+    const spot = candidates.find((top) => fits(top) && !hitsHighlight(top));
+    if (spot != null) {
+      bubble.style.top = `${spot}px`;
+      bubble.style.transform = "none";
+      return;
+    }
+    bubble.classList.add("in-card");
+    bubble.style.top = "";
+    bubble.style.transform = "";
+    const heading = card.querySelector("h2, .card-top");
+    if (heading) heading.insertAdjacentElement("afterend", bubble);
+    else card.insertBefore(bubble, card.firstChild);
+    return;
+  }
   let top = (844 - bubbleH) / 2;
   if (ringTop != null) {
     const overlaps = top < ringBottom + 12 && top + bubbleH > ringTop - 12;
@@ -201,25 +227,52 @@ function actOf(target) {
   return node;
 }
 
-let pendingTap = 0;
+let pressSeq = 0;
+let pendingPress = null;
+
+function runNode(node) {
+  if (!node || !node.isConnected || suppressClick) return;
+  audio.unlock();
+  const action = node.dataset.act;
+  let arg;
+  if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
+  handle(game.perform(action, arg));
+}
+
 window.addEventListener("pointerup", (event) => {
   if (drag) return;
   const node = event.target && event.target.closest && event.target.closest("[data-act]");
   if (!node || node.dataset.act === "stop") return;
-  const action = node.dataset.act;
-  const timer = window.setTimeout(() => {
-    pendingTap = 0;
-    if (suppressClick) return;
-    let arg;
-    if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
-    handle(game.perform(action, arg));
-  }, 90);
-  pendingTap = timer;
+  const id = ++pressSeq;
+  node.dataset.press = String(id);
+  if (pendingPress) window.clearTimeout(pendingPress.timer);
+  pendingPress = {
+    id,
+    node,
+    timer: window.setTimeout(() => {
+      if (!pendingPress || pendingPress.id !== id) return;
+      pendingPress = null;
+      if (node.dataset.spent === String(id)) return;
+      node.dataset.spent = String(id);
+      runNode(node);
+    }, 90),
+  };
 });
-window.addEventListener("click", () => {
-  if (!pendingTap) return;
-  window.clearTimeout(pendingTap);
-  pendingTap = 0;
+
+window.addEventListener("click", (event) => {
+  const node = event.target && event.target.closest && event.target.closest("[data-act]");
+  if (!node || node.dataset.act === "stop") return;
+  const id = node.dataset.press || "";
+  if (id && node.dataset.spent === id) {
+    event.stopPropagation();
+    event.preventDefault();
+    return;
+  }
+  if (pendingPress && String(pendingPress.id) === id) {
+    window.clearTimeout(pendingPress.timer);
+    pendingPress = null;
+  }
+  if (id) node.dataset.spent = id;
 }, true);
 
 stage.addEventListener("click", (event) => {
@@ -229,11 +282,8 @@ stage.addEventListener("click", (event) => {
   }
   const node = actOf(event.target);
   if (!node) return;
-  audio.unlock();
-  const action = node.dataset.act;
-  let arg;
-  if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
-  handle(game.perform(action, arg));
+  if (node.dataset.press && node.dataset.spent === node.dataset.press && event.defaultPrevented) return;
+  runNode(node);
 });
 
 function parseRef(value) {
@@ -402,6 +452,8 @@ function tick() {
   if (coins) coins.textContent = fmt(state.coins);
   const jarCount = stage.querySelector("[data-bind='jarcount']");
   if (jarCount) jarCount.textContent = fmt(state.jar);
+  const stand = stage.querySelector(".jar-stand");
+  if (stand) stand.classList.toggle("ready", state.jar > 0);
   const jarImg = stage.querySelector("[data-bind='jarimg']");
   if (jarImg) {
     const src = Assets.jar(jarIndex(state.jar));

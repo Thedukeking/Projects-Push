@@ -87,7 +87,13 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .plate.green { border-image-source: var(--btn-green); }
 .plate.cream { border-image-source: var(--btn-cream); }
-.plate.sm { height: 44px; border-image-width: 12px 16px 12px 16px; }
+.plate.sm {
+  height: 44px;
+  border-image-width: 12px 16px 12px 16px;
+  padding: 0 14px;
+  min-width: 72px;
+  flex: none;
+}
 .plate.lg { height: 56px; width: 100%; }
 .plate.xl { height: 64px; width: 100%; }
 .plate.hero { height: 88px; width: min(320px, 100%); margin-top: 36px; border-image-width: 20px 28px 22px 28px; }
@@ -140,14 +146,14 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   height: 56px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 8px 8px 0;
   flex: none;
   position: relative;
   z-index: 85;
 }
-.top h1 { flex: 1; font-size: 20px; }
-.top .pills { display: flex; gap: 8px; }
+.top h1 { flex: 1; font-size: 18px; min-width: 0; white-space: nowrap; text-align: center; }
+.top .pills { display: flex; gap: 8px; flex: none; }
 
 .home {
   background: linear-gradient(#d7f3e2, #f7f3e6 58%, #e5f0d2);

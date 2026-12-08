@@ -1,0 +1,76 @@
+{
+ "scene": {
+  "w": 390,
+  "h": 634,
+  "note": "1x scene coords, origin top-left of scene area (below top bar). Floor items: x=centre, y=bottom of canvas (feet). Wall items: x,y=centre of canvas. Window: x,y=centre of glass."
+ },
+ "wall": {
+  "x": 0,
+  "y": -36,
+  "w": 390,
+  "h": 337,
+  "anchor": "top-left",
+  "note": "skirting bottom at y=301"
+ },
+ "floor": {
+  "x": 0,
+  "y": 301,
+  "w": 390,
+  "h": 333,
+  "anchor": "top-left"
+ },
+ "window": {
+  "x": 195,
+  "y": 138,
+  "w": 163.0,
+  "anchor": "glass-centre",
+  "h": 159.3
+ },
+ "picture": {
+  "x": 68,
+  "y": 80,
+  "w": 78,
+  "anchor": "centre",
+  "h": 71.9
+ },
+ "bookshelf": {
+  "x": 338,
+  "y": 326,
+  "w": 90,
+  "anchor": "bottom-centre",
+  "h": 162.5
+ },
+ "sidetable": {
+  "x": 54,
+  "y": 332,
+  "w": 60,
+  "anchor": "bottom-centre",
+  "h": 86.3
+ },
+ "sofa": {
+  "x": 193,
+  "y": 328,
+  "w": 215,
+  "anchor": "bottom-centre",
+  "h": 122.8
+ },
+ "rug": {
+  "x": 205,
+  "y": 466,
+  "w": 210,
+  "anchor": "bottom-centre",
+  "h": 115.7
+ },
+ "petbed": {
+  "x": 306,
+  "y": 594,
+  "w": 130,
+  "anchor": "bottom-centre",
+  "h": 96.4
+ },
+ "watching_spot": {
+  "x": "0-130",
+  "y": "470-634",
+  "note": "front-left corner kept clear for the two pets seen from behind"
+ }
+}

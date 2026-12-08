@@ -455,14 +455,19 @@ function home(state) {
     ${pawPill(state)}
     ${iconBtn(Assets.iconCog, "Settings", "go:settings")}
     <div class="logo-glow">${img(Assets.logo, "Ink and Muffin")}</div>
-    <button class="jar" data-act="pour" data-hl="paw-jar" aria-label="Paw jar, ${fmt(state.jar)} paws">
-      ${img(Assets.jar(jarIndex(state.jar)), "Paw jar", 'data-bind="jarimg"')}
-      <span class="num" data-bind="jarcount">${fmt(state.jar)}</span>
-    </button>
-    <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
-    <div class="home-grid">
-      <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Daily Build</b></button>
-      <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
+    <div class="jar-stand${state.jar > 0 ? " ready" : ""}">
+      <button class="jar" data-act="pour" data-hl="paw-jar" aria-label="Paw jar, ${fmt(state.jar)} paws">
+        ${img(Assets.jar(jarIndex(state.jar)), "Paw jar", 'data-bind="jarimg"')}
+      </button>
+      <span class="jar-pill"><span class="num" data-bind="jarcount">${fmt(state.jar)}</span></span>
+    </div>
+    <div class="home-dock">
+      <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
+      <div class="home-grid">
+        <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Daily Build</b></button>
+        <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
+        <button class="homecard house" data-act="go:house">${img(Assets.iconHome, "")}<b>House</b></button>
+      </div>
     </div>
   </div>`;
 }

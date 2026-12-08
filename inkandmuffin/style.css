@@ -170,11 +170,17 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .home > .pill { position: absolute; top: 10px; left: 10px; z-index: 5; }
 .home > .iconbtn { position: absolute; top: 6px; right: 6px; z-index: 5; }
 .logo-glow {
-  margin-top: 8px;
-  padding: 12px 18px 8px;
+  /* Home padding is 12px and this box has 8px of padding. 36px puts the art 14px under the paw pill. */
+  margin-top: 36px;
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px 6px;
   background: radial-gradient(ellipse at 50% 46%, rgba(255, 252, 247, 0.96) 0%, rgba(255, 248, 236, 0.86) 42%, rgba(255, 248, 236, 0) 74%);
 }
-.logo-glow img { width: min(210px, 62%); height: auto; }
+.logo-glow img { width: 210px; max-width: 100%; height: auto; }
 .jar-stand {
   position: absolute;
   right: 16px;

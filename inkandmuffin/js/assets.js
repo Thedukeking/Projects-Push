@@ -46,6 +46,8 @@ export const Assets = {
   iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",
+  dailyTreat: "img/ui/daily_treat.webp",
+  burst: "img/ui/burst.webp",
   jar(level) {
     return `img/ui/jar_${level}.webp`;
   },

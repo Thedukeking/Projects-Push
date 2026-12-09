@@ -29,8 +29,9 @@ const STEPS = [
   { id: "recycle-go", screen: "room", say: "One more thing on the board.", hl: "tutor-next", btn: "Go To Board", expect: "go:board" },
   { id: "recycle", screen: "board", say: "Drag a spare piece onto Recycle. It just clears a space.", hl: "recycle", expect: "recycle" },
   { id: "store", screen: "board", say: "Drag a piece onto Storage to keep it safe.", hl: "storage", expect: "store" },
+  { id: "cobweb", screen: "board", say: "Drop a matching piece on the cobweb to clear it.", hl: "web", expect: "web" },
   { id: "go-home", screen: "board", say: "Let's go Home.", hl: "tutor-next", btn: "Home", expect: "go:home" },
-  { id: "jar", screen: "home", say: "Paws collect in the Paw Jar while you are away. Tap the jar.", hl: "paw-jar", expect: "pour" },
+  { id: "jar", screen: "home", say: "Paws gather in the Paw Jar. Tap the jar to pour them in.", hl: "paw-jar", expect: "pour" },
   { id: "free", screen: "home", say: "You are ready. The Living Room is yours to finish.", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
 ];
 
@@ -129,6 +130,8 @@ export function freshState() {
     sound: true,
     music: true,
     screen: "home",
+    treatDay: "",
+    skipTreat: false,
     pending: null,
     modal: null,
     queue: [],
@@ -275,17 +278,15 @@ function isAllowed(state, action) {
   if (action === "dismiss" || action === "go:settings" || action === "play") return true;
   if (state.screen === "settings" && ["go:home", "toggle:sound", "toggle:music", "mute", "ask-reset", "confirm-reset"].includes(action)) return true;
   if (!exp) return true;
-  if (action === "drop" && ["merge:yarn", "merge:sticks", "deliver:0", "deliver:1", "recycle", "store"].includes(exp)) return true;
+  if (action === "drop" && ["merge:yarn", "merge:sticks", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
   if (exp === "spend-yes" && action === "ask-repair") return true;
   if (exp === "shop-skip") return action === "shop-skip" || action === "ask-buy:pawpack" || action === "spend-yes";
   if (exp === "shop-done") return action === "shop-done" || action === "tab:hats";
   return action === exp;
 }
 
-function addPaws(state, n, overcap) {
-  if (n <= 0) return;
-  if (overcap) state.paws += n;
-  else state.paws = Math.max(state.paws, Math.min(SETTINGS.paw.cap, state.paws + n));
+function addPaws(state, n) {
+  if (n > 0) state.paws += n;
 }
 
 function rollPack(state) {
@@ -345,10 +346,31 @@ function treeDayList(week) {
   return [first, second];
 }
 
+function settleWeek(state) {
+  const daily = state.daily;
+  if (!daily || daily.weekClaimed) return;
+  const days = (daily.doneDays || []).length;
+  if (days <= 0 || days >= 7) return;
+  const gift = SETTINGS.daily.weekReward;
+  const paws = Math.round(gift.paws * days / 7);
+  const coins = Math.round(gift.coins * days / 7);
+  addPaws(state, paws);
+  state.coins += coins;
+  daily.weekClaimed = true;
+  enqueue(state, {
+    type: "gift",
+    title: "Week's Share",
+    paws,
+    coins,
+    boost: `${days} of 7 days`,
+  });
+}
+
 function rollDaily(state, now = Date.now()) {
   const week = mondayKey(now);
   const day = dayKey(now);
   if (!state.daily || state.daily.week !== week) {
+    settleWeek(state);
     state.daily = freshDaily(now);
   }
   if (state.daily.day !== day) {
@@ -391,7 +413,7 @@ function noteDiscovery(state, chain, tier, effects) {
     bonus = SETTINGS.reveal.paws;
     addPaws(state, bonus, false);
   }
-  effects.push({ reveal: { name, bonus }, sound: "reveal" });
+  effects.push({ reveal: { name, bonus, chain, tier }, sound: "reveal" });
 }
 
 function enqueue(state, modal) {
@@ -500,6 +522,10 @@ function prepareStep(state) {
   }
   if (step.id === "recycle") ensureLoose(state, "yarn");
   if (step.id === "store") ensureLoose(state, "sticks");
+  if (step.id === "cobweb") {
+    ensureWeb(state, "yarn", 1);
+    ensureMatch(state, "yarn", 1);
+  }
 }
 
 function ensureLoose(state, chain) {
@@ -508,10 +534,29 @@ function ensureLoose(state, chain) {
   if (spot >= 0) state.board[spot] = { chain, tier: 1 };
 }
 
+function ensureWeb(state, chain, tier) {
+  if (state.board.some((cell) => cell && cell.cobweb && cell.chain === chain && cell.tier === tier)) return;
+  const spot = mainNearest(state, chain);
+  if (spot >= 0) state.board[spot] = { chain, tier, cobweb: true };
+}
+
+function ensureMatch(state, chain, tier) {
+  if (state.board.some((cell) => cell && !cell.cobweb && cell.chain === chain && cell.tier === tier)) return;
+  const spot = mainNearest(state, chain);
+  if (spot >= 0) state.board[spot] = { chain, tier };
+}
+
+function finishTutorial(state) {
+  state.tutorial.done = true;
+  state.skipTreat = true;
+  state.discovered.yarn = Math.max(state.discovered.yarn || 0, 3);
+  state.discovered.sticks = Math.max(state.discovered.sticks || 0, 3);
+}
+
 function advanceTutorial(state, effects) {
   state.tutorial.step += 1;
   if (state.tutorial.step >= STEPS.length) {
-    state.tutorial.done = true;
+    finishTutorial(state);
     state.tutorial.step = STEPS.length - 1;
     state.orders = [makeOrder(state, "ink"), makeOrder(state, "muffin")];
     enqueue(state, {
@@ -560,6 +605,7 @@ function onEnter(state, screen) {
       text: "The Living Room is open. The other rooms will come later.",
     });
   }
+  if (screen === "home") offerTreat(state);
   if (screen === "daily") {
     rollDaily(state);
     if (state.seen.dailyDay !== dayKey()) {
@@ -573,7 +619,16 @@ function onEnter(state, screen) {
   }
 }
 
+function offerTreat(state) {
+  if (!state.tutorial.done || state.skipTreat) return;
+  if (state.treatDay === ymd()) return;
+  if (state.modal && state.modal.type === "treat") return;
+  if ((state.queue || []).some((modal) => modal.type === "treat")) return;
+  enqueue(state, { type: "treat" });
+}
+
 function go(state, screen, effects) {
+  if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
   state.repairId = null;
   state.armed = null;
@@ -786,10 +841,13 @@ function mergeResult(a, b) {
   return { chain: a.chain, tier: a.tier + 1 };
 }
 
-function maybeCoin(state, effects) {
+function maybeCoin(state, effects, index, which) {
   if (Math.random() < SETTINGS.coins.mergeChance) {
     state.coins += SETTINGS.coins.mergeAmount;
-    effects.push({ toast: `+${SETTINGS.coins.mergeAmount} Coins`, sound: "coin" });
+    effects.push({
+      sound: "coin",
+      fly: { kind: "coin", amount: SETTINGS.coins.mergeAmount, index, which },
+    });
   }
 }
 
@@ -843,10 +901,12 @@ function drop(state, arg, effects) {
       return fail();
     }
     const result = mergeResult(fromItem, other);
+    if (other.cobweb) effects.push({ web: true });
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     noteDiscovery(state, result.chain, result.tier, effects);
-    maybeCoin(state, effects);
+    maybeCoin(state, effects, arg.to.index, which);
+    effects.push({ vibrate: 10 });
     if (which === "main") openBoxesNear(state, arg.to.index);
     state.pop = { which, index: arg.to.index, until: Date.now() + 400 };
     effects.push({ sound: "merge", mergeChain: result.chain });
@@ -895,18 +955,23 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     return ok();
   }
   if (which === "daily") {
-    addPaws(state, order.paws || 0, true);
+    addPaws(state, order.paws || 0);
     state.coins += order.coins || 0;
     state.excitedUntil[order.who] = Date.now() + 1700;
     state.daily.orders[orderIndex] = null;
-    effects.push({ sound: "order", toast: "Order filled." });
+    effects.push({
+      sound: "order",
+      toast: "Order filled.",
+      vibrate: 12,
+      flies: rewardFlies(order, orderIndex, which),
+    });
     const finished = state.daily.orders.every((row) => !row || row.items.every((ask) => ask.got));
     if (finished && !state.daily.doneDays.includes(state.daily.day)) {
       state.daily.doneDays.push(state.daily.day);
       if (state.daily.doneDays.length >= 7 && !state.daily.weekClaimed) {
         state.daily.weekClaimed = true;
         const gift = SETTINGS.daily.weekReward;
-        addPaws(state, gift.paws, true);
+        addPaws(state, gift.paws);
         state.coins += gift.coins;
         const names = gift.boosts.map((boost) => {
           state.boosts[boost] += 1;
@@ -921,14 +986,14 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     return ok();
   }
   state.hammers += order.hammers;
-  addPaws(state, order.paws, false);
+  addPaws(state, order.paws);
   if (order.coins) state.coins += order.coins;
   state.excitedUntil[order.who] = Date.now() + 1700;
-  const bits = [];
-  if (order.hammers) bits.push(`+${fmt(order.hammers)} Hammers`);
-  if (order.paws) bits.push(`+${order.paws} Paws`);
-  if (order.coins) bits.push(`+${order.coins} Coins`);
-  effects.push({ sound: "order", toast: bits.join("  ") });
+  effects.push({
+    sound: "order",
+    vibrate: 12,
+    flies: rewardFlies(order, orderIndex, which),
+  });
   if (order.tutorial || !state.tutorial.done) ordersOf(state, which)[orderIndex] = null;
   else ordersOf(state, which)[orderIndex] = makeOrder(state, order.who);
   return ok();
@@ -971,18 +1036,28 @@ function takeCraft(state, chain, tier) {
   return false;
 }
 
+function rewardFlies(order, orderIndex, which) {
+  const flies = [];
+  if (order.hammers) flies.push({ kind: "hammer", amount: order.hammers, order: orderIndex, which });
+  if (order.paws) flies.push({ kind: "paw", amount: order.paws, order: orderIndex, which });
+  if (order.coins) flies.push({ kind: "coin", amount: order.coins, order: orderIndex, which });
+  return flies;
+}
+
 function cashIn(state) {
   let coins = 0;
-  const gainOf = (cell) => {
+  let paws = 0;
+  for (const cell of [...state.board, ...state.storage]) {
+    if (!cell) continue;
     const gain = recycleGain(cell);
-    return gain.coins + gain.paws;
-  };
-  for (const cell of state.board) coins += gainOf(cell);
-  for (const cell of state.storage) coins += gainOf(cell);
+    coins += gain.coins;
+    paws += gain.paws;
+  }
   state.board = state.board.map(() => null);
   state.storage = state.storage.map(() => null);
   state.coins += coins;
-  return coins;
+  addPaws(state, paws);
+  return { paws, coins };
 }
 
 function repair(state, effects) {
@@ -999,10 +1074,15 @@ function repair(state, effects) {
   state.hammers -= cost.hammers;
   state.stages[id] = stage + 1;
   state.reactUntil = Date.now() + 900;
-  effects.push({ sound: stage + 1 === 3 ? "perfect" : "repair", repair: id });
+  effects.push({
+    sound: stage + 1 === 3 ? "perfect" : "repair",
+    repair: id,
+    cheer: true,
+    vibrate: stage + 1 === 3 ? [10, 40, 16] : 16,
+  });
 
   if (stage + 1 === 3) {
-    addPaws(state, SETTINGS.rewards.perfectPaws, false);
+    addPaws(state, SETTINGS.rewards.perfectPaws);
     state.coins += SETTINGS.rewards.perfectCoins;
     if (item.perfect) {
       state.styles[id] = 1;
@@ -1028,13 +1108,18 @@ function repair(state, effects) {
   const done = roomItems().every((row) => state.stages[row.id] >= 3);
   if (done && !state.finished) {
     state.finished = true;
-    const coins = cashIn(state);
+    const loot = cashIn(state);
+    const bits = [];
+    if (loot.paws) bits.push(`${fmt(loot.paws)} ${loot.paws === 1 ? "paw" : "paws"}`);
+    if (loot.coins) bits.push(`${fmt(loot.coins)} ${loot.coins === 1 ? "coin" : "coins"}`);
+    const gained = bits.length ? bits.join(" and ") : "a clear board";
     state.queue = state.queue.filter((modal) => modal.type !== "info");
     enqueue(state, {
       type: "celebrate",
-      coins,
+      coins: loot.coins,
+      paws: loot.paws,
       title: "Living Room",
-      text: `The Living Room is finished. Ink and Muffin can finally rest. Leftover pieces became ${fmt(coins)} coins.`,
+      text: `The Living Room is finished. Ink and Muffin can finally rest. Leftover pieces became ${gained}.`,
     });
     effects.push({ sound: "win" });
   }
@@ -1060,37 +1145,13 @@ function pour(state, effects) {
   if (move <= 0) return fail();
   state.paws += move;
   state.jar -= move;
-  effects.push({ sound: "jar", toast: `+${move} Paws` });
+  if (state.modal && state.modal.type === "outofpaws") state.modal = null;
+  effects.push({ sound: "jar", fly: { kind: "paw", amount: move, from: "jar" } });
   return ok();
 }
 
 function startDaily(state, effects) {
   return go(state, "daily", effects);
-}
-
-function endDaily() {
-  return fail();
-}
-
-function winDaily(state, effects) {
-  state.daily.active = false;
-  state.daily.won = true;
-  state.daily.pity = 0;
-  const reward = SETTINGS.daily.reward;
-  addPaws(state, reward.paws, true);
-  state.coins += reward.coins;
-  const boost = reward.boosts[Math.floor(Math.random() * reward.boosts.length)];
-  state.boosts[boost] += 1;
-  const boostName = boost === "pawpack" ? "Paw Pack" : "Split";
-  state.screen = "daily";
-  state.modal = {
-    type: "gift",
-    title: "Today's Gift",
-    paws: reward.paws,
-    coins: reward.coins,
-    boost: boostName,
-  };
-  effects.push({ sound: "win" });
 }
 
 function openStyles(state, effects) {
@@ -1238,8 +1299,22 @@ function apply(state, action, arg, effects) {
     return fail();
   }
 
+  if (action === "claim-treat") {
+    if (!state.tutorial.done || state.treatDay === ymd()) return fail();
+    state.treatDay = ymd();
+    state.skipTreat = false;
+    addPaws(state, SETTINGS.dailyTreat.paws);
+    state.modal = null;
+    effects.push({
+      sound: "jar",
+      vibrate: 12,
+      fly: { kind: "paw", amount: SETTINGS.dailyTreat.paws, from: "treat" },
+    });
+    return ok();
+  }
+
   if (action === "tutorial-done") {
-    state.tutorial.done = true;
+    finishTutorial(state);
     state.orders = [makeOrder(state, "ink"), makeOrder(state, "muffin")];
     state.modal = null;
     enqueue(state, {
@@ -1330,7 +1405,6 @@ function apply(state, action, arg, effects) {
     state.shopTab = tab.id;
     result = ok();
   } else if (action === "start-daily") result = startDaily(state, effects);
-  else if (action === "end-daily") result = endDaily(state, false, effects);
   else if (action === "toggle:sound") {
     state.sound = !state.sound;
     result = ok();
@@ -1363,6 +1437,7 @@ function apply(state, action, arg, effects) {
 function dropTag(arg, effects) {
   if (!arg || !arg.to) return "";
   if (arg.to.area === "sell" || arg.to.area === "recycle") return "recycle";
+  if (effects.some((row) => row.web)) return "web";
   if (arg.to.area === "order") return `deliver:${arg.to.index}`;
   if (arg.to.area === "storage" || arg.to.area === "store") return "store";
   const merged = effects.find((row) => row.mergeChain);

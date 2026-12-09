@@ -178,13 +178,14 @@ function movePets() {
   lastPets = next;
 }
 
-function dust(id) {
+function dust(id, big) {
   const piece = stage.querySelector(`[data-piece="${id}"]`);
   if (!piece) return;
   const outer = stage.getBoundingClientRect();
   const box = piece.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
-  for (let i = 0; i < 8; i++) {
+  const count = big ? 16 : 8;
+  for (let i = 0; i < count; i++) {
     const bit = document.createElement("i");
     bit.className = "dust";
     bit.style.left = `${(box.left + box.width / 2 - outer.left) / scale + (Math.random() * 36 - 18)}px`;
@@ -194,6 +195,66 @@ function dust(id) {
   }
 }
 
+function buzz(pattern) {
+  try { navigator.vibrate?.(pattern); } catch { /* this browser has no vibration */ }
+}
+
+function flyFrom(fly) {
+  let el = null;
+  if (fly.from === "treat") el = stage.querySelector(".treat-art");
+  else if (fly.from === "jar") el = stage.querySelector(".jar");
+  else if (fly.order != null) el = stage.querySelector(`[data-drop="order:${fly.order}"]`);
+  else if (fly.index != null) {
+    const grid = stage.querySelector(fly.which === "daily" ? ".daily-grid" : ".grid");
+    el = grid && grid.children[fly.index];
+  }
+  if (!el) return null;
+  const box = el.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+function launchFlights(flights) {
+  flights.forEach((fly, index) => {
+    if (!fly.at) return;
+    const img = document.createElement("img");
+    img.className = "flyer";
+    img.alt = "";
+    img.src = fly.kind === "coin" ? Assets.coin : fly.kind === "hammer" ? Assets.hammer : Assets.paw;
+    img.style.left = `${fly.at.x}px`;
+    img.style.top = `${fly.at.y}px`;
+    document.body.appendChild(img);
+    const bind = fly.kind === "coin" ? "coins" : fly.kind === "hammer" ? "hammers" : "paws";
+    const counter = stage.querySelector(`[data-bind='${bind}']`);
+    const pill = counter && counter.closest(".pill");
+    setTimeout(() => {
+      const dest = (pill || counter) && (pill || counter).getBoundingClientRect();
+      img.classList.add("go");
+      if (dest) {
+        img.style.left = `${dest.left + dest.width / 2}px`;
+        img.style.top = `${dest.top + dest.height / 2}px`;
+        img.style.transform = "translate(-50%, -50%) scale(0.4)";
+      }
+    }, 280 + index * 80);
+    setTimeout(() => {
+      img.remove();
+      const node = pill || counter;
+      if (!node) return;
+      node.classList.remove("tick");
+      void node.offsetWidth;
+      node.classList.add("tick");
+    }, 860 + index * 80);
+  });
+}
+
+function showFind(reveal) {
+  const card = document.createElement("div");
+  card.className = "find";
+  const src = reveal.chain ? Assets.chain(reveal.chain, reveal.tier) : Assets.paw;
+  card.innerHTML = `<div class="find-art"><span class="burst"></span><img src="${src}" alt=""></div><b>New Find!</b><span>${reveal.name}</span>`;
+  stage.appendChild(card);
+  setTimeout(() => card.remove(), 2200);
+}
+
 function handle(res) {
   if (!res) return;
   if (res.blocked) {
@@ -201,6 +262,7 @@ function handle(res) {
     stage.querySelector(".tutor-bubble")?.classList.add("shake");
     return;
   }
+  const flights = [];
   let played = false;
   for (const effect of res.effects || []) {
     if (effect.sound) {
@@ -208,15 +270,21 @@ function handle(res) {
       played = true;
     }
     if (effect.toast) pushToast(effect.toast);
-    if (effect.reveal) {
-      pushToast(effect.reveal.bonus ? `${effect.reveal.name}  +${effect.reveal.bonus} Paws` : effect.reveal.name);
-    }
     if (effect.music) audio.syncMusic();
+    if (effect.vibrate) buzz(effect.vibrate);
+    const list = effect.flies || (effect.fly ? [effect.fly] : []);
+    for (const fly of list) flights.push({ ...fly, at: flyFrom(fly) });
   }
   if (res.ok && !played) audio.play("tap");
   show();
+  launchFlights(flights);
   for (const effect of res.effects || []) {
-    if (effect.repair) dust(effect.repair);
+    if (effect.reveal) showFind(effect.reveal);
+    if (effect.repair) dust(effect.repair, effect.cheer);
+    if (effect.cheer) {
+      stage.classList.add("cheer");
+      setTimeout(() => stage.classList.remove("cheer"), 700);
+    }
     if (effect.full) stage.querySelector(".grid, .daily-grid")?.classList.add("shake");
   }
 }

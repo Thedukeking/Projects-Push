@@ -11,12 +11,8 @@ export const SETTINGS = {
   },
 
   hammersPerBase: 6,
-  // Orders pay 1 paw per this many base items, rounded down.
-  pawsBackPerBase: 4,
 
   coins: {
-    orderChance: 0.25,
-    orderAmount: 15,
     mergeChance: 0.008,
     mergeAmount: 10,
   },
@@ -66,14 +62,14 @@ export const SETTINGS = {
   orders: {
     inkCount: 2,
     muffinCount: 1,
-    pawsBackPerBase: 4,
+    pawsBackPerBase: 2,
     coinChance: 0.25,
     coinAmount: 15,
     bands: [
-      { until: 0.12, items: [1], tiers: [3, 4] },
-      { until: 0.4, items: [1, 2], tiers: [4, 5] },
-      { until: 0.7, items: [1, 2], tiers: [5, 6] },
-      { until: 1.01, items: [1, 2], tiers: [5, 7] },
+      { until: 0.12, tiers: [3, 4] },
+      { until: 0.4, tiers: [4, 5] },
+      { until: 0.7, tiers: [5, 6] },
+      { until: 1.01, tiers: [5, 7] },
     ],
   },
 
@@ -123,9 +119,13 @@ export const SETTINGS = {
     midTier: [3, 4],
     inkCount: 2,
     muffinCount: 1,
-    orderReward: { paws: 4, coins: 2 },
-    // The only streak. Finishing all 7 days opens the gift.
+    orderReward: { paws: 16, coins: 2 },
+    // Full gift at 7 days. Fewer days still pay a share of the paws and coins.
     weekReward: { paws: 300, coins: 40, boosts: ["split", "pawpack"] },
+  },
+
+  dailyTreat: {
+    paws: 100,
   },
 
   tutorial: {

@@ -132,11 +132,25 @@ function sceneHtml(state, layout, interactive) {
   return `${layers}${pieces}${petHtml}${discs}`;
 }
 
-function face(state, who) {
-  if (Date.now() < (state.excitedUntil?.[who] || 0)) return "excited";
+function face(state, id) {
+  if (Date.now() < (state.excitedUntil?.[id] || 0)) return "excited";
   const orders = state.screen === "daily" ? state.daily.orders : state.orders;
-  const order = orders && orders[who === "ink" ? 0 : 1];
+  const index = (state.cast || []).findIndex((spot) => spot.id === id);
+  const order = orders && orders[index];
   return order ? "thinking" : "happy";
+}
+
+function spotOf(state, slot) {
+  const cast = state.cast && state.cast[slot] ? state.cast : SETTINGS.defaultCast;
+  const spot = cast[slot];
+  const character = SETTINGS.characters[spot.id] || { id: spot.id, name: spot.id };
+  return { ...character, mirror: !!spot.mirror };
+}
+
+function spotAvatar(state, slot) {
+  const spot = spotOf(state, slot);
+  const flip = spot.mirror ? " avatar flip" : " avatar";
+  return img(Assets.avatar(spot.id, face(state, spot.id)), spot.name, `class="${flip.trim()}"`);
 }
 
 function known(state, chain, tier) {
@@ -163,14 +177,14 @@ function payBits(order) {
 function orderCard(state, index, which = "main") {
   const orders = which === "daily" ? state.daily.orders : state.orders;
   const order = orders && orders[index];
-  const who = index === 0 ? "Ink" : "Muffin";
+  const name = order ? spotOf(state, index).name : spotOf(state, index).name;
   const act = `order:${index}`;
   if (!order) {
-    return `<div class="order quiet"><div class="small">${who} is free for now</div></div>`;
+    return `<div class="order quiet"><div class="small">${name} is free for now</div></div>`;
   }
   const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask)}</span>`).join("");
-  return `<button class="order" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="${who} wants this order">
-    <span class="who">${who} Wants</span>
+  return `<button class="order" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="${name} wants this order">
+    <span class="who">${name} Wants</span>
     <span class="asks">${asks}</span>
     <span class="pays">${payBits(order)}</span>
   </button>`;
@@ -334,14 +348,14 @@ function orderBody(state) {
   const orders = modal.which === "daily" ? state.daily.orders : state.orders;
   const order = orders && orders[modal.index];
   if (!order) return "";
-  const who = order.who === "muffin" ? "Muffin" : "Ink";
+  const name = spotOf(state, modal.index).name;
   const tiles = order.items.map((ask) => {
     const seen = known(state, ask.chain, ask.tier);
     const name = seen ? chainName(ask.chain, ask.tier) : "New Piece";
     return `<div class="otile"><div class="otile-art">${askIcon(state, ask)}</div><span class="small">${name}</span></div>`;
   }).join("");
   return `<div class="card" data-act="stop">
-    <h2>${who} Wants</h2>
+    <h2 class="order-title">${name} Wants</h2>
     <div class="otiles">${tiles}</div>
     <h3 class="rewards-head">Rewards</h3>
     <div class="reward-row">${payBits(order)}</div>
@@ -541,9 +555,9 @@ function board(state) {
   return `<div class="screen board">
     ${topBar("", `${pawPill(state)}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="petstrip">
-      ${img(Assets.avatar("ink", face(state, "ink")), "Ink", 'class="avatar"')}
+      ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
-      ${img(Assets.avatar("muffin", face(state, "muffin")), "Muffin", 'class="avatar"')}
+      ${spotAvatar(state, 1)}
     </div>
     <div class="boardwrap"><div class="grid" data-cols="7">${gridHtml(state, "main")}</div></div>
     <div class="baskets">
@@ -649,9 +663,9 @@ function daily(state) {
       <span class="clock">${img(Assets.iconClock, "")}<span class="small" data-bind="reset">${countdownText()}</span></span>
     </div>
     <div class="petstrip">
-      ${img(Assets.avatar("ink", face(state, "ink")), "Ink", 'class="avatar"')}
+      ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0, "daily")}${orderCard(state, 1, "daily")}</div>
-      ${img(Assets.avatar("muffin", face(state, "muffin")), "Muffin", 'class="avatar"')}
+      ${spotAvatar(state, 1)}
     </div>
     <div class="daily-grid">${gridHtml(state, "daily")}</div>
     <button class="basket daily-basket" data-act="basket:xmas">${img(Assets.basket("daily"), SETTINGS.daily.basketName)}<b>${SETTINGS.daily.basketName}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>

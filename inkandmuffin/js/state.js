@@ -130,6 +130,7 @@ export function freshState() {
     sound: true,
     music: true,
     screen: "home",
+    cast: SETTINGS.defaultCast.map((spot) => ({ ...spot })),
     treatDay: "",
     skipTreat: false,
     pending: null,
@@ -156,6 +157,7 @@ function sanitize(raw) {
   state.told = raw.told || {};
   state.excitedUntil = raw.excitedUntil || { ink: 0, muffin: 0 };
   state.boxes = Array.isArray(raw.boxes) ? raw.boxes.slice() : base.boxes.slice();
+  state.cast = validCast(raw.cast) ? raw.cast.map((spot) => ({ id: spot.id, mirror: !!spot.mirror })) : base.cast.map((spot) => ({ ...spot }));
   state.pending = null;
   state.owned = Array.isArray(raw.owned) ? raw.owned : [];
   state.queue = Array.isArray(raw.queue) ? raw.queue : [];
@@ -386,12 +388,20 @@ function makeDailyOrders(state, now = Date.now()) {
   const high = () => SETTINGS.daily.highTier[0] + Math.floor(Math.random() * (SETTINGS.daily.highTier[1] - SETTINGS.daily.highTier[0] + 1));
   const ask = (tier) => ({ chain: "xmas", tier, got: false });
   const reward = { ...SETTINGS.daily.orderReward, hammers: 0 };
-  const inkItems = tree ? [ask(mid()), ask(mid())] : [ask(high()), ask(mid())];
-  const muffinItems = tree ? [ask(SETTINGS.daily.treeTier)] : [ask(mid())];
-  return [
-    { id: `di${dayKey(now)}`, who: "ink", items: inkItems.slice(0, SETTINGS.daily.inkCount), ...reward, tutorial: false },
-    { id: `dm${dayKey(now)}`, who: "muffin", items: muffinItems.slice(0, SETTINGS.daily.muffinCount), paws: Math.max(1, reward.paws - 2), coins: 0, hammers: 0, tutorial: false },
+  const pools = [
+    tree ? [ask(mid()), ask(mid())] : [ask(high()), ask(mid())],
+    tree ? [ask(SETTINGS.daily.treeTier)] : [ask(mid())],
   ];
+  return SETTINGS.orderSpots.map((spot, index) => {
+    const full = index === 0;
+    return {
+      id: `d${index}${dayKey(now)}`,
+      who: castAt(state, index).id,
+      items: pools[index].slice(0, spot.items),
+      ...(full ? reward : { paws: Math.max(1, reward.paws - 2), coins: 0, hammers: 0 }),
+      tutorial: false,
+    };
+  });
 }
 
 export function jarIndex(jar) {
@@ -475,12 +485,25 @@ function cellOpen(state, index) {
   return !state.boxes.includes(index);
 }
 
-function makeOrder(state, who) {
+function validCast(cast) {
+  if (!Array.isArray(cast) || cast.length !== SETTINGS.orderSpots.length) return false;
+  const ids = cast.map((spot) => spot && spot.id);
+  if (ids.some((id) => !id || !SETTINGS.characters[id])) return false;
+  return new Set(ids).size === ids.length;
+}
+
+function castAt(state, slot) {
+  const cast = validCast(state.cast) ? state.cast : SETTINGS.defaultCast;
+  return cast[slot] || SETTINGS.defaultCast[slot];
+}
+
+function makeOrder(state, slot) {
+  const who = castAt(state, slot).id;
   const done = progressCount(state);
   const total = roomItems().length * 3;
   const p = total ? done / total : 0;
   const band = SETTINGS.orders.bands.find((row) => p < row.until) || SETTINGS.orders.bands[SETTINGS.orders.bands.length - 1];
-  const nItems = who === "muffin" ? SETTINGS.orders.muffinCount : SETTINGS.orders.inkCount;
+  const nItems = SETTINGS.orderSpots[slot].items;
   const chains = ["yarn", "sticks"];
   if (paintOpen(state)) chains.push("paint");
   const asks = [];
@@ -558,7 +581,7 @@ function advanceTutorial(state, effects) {
   if (state.tutorial.step >= STEPS.length) {
     finishTutorial(state);
     state.tutorial.step = STEPS.length - 1;
-    state.orders = [makeOrder(state, "ink"), makeOrder(state, "muffin")];
+    state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
     enqueue(state, {
       type: "info",
       title: "The Board",
@@ -995,7 +1018,7 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     flies: rewardFlies(order, orderIndex, which),
   });
   if (order.tutorial || !state.tutorial.done) ordersOf(state, which)[orderIndex] = null;
-  else ordersOf(state, which)[orderIndex] = makeOrder(state, order.who);
+  else ordersOf(state, which)[orderIndex] = makeOrder(state, orderIndex);
   return ok();
 }
 
@@ -1315,7 +1338,7 @@ function apply(state, action, arg, effects) {
 
   if (action === "tutorial-done") {
     finishTutorial(state);
-    state.orders = [makeOrder(state, "ink"), makeOrder(state, "muffin")];
+    state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
     state.modal = null;
     enqueue(state, {
       type: "info",

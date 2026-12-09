@@ -401,6 +401,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   padding: 0 4px 4px;
 }
 .avatar { width: 92px; height: 104px; object-fit: contain; object-position: bottom; flex: none; }
+.avatar.flip { transform: scaleX(-1); }
 .orders { flex: 1; min-width: 0; display: flex; gap: 6px; height: 100px; }
 .order {
   flex: 1;
@@ -411,9 +412,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 4px 5px;
 }
 .order.quiet { background: #f3ead8; }
 .who { font-family: "Lilita One", sans-serif; font-size: 11px; line-height: 1; }
@@ -534,7 +535,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .strip { height: 74px; display: flex; gap: 8px; align-items: center; padding: 0 8px; }
 .stripbtn { flex: 1; height: 58px; }
 .stripbtn .btn-label { font-size: 15px; }
-.stripbtn.back .btn-label { font-size: 13px; line-height: 1.1; }
+.stripbtn.back .btn-label { font-size: 15px; font-weight: 400; line-height: 1.1; }
 .recycle { justify-content: center; }
 .recycle .ricon { width: 40px; height: 40px; object-fit: contain; }
 .stage-row.now {
@@ -575,6 +576,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   place-items: center;
 }
 .otile-art img, .otile-art .mystery img { width: 52px; height: 52px; object-fit: contain; object-position: center; }
+.order-title, .card.treat > h2 { text-align: center; }
 .rewards-head { text-align: center; font-size: 18px; margin: 12px 0 6px; }
 .reward-row { display: flex; justify-content: center; align-items: center; gap: 14px; }
 .reward-row .pay img { width: 28px; height: 28px; }
@@ -957,6 +959,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   background:
     url("img/ui/burst.webp") center / contain no-repeat,
     radial-gradient(circle, rgba(255, 214, 110, 0.95) 0%, rgba(255, 214, 110, 0) 68%);
+  filter: drop-shadow(0 0 10px rgba(255, 176, 48, 0.95)) drop-shadow(0 0 3px rgba(255, 130, 24, 0.9));
   pointer-events: none;
 }
 .treat-pic { position: relative; width: 150px; height: 150px; object-fit: contain; z-index: 1; }

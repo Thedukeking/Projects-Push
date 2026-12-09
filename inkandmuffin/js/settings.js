@@ -59,6 +59,21 @@ export const SETTINGS = {
 
   orderSlots: 2,
 
+  // Friends can reuse this list. A spot says who is standing there and whether their picture is flipped.
+  characters: {
+    ink: { id: "ink", name: "Ink" },
+    muffin: { id: "muffin", name: "Muffin" },
+  },
+  // Left spot always asks for 2 items. Right spot always asks for 1.
+  orderSpots: [
+    { items: 2 },
+    { items: 1 },
+  ],
+  defaultCast: [
+    { id: "ink", mirror: false },
+    { id: "muffin", mirror: false },
+  ],
+
   orders: {
     inkCount: 2,
     muffinCount: 1,

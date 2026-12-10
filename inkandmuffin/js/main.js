@@ -47,10 +47,13 @@ function fitBoard() {
   const grid = stage.querySelector(".grid");
   const wrap = stage.querySelector(".boardwrap");
   if (!grid || !wrap) return;
-  const scale = Math.min(1, (stage.offsetWidth - 8) / 378);
+  const cols = Number(grid.dataset.cols || 7);
+  const baseW = cols === 6 ? 324 : 378;
+  const baseH = cols === 6 ? 324 : 432;
+  const scale = Math.min(1, (stage.offsetWidth - 8) / baseW);
   grid.style.transform = `scale(${scale})`;
   grid.style.transformOrigin = "top center";
-  wrap.style.height = `${432 * scale}px`;
+  wrap.style.height = `${baseH * scale}px`;
 }
 
 function show() {
@@ -59,6 +62,9 @@ function show() {
   fitScene();
   fitBoard();
   placeRing();
+  requestAnimationFrame(() => {
+    if (stage.dataset.screen === game.state.screen) placeRing();
+  });
   placeHint();
   applyRecolour(stage);
   paintOutlines();
@@ -166,6 +172,8 @@ function pushToast(text) {
 }
 
 function spotlightNodes(tut) {
+  const done = stage.querySelector("[data-hl='style-done']");
+  if (done) return [done];
   if (tut.planTop) {
     const top = stage.querySelector(".plan-top");
     return top ? [top] : [];
@@ -179,6 +187,7 @@ function spotlightNodes(tut) {
 }
 
 function placeRing() {
+  stage.querySelectorAll(".ring, .tutor-mask, .tutor-dim").forEach((node) => node.remove());
   const tut = tutorialView(game.state);
   const bubble = stage.querySelector(".tutor-bubble");
   if (!tut || game.state.screen === "settings") return;
@@ -255,40 +264,21 @@ function placeRing() {
   if (!bubble) return;
   bubble.classList.remove("in-card");
   const bubbleH = bubble.offsetHeight || 120;
-  const hits = (top) => holes.some((hole) => top < hole.bottom + 8 && top + bubbleH > hole.y - 8);
   const card = stage.querySelector(".scrim .card");
-  if (card && tut.planTop) {
+  const dockTop = 844 - 112;
+  if (card) {
     const box = card.getBoundingClientRect();
-    const below = (box.bottom - outer.top) / scale + 8;
-    const above = (box.top - outer.top) / scale - bubbleH - 8;
-    bubble.style.top = `${below + bubbleH <= 836 ? below : Math.max(56, above)}px`;
+    const cardBottom = (box.bottom - outer.top) / scale;
+    const below = cardBottom + 10;
+    const top = Math.min(Math.max(56, below), Math.max(56, dockTop - bubbleH));
+    bubble.style.top = `${top}px`;
     bubble.style.transform = "none";
     return;
   }
-  if (card) {
-    const box = card.getBoundingClientRect();
-    const cardTop = (box.top - outer.top) / scale;
-    const cardBottom = (box.bottom - outer.top) / scale;
-    const gap = 10;
-    const candidates = [cardBottom + gap, cardTop - bubbleH - gap];
-    const fits = (top) => top >= 8 && top + bubbleH <= 836;
-    const spot = candidates.find((top) => fits(top) && !hits(top));
-    if (spot != null) {
-      bubble.style.top = `${spot}px`;
-      bubble.style.transform = "none";
-      return;
-    }
-    bubble.classList.add("in-card");
-    bubble.style.top = "";
-    bubble.style.transform = "";
-    const heading = card.querySelector("h2, .card-top");
-    if (heading) heading.insertAdjacentElement("afterend", bubble);
-    else card.insertBefore(bubble, card.firstChild);
-    return;
-  }
-  const candidates = [640, 560, 120, 200, 280, 360, 440, (844 - bubbleH) / 2];
-  const spot = candidates.find((top) => top >= 56 && top + bubbleH <= 832 && !hits(top));
-  bubble.style.top = `${spot != null ? spot : Math.max(56, 844 - bubbleH - 16)}px`;
+  const hits = (top) => holes.some((hole) => top < hole.bottom + 8 && top + bubbleH > hole.y - 8);
+  const candidates = [150, 210, 280, 360, dockTop - bubbleH - 8];
+  const spot = candidates.find((top) => top >= 56 && top + bubbleH <= dockTop && !hits(top));
+  bubble.style.top = `${spot != null ? spot : Math.max(56, dockTop - bubbleH)}px`;
   bubble.style.transform = "none";
 }
 
@@ -721,6 +711,24 @@ window.addEventListener("keydown", (event) => {
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+if (new URLSearchParams(location.search).has("tree")) {
+  const state = game.state;
+  state.introDone = true;
+  state.tutorial.done = true;
+  state.tutorial.step = 99;
+  state.weeklyTut = 9;
+  state.seen.weeklyIntro = true;
+  state.seen.starterGift = true;
+  state.rewards = Array.isArray(state.rewards) ? state.rewards : [];
+  if (!state.rewards.includes("tree")) state.rewards.push("tree");
+  state.stages.bookshelf = 3;
+  state.chosen.bookshelf = "reward:tree";
+  state.ownedStyles.bookshelf = ["cosy", "modern", "rustic"];
+  state.screen = "room";
+  state.modal = null;
+  game.persist();
 }
 
 fit();

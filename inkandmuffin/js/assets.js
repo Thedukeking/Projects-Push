@@ -87,8 +87,12 @@ export const Assets = {
   iconShop: "img/ui/icon_shop.webp",
   iconDaily: "img/ui/icon_daily.webp",
   iconDailyBuild: "img/ui/icon_daily_build.webp",
-  paintSplat: "img/ui/paint_splat.webp",
+  dustBunny: "img/ui/dust_bunny.webp",
   frozen: "img/ui/frozen.webp",
+  boardBg: "img/ui/board_bg.webp",
+  cheer(who) { return `img/pets/${who}_cheer.webp`; },
+  nap(who) { return `img/pets/${who}_nap.webp`; },
+  walk(who) { return `img/pets/${who}_walk.webp`; },
   iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",
@@ -127,11 +131,18 @@ export function stylePath(item, styleKey) {
   return roomFile(`${item.art}_style_${name}`);
 }
 
+const FESTIVE = {
+  tree: "img/room/room_xmas_tree.webp",
+  wreath: "img/room/room_xmas_wreath.webp",
+  "festive-rug": "img/room/room_xmas_rug.webp",
+  "xmas-bed": "img/room/room_xmas_petbed.webp",
+};
+
 export function piecePath(item, stage, styleKey) {
   if (stage == null) return "";
   if (String(styleKey || "").startsWith("reward:")) {
     const id = String(styleKey).slice(7);
-    return id === "tree" ? "img/room/room_xmas_tree.webp" : stylePath(item, "cosy");
+    return FESTIVE[id] || stylePath(item, "cosy");
   }
   if (stage === 0) return pilePath(item);
   if (stage === 1 || stage === 2) return stagePath(item, stage);

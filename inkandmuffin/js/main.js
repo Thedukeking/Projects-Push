@@ -48,13 +48,84 @@ function fitBoard() {
   const grid = stage.querySelector(".grid");
   const wrap = stage.querySelector(".boardwrap");
   if (!grid || !wrap) return;
-  const cols = Number(grid.dataset.cols || 7);
-  const baseW = cols === 6 ? 324 : 378;
-  const baseH = cols === 6 ? 324 : 432;
-  const scale = Math.min(1, (stage.offsetWidth - 8) / baseW);
-  grid.style.transform = `scale(${scale})`;
-  grid.style.transformOrigin = "top center";
-  wrap.style.height = `${baseH * scale}px`;
+  const lane = wrap.querySelector(".pet-lane");
+  const laneH = lane ? lane.offsetHeight : 0;
+  const availW = Math.max(120, wrap.clientWidth - 8);
+  const availH = Math.max(120, wrap.clientHeight - laneH - 4);
+  const cell = Math.max(28, Math.floor(Math.min(availW / 6, availH / 7)));
+  grid.style.width = `${cell * 6}px`;
+  grid.style.height = `${cell * 7}px`;
+  grid.style.transform = "none";
+  grid.style.gridTemplateColumns = `repeat(6, ${cell}px)`;
+  grid.style.gridTemplateRows = `repeat(7, ${cell}px)`;
+  grid.querySelectorAll(":scope > .cell").forEach((node) => {
+    node.style.width = `${cell}px`;
+    node.style.height = `${cell}px`;
+  });
+}
+
+let idleTimer = 0;
+
+function armIdle() {
+  clearTimeout(idleTimer);
+  stage.querySelectorAll(".cell.wiggle").forEach((node) => node.classList.remove("wiggle"));
+  const screen = game.state.screen;
+  if (!game.state.tutorial.done || (screen !== "board" && screen !== "daily" && screen !== "daybuild")) return;
+  idleTimer = setTimeout(() => {
+    const groups = new Map();
+    stage.querySelectorAll(".grid .cell[data-drag]").forEach((cell) => {
+      const key = cell.dataset.hl || "";
+      if (!key.startsWith("pair-")) return;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(cell);
+    });
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      list[0].classList.add("wiggle");
+      list[1].classList.add("wiggle");
+      return;
+    }
+  }, 5000);
+}
+
+function playFanfare(who, line) {
+  const wrap = stage.querySelector(`.avatar-wrap[data-who="${who}"]`);
+  if (!wrap) return;
+  const photo = wrap.querySelector("img");
+  if (photo) {
+    photo.src = Assets.cheer(who);
+    photo.onerror = () => { photo.onerror = null; photo.src = Assets.avatar(who, "happy"); };
+  }
+  wrap.classList.add("fanfare");
+  const say = document.createElement("b");
+  say.className = "cheer-line";
+  say.textContent = line || "Thank You!";
+  wrap.appendChild(say);
+  for (let i = 0; i < 4; i += 1) {
+    const heart = document.createElement("i");
+    heart.className = "heart";
+    heart.style.setProperty("--i", String(i));
+    wrap.appendChild(heart);
+  }
+  setTimeout(() => {
+    wrap.classList.remove("fanfare");
+    say.remove();
+    wrap.querySelectorAll(".heart").forEach((node) => node.remove());
+    if (photo) photo.src = Assets.avatar(who, "happy");
+  }, 1400);
+}
+
+function playPetCheer() {
+  stage.querySelectorAll(".edge-pet").forEach((img) => {
+    const who = img.classList.contains("muffin") ? "muffin" : "ink";
+    const back = img.src;
+    img.classList.add("excited");
+    img.src = Assets.avatar(who, "excited");
+    setTimeout(() => {
+      img.classList.remove("excited");
+      img.src = back;
+    }, 1200);
+  });
 }
 
 function show() {
@@ -70,6 +141,7 @@ function show() {
   applyRecolour(stage);
   paintOutlines();
   movePets();
+  armIdle();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
 }
@@ -405,7 +477,8 @@ function spawnWipe(wipe) {
   const img = document.createElement("img");
   img.className = `wipe ${wipe.kind}`;
   img.alt = "";
-  img.src = wipe.kind === "paint" ? Assets.paintSplat : Assets.frozen;
+  img.src = wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
+  if (wipe.kind === "dust") img.onerror = () => { img.onerror = null; img.src = "img/ui/paint_splat.webp"; };
   img.style.left = `${wipe.at.left}px`;
   img.style.top = `${wipe.at.top}px`;
   img.style.width = `${wipe.at.width}px`;
@@ -418,7 +491,7 @@ function showFind(reveal) {
   const card = document.createElement("div");
   card.className = "find";
   const src = reveal.chain ? Assets.chain(reveal.chain, reveal.tier) : Assets.paw;
-  card.innerHTML = `<div class="find-art"><span class="burst"></span><img src="${src}" alt=""></div><b>New Find!</b><span>${reveal.name}</span>`;
+  card.innerHTML = `<div class="find-art"><span class="burst"></span><img src="${src}" alt=""></div><b>New! ${reveal.name}</b>`;
   stage.appendChild(card);
   setTimeout(() => card.remove(), 2200);
 }
@@ -462,6 +535,8 @@ function handle(res) {
   launchFlights(flights);
   for (const effect of res.effects || []) {
     if (effect.reveal) showFind(effect.reveal);
+    if (effect.fanfare) playFanfare(effect.fanfare, effect.line);
+    if (effect.pets) playPetCheer();
     if (effect.repair) dust(effect.repair, effect.cheer);
     if (effect.cheer) {
       stage.classList.add("cheer");
@@ -750,7 +825,7 @@ function tick() {
 }
 
 window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); });
-window.addEventListener("pointerdown", () => audio.unlock(), { once: false });
+window.addEventListener("pointerdown", () => { audio.unlock(); armIdle(); }, { once: false });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     game.tick(Date.now());
@@ -766,7 +841,7 @@ if ("serviceWorker" in navigator) {
 }
 
 const params = new URLSearchParams(location.search);
-if (params.has("dailyitem")) {
+if (params.has("xmas") || params.has("dailyitem")) {
   const state = game.state;
   state.introDone = true;
   state.tutorial.done = true;

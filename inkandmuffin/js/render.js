@@ -334,12 +334,13 @@ function buildStylesBody(state) {
     return `<button class="thumb${on}" data-act="pick:${style.id}" aria-label="${style.name}">
       ${artImg(stylePath(item, key), style.name)}
       <span class="style-name">${style.name}</span>
+      ${on ? `<i class="picktick">✓</i>` : ""}
     </button>`;
   }).join("");
   return `<div class="card" data-act="stop">
     <h2>${item.name}</h2>
     <div class="thumbs">${thumbs}</div>
-    <button class="plate green lg" data-act="choose-style" data-hl="style-pick"><span class="btn-label">Choose</span></button>
+    <button class="plate green lg" data-act="choose-style"><span class="btn-label">Choose</span></button>
   </div>`;
 }
 
@@ -490,6 +491,7 @@ function stylePicker(state) {
       if (mark) marked = true;
       group.thumbs += `<button class="thumb ${on ? "on" : ""}" data-act="apply-style:${item.id}:${opt.key}" ${mark ? 'data-hl="style-apply"' : ""} aria-label="${opt.name}">
         ${art}<span class="style-name">${opt.name}</span>
+        ${on ? `<i class="picktick">✓</i>` : ""}
       </button>`;
     } else {
       group.thumbs += `<div class="thumb shop-thumb">
@@ -648,7 +650,7 @@ function room(state, layout) {
     ${swipe}
     <footer class="dock">
       <button class="plate cream dockbtn" data-act="go:house"><span class="btn-label">Map</span></button>
-      <button class="plate green play" data-act="go:board"><span class="btn-label">Play</span><span class="goto">Go To Board</span></button>
+      <button class="plate green play" data-act="go:board" data-hl="go-board"><span class="btn-label">Play</span><span class="goto">Go To Board</span></button>
       <button class="plate cream dockbtn admirebtn" data-act="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
     </footer>
   </div>`;
@@ -679,7 +681,7 @@ function board(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn back" data-act="go:room"><span class="btn-label">Back to Build</span></button>
+      <button class="plate cream stripbtn back" data-act="go:room" data-hl="back-room"><span class="btn-label">Back to Build</span></button>
       <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}<span class="btn-label">Recycle</span></div>
       <button class="plate cream stripbtn" data-act="chain"><span class="btn-label">Recipe Book</span></button>
     </div>

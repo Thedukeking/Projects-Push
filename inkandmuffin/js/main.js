@@ -169,7 +169,7 @@ function placeRing() {
   const tut = tutorialView(game.state);
   const bubble = stage.querySelector(".tutor-bubble");
   if (!tut) return;
-  const nodes = tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
+  const nodes = !tut.hl || tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
   const outer = stage.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
   let ringTop = null;
@@ -537,10 +537,11 @@ function onSwipeMove(event) {
   if (!gesture || event.pointerId !== gesture.id) return;
   const dx = event.clientX - gesture.x;
   const dy = event.clientY - gesture.y;
+  if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) event.preventDefault();
   if (!gesture.armed) {
-    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
-    if (Math.abs(dx) < Math.abs(dy) * 1.2) {
-      endSwipe();
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    if (Math.abs(dx) < 16 || Math.abs(dx) < Math.abs(dy)) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 16) endSwipe();
       return;
     }
     gesture.armed = true;
@@ -576,11 +577,11 @@ function onSwipeUp(event) {
   }
   suppressClick = true;
   window.setTimeout(() => { suppressClick = false; }, 280);
-  const width = stage.clientWidth || 390;
-  const pass = Math.abs(dx) > width * 0.22;
+  const visual = stage.getBoundingClientRect().width || stage.clientWidth || 390;
+  const pass = Math.abs(dx) > visual * 0.18;
   let action = "";
-  if (origin === "room" && dx < -width * 0.22 && pass) action = "swipe:board";
-  else if (origin === "board" && dx > width * 0.22 && pass) action = "swipe:room";
+  if (origin === "room" && dx < 0 && pass) action = "swipe:board";
+  else if (origin === "board" && dx > 0 && pass) action = "swipe:room";
   if (!action) {
     show();
     return;
@@ -596,6 +597,7 @@ function onSwipeUp(event) {
 
 stage.addEventListener("pointerdown", (event) => {
   if (!canSwipe(event)) return;
+  if (!event.target.closest("button, a, [data-act]")) event.preventDefault();
   gesture = { x: event.clientX, y: event.clientY, id: event.pointerId, armed: false, origin: game.state.screen };
   window.addEventListener("pointermove", onSwipeMove, { passive: false });
   window.addEventListener("pointerup", onSwipeUp);

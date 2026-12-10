@@ -108,8 +108,11 @@ function anchorKind(anchor) {
 
 const FLOOR = new Set(["bookshelf", "sidetable", "sofa", "rug", "petbed"]);
 
-function discPoint(id) {
-  if (id === "wall") return WALL_DISC;
+function discPoint(id, state) {
+  if (id === "wall") {
+    if (state.stages.bookshelf != null) return { x: 64, y: 166 };
+    return WALL_DISC;
+  }
   const box = SPOT[id];
   return box ? { x: box.x, y: box.y } : WALL_DISC;
 }
@@ -182,7 +185,7 @@ function sceneHtml(state, layout, interactive) {
   const discs = interactive ? items.map((item) => {
     const kind = discKind(state, item.id);
     if (kind === "none") return "";
-    const at = discPoint(item.id);
+    const at = discPoint(item.id, state);
     const icon = kind === "style" ? Assets.iconStyle : Assets.hammer;
     const label = kind === "style" ? `${item.name} styles` : item.name;
     return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${label}">${artImg(icon, "")}</button>`;
@@ -938,6 +941,7 @@ function rewardsBody(state) {
     <div class="meter" aria-label="${done} of ${goal} days">
       <div class="meter-track"><span style="width:${(done / goal) * 100}%"></span></div>
       <div class="meter-points">${points}</div>
+      <p class="meter-count">${done} of ${goal}</p>
     </div>
     <p class="week-timer" data-hl="week-timer">${img(Assets.iconClock, "")}<span>Weekly Timer ${weekCountdown()}</span></p>
     <button class="prize" data-act="item:${reward.id}" aria-label="${reward.name}">

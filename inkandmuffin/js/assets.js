@@ -13,6 +13,14 @@ function roomFile(name) {
 export const Placeholders = {};
 // Temporary stand-ins until the painted Build 7 files arrive.
 Placeholders["img/ui/icon_daily_build.webp"] = { src: "img/ui/icon_daily.webp" };
+Placeholders["img/ui/dust_bunny.png"] = { src: "img/ui/paint_splat.webp" };
+Placeholders["img/ui/board_bg.png"] = { src: "img/ui/home_bg.webp" };
+Placeholders["img/pets/ink_cheer.png"] = { src: "img/pets/ink_happy.webp" };
+Placeholders["img/pets/muffin_cheer.png"] = { src: "img/pets/muffin_happy.webp" };
+Placeholders["img/pets/ink_nap.png"] = { src: "img/pets/ink_happy.webp" };
+Placeholders["img/pets/muffin_nap.png"] = { src: "img/pets/muffin_happy.webp" };
+Placeholders["img/pets/ink_walk.png"] = { src: "img/pets/ink_happy.webp" };
+Placeholders["img/pets/muffin_walk.png"] = { src: "img/pets/muffin_happy.webp" };
 Placeholders["img/ui/paint_splat.webp"] = { src: "img/ui/cobweb.webp" };
 Placeholders["img/ui/frozen.webp"] = { src: "img/ui/cobweb.webp" };
 Placeholders["img/icons/snow_1.webp"] = { src: "img/icons/ginger_1.webp" };
@@ -87,8 +95,12 @@ export const Assets = {
   iconShop: "img/ui/icon_shop.webp",
   iconDaily: "img/ui/icon_daily.webp",
   iconDailyBuild: "img/ui/icon_daily_build.webp",
-  paintSplat: "img/ui/paint_splat.webp",
+  dustBunny: "img/ui/dust_bunny.png",
   frozen: "img/ui/frozen.webp",
+  boardBg: "img/ui/board_bg.png",
+  cheer(who) { return `img/pets/${who}_cheer.png`; },
+  nap(who) { return `img/pets/${who}_nap.png`; },
+  walk(who) { return `img/pets/${who}_walk.png`; },
   iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",
@@ -127,11 +139,18 @@ export function stylePath(item, styleKey) {
   return roomFile(`${item.art}_style_${name}`);
 }
 
+const FESTIVE = {
+  tree: "img/room/room_xmas_tree.webp",
+  wreath: "img/room/room_xmas_wreath.webp",
+  "festive-rug": "img/room/room_xmas_rug.webp",
+  "xmas-bed": "img/room/room_xmas_petbed.webp",
+};
+
 export function piecePath(item, stage, styleKey) {
   if (stage == null) return "";
   if (String(styleKey || "").startsWith("reward:")) {
     const id = String(styleKey).slice(7);
-    return id === "tree" ? "img/room/room_xmas_tree.webp" : stylePath(item, "cosy");
+    return FESTIVE[id] || stylePath(item, "cosy");
   }
   if (stage === 0) return pilePath(item);
   if (stage === 1 || stage === 2) return stagePath(item, stage);

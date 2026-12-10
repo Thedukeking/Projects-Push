@@ -39,8 +39,10 @@ export const SETTINGS = {
   storageSlots: 4,
 
   board: {
-    cols: 7,
-    rows: 8,
+    cols: 6,
+    rows: 7,
+    // Moving boxes are off for now. Flip this to bring them back.
+    boxesEnabled: false,
     // Boxes sit on corners and edges. Each hides a webbed piece.
     // Webs sit one cell inward, never on the outer edge. A few are small prizes.
     boxes: [
@@ -58,14 +60,11 @@ export const SETTINGS = {
     webs: [
       { index: 8, chain: "yarn", tier: 1 },
       { index: 10, chain: "yarn", tier: 2 },
-      { index: 12, chain: "sticks", tier: 1 },
-      { index: 22, chain: "yarn", tier: 1 },
-      { index: 26, chain: "sticks", tier: 2 },
-      { index: 36, chain: "yarn", tier: 3 },
-      { index: 40, chain: "sticks", tier: 1 },
-      { index: 43, chain: "yarn", tier: 1 },
-      { index: 45, chain: "sticks", tier: 4 },
-      { index: 47, chain: "sticks", tier: 1 },
+      { index: 14, chain: "sticks", tier: 1 },
+      { index: 16, chain: "yarn", tier: 1 },
+      { index: 20, chain: "sticks", tier: 2 },
+      { index: 26, chain: "yarn", tier: 1 },
+      { index: 32, chain: "sticks", tier: 1 },
     ],
   },
 
@@ -141,14 +140,14 @@ export const SETTINGS = {
   },
 
   daily: {
-    cols: 7,
-    rows: 8,
+    cols: 6,
+    rows: 7,
     chains: ["xmas", "ginger", "snow"],
     streakDays: 5,
     weekLength: 7,
     orderReward: { paws: 16, coins: 2 },
     reward: "tree",
-    presents: 3,
+    presents: 0,
   },
 
   dailyTreat: {

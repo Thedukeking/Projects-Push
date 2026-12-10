@@ -13,14 +13,6 @@ function roomFile(name) {
 export const Placeholders = {};
 // Temporary stand-ins until the painted Build 7 files arrive.
 Placeholders["img/ui/icon_daily_build.webp"] = { src: "img/ui/icon_daily.webp" };
-Placeholders["img/ui/dust_bunny.png"] = { src: "img/ui/paint_splat.webp" };
-Placeholders["img/ui/board_bg.png"] = { src: "img/ui/home_bg.webp" };
-Placeholders["img/pets/ink_cheer.png"] = { src: "img/pets/ink_happy.webp" };
-Placeholders["img/pets/muffin_cheer.png"] = { src: "img/pets/muffin_happy.webp" };
-Placeholders["img/pets/ink_nap.png"] = { src: "img/pets/ink_happy.webp" };
-Placeholders["img/pets/muffin_nap.png"] = { src: "img/pets/muffin_happy.webp" };
-Placeholders["img/pets/ink_walk.png"] = { src: "img/pets/ink_happy.webp" };
-Placeholders["img/pets/muffin_walk.png"] = { src: "img/pets/muffin_happy.webp" };
 Placeholders["img/ui/paint_splat.webp"] = { src: "img/ui/cobweb.webp" };
 Placeholders["img/ui/frozen.webp"] = { src: "img/ui/cobweb.webp" };
 Placeholders["img/icons/snow_1.webp"] = { src: "img/icons/ginger_1.webp" };
@@ -95,12 +87,12 @@ export const Assets = {
   iconShop: "img/ui/icon_shop.webp",
   iconDaily: "img/ui/icon_daily.webp",
   iconDailyBuild: "img/ui/icon_daily_build.webp",
-  dustBunny: "img/ui/dust_bunny.png",
+  dustBunny: "img/ui/dust_bunny.webp",
   frozen: "img/ui/frozen.webp",
-  boardBg: "img/ui/board_bg.png",
-  cheer(who) { return `img/pets/${who}_cheer.png`; },
-  nap(who) { return `img/pets/${who}_nap.png`; },
-  walk(who) { return `img/pets/${who}_walk.png`; },
+  boardBg: "img/ui/board_bg.webp",
+  cheer(who) { return `img/pets/${who}_cheer.webp`; },
+  nap(who) { return `img/pets/${who}_nap.webp`; },
+  walk(who) { return `img/pets/${who}_walk.webp`; },
   iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",

@@ -503,7 +503,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   overflow: hidden;
 }
 .boardwrap.wood {
-  background: #e4c48a url("img/ui/board_bg.png") center/cover;
+  background: #e4c48a url("img/ui/board_bg.webp") center/cover;
   border-radius: 18px;
   box-shadow: inset 0 0 0 3px rgba(90, 58, 24, 0.18);
 }
@@ -525,7 +525,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   height: 56px;
   border-radius: 14px;
   background: #fffaf3;
-  box-shadow: 0 2px 0 rgba(90, 58, 24, 0.16), inset 0 0 0 2px #e7d3ae;
+  box-shadow: 0 2px 0 rgba(74, 46, 16, 0.28), inset 0 0 0 2px #c4925c;
   display: grid;
   place-items: center;
 }
@@ -1366,9 +1366,14 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .edge-pet.ink { left: 10px; animation: nap-bob 2.6s ease-in-out infinite; }
 .edge-pet.muffin { right: 12px; animation: edge-walk 6.5s ease-in-out infinite; }
 .edge-pet.excited { animation: pet-hop 0.45s ease; }
+.edge-pet.muffin.excited { animation: pet-hop-left 0.45s ease; }
 @keyframes nap-bob { 50% { transform: translateY(-3px); } }
-@keyframes edge-walk { 50% { transform: translateX(-24px); } }
+@keyframes edge-walk {
+  0%, 100% { transform: scaleX(-1); }
+  50% { transform: translateX(-24px) scaleX(-1); }
+}
 @keyframes pet-hop { 50% { transform: translateY(-12px) scale(1.08, 0.92); } }
+@keyframes pet-hop-left { 50% { transform: translateY(-12px) scale(-1.08, 0.92); } }
 .snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
 .snow i {
   position: absolute;

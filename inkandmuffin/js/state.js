@@ -55,8 +55,6 @@ const STEPS = [
   { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "wg3", item: "wall", screen: "room", say: "And let's finish it off! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "style-door", item: "wall", screen: "room", say: "Your wall is Perfect! Tap Style.", hl: "style-btn", expect: "open-style" },
-  { id: "style-door-done", item: "wall", screen: "room", say: "Close this when you like the wall.", hl: "", expect: "style-close", lit: true },
   { id: "sofa-gift", item: "sofa", screen: "room", say: "Let's add a sofa! Here are all the materials you need!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
   { id: "sofa-tap", item: "sofa", screen: "room", say: "Tap the Hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
   { id: "sofa-style", item: "sofa", screen: "room", say: "Pick a style for your sofa! Then tap Build.", hl: "", expect: "choose-style", lit: true },
@@ -64,6 +62,7 @@ const STEPS = [
   { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
+  { id: "style-door", item: "sofa", screen: "room", say: "The Sofa is Perfect! A Paint Brush marks it, and Style opens the same page.", hls: ["style-btn", "disc-sofa"], btn: "Next", expect: "tutor-next" },
   { id: "style-icon", item: "sofa", screen: "room", say: "Tap the Paint Brush on the Sofa!", hl: "disc-sofa", expect: "open:sofa" },
   { id: "style-swap", item: "sofa", screen: "room", say: "These styles are free! Unlock more as you go or buy for coins in the shop!\n\nChoose a new style for your sofa!", hl: "", expect: "style-close", lit: true },
   { id: "free", screen: "room", say: "The house is now yours! Decorate it as you want!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
@@ -220,7 +219,7 @@ export function freshState() {
     daily: freshDaily(),
     seen: { room: false, board: false, house: false, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
-    tutorial: { step: 0, done: false, script: 5 },
+    tutorial: { step: 0, done: false, script: 6 },
     tutorDrag: null,
     shopTut: 0,
     weeklyTut: 0,
@@ -289,18 +288,27 @@ function sanitize(raw) {
   if (!state.introDone && state.screen !== "intro") {
     state.screen = "home";
   } else if (state.introDone && !state.tutorial.done) {
-    const step = STEPS[state.tutorial.step] || STEPS[0];
-    state.tutorial.step = Math.min(state.tutorial.step, STEPS.length - 1);
-    state.screen = step.screen;
-    if ((state.tutorial.script || 0) !== 5) {
+    const script = state.tutorial.script || 0;
+    if (script < 5) {
       state.tutorial.step = 0;
-      state.tutorial.script = 5;
+      state.tutorial.script = 6;
       state.screen = "room";
       state.modal = null;
       state.repairId = null;
       if ((state.stages.wall ?? 0) < 3) state.stages.wall = null;
       if ((state.stages.sofa ?? 0) < 3) state.stages.sofa = null;
+    } else if (script === 5) {
+      let at = state.tutorial.step || 0;
+      if (at === 25 || at === 26) at = 25;
+      else if (at === 34 || at === 35) at = 32;
+      else if (at > 35) at = at - 1;
+      else if (at > 26) at = at - 2;
+      state.tutorial.step = at;
+      state.tutorial.script = 6;
     }
+    state.tutorial.step = Math.min(state.tutorial.step || 0, STEPS.length - 1);
+    const step = STEPS[state.tutorial.step] || STEPS[0];
+    state.screen = step.screen;
     const resumed = STEPS[state.tutorial.step] || STEPS[0];
     if (resumed.expect === "ask-build-step" || resumed.expect === "spend-yes" || resumed.expect === "ask-build" || resumed.expect === "choose-style") {
       const id = resumed.item || "sofa";
@@ -845,10 +853,6 @@ function prepareStep(state) {
     if (!state.board.some((cell) => cell && !cell.cobweb)) ensureLoose(state, "yarn");
     const index = state.board.findIndex((cell) => cell && !cell.cobweb);
     if (index >= 0) state.glow = [{ index, hl: "recycle-piece" }];
-  }
-  if (step.id === "style-door-done") {
-    state.repairId = "wall";
-    state.modal = { type: "style", itemId: "wall" };
   }
   if (step.id === "wall-plan" || step.id === "sofa-plan" || (step.expect === "ask-build-step" && step.item)) {
     state.repairId = step.item;

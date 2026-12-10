@@ -23,6 +23,11 @@ export const Assets = {
   coin: "img/ui/icon_coin.webp",
   iconStyle: "img/ui/icon_style.webp",
   iconCamera: "img/ui/icon_camera.webp",
+  iconMap: "img/ui/icon_map.webp",
+  giftBasket: "img/ui/gift_basket.webp",
+  outline(kind) {
+    return `img/ui/outline_${kind}.webp`;
+  },
   btnGreen: "img/ui/btn_green.webp",
   btnCream: "img/ui/btn_cream.webp",
 

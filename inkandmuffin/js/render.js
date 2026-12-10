@@ -44,6 +44,28 @@ function place(spec, kind) {
   return `left:${spec.x}px;top:${spec.y}px;width:${spec.w}px;transform:translate(-50%,-100%)`;
 }
 
+const OUTLINE_KIND = {
+  sofa: "wide",
+  sidetable: "wide",
+  petbed: "wide",
+  picture: "square",
+  bookshelf: "tall",
+  curtains: "tall",
+  rug: "round",
+};
+
+function outlineKind(id) {
+  return OUTLINE_KIND[id] || "";
+}
+
+function outlineSpot(spec, kind) {
+  const aspect = { wide: 2, square: 1, tall: 320 / 704, round: 512 / 300 }[kind] || 1;
+  let width = spec.w;
+  const height = width / aspect;
+  if (spec.h && height > spec.h * 1.2) width = spec.h * 1.2 * aspect;
+  return place({ ...spec, w: width }, anchorKind(spec.anchor));
+}
+
 function pileScale(id) {
   if (id === "sidetable") return 1.55;
   if (id === "bookshelf") return 1.25;
@@ -74,7 +96,7 @@ function discPoint(id, layout) {
   if (id === "bookshelf") return { x: p.x, y: p.y - 92 };
   if (id === "rug") return { x: p.x - 16, y: p.y - 50 };
   if (id === "petbed") return { x: p.x + 8, y: p.y - 58 };
-  if (id === "wall") return { x: layout.window.x, y: 42 };
+  if (id === "wall") return { x: layout.bookshelf.x, y: 108 };
   return { x: layout.rug.x - 6, y: layout.rug.y + 50 };
 }
 
@@ -119,8 +141,9 @@ function sceneHtml(state, layout, interactive) {
     const cast = FLOOR.has(item.id) ? " cast" : "";
     const z = item.id === "curtains" ? 21 : Math.round(spec.y || 0);
     const spot = placeWidth(spec, stage === 0 && item.pile === "build_pile_wood" ? pileScale(item.id) : 1);
-    const outline = stage == null
-      ? `<img class="outline" data-piece="${item.id}" data-outline="${outlinePath(item)}" data-fallback="${artFallback(outlinePath(item))}" alt="" draggable="false" style="${spot};z-index:${z}">`
+    const shape = outlineKind(item.id);
+    const outline = stage == null && shape
+      ? `<img class="outline" data-piece="${item.id}" src="${Assets.outline(shape)}" alt="" draggable="false" style="${outlineSpot(spec, shape)};z-index:${z}">`
       : "";
     const art = stage == null ? "" : `<img class="piece${cast}" data-piece="${item.id}" ${artAttrs(piecePath(item, stage, state.chosen[item.id]))} alt="" draggable="false" style="${spot};z-index:${z}">`;
     return `${outline}${art}`;
@@ -278,35 +301,35 @@ function buildBody(state) {
   const item = buildItem(state);
   if (!item) return "";
   const stage = state.stages[item.id] ?? 0;
+  const tut = tutorialView(state);
+  const pulse = tut && tut.act === "ask-build-step" ? " tutor-pulse" : "";
   const tiles = [0, 1, 2, 3].map((index) => {
-    const mark = index <= stage ? " done" : index === stage + 1 ? " next" : "";
+    const done = index <= stage;
+    const current = stage < 3 && index === stage + 1;
     const cost = index === 0 ? null : item.costs[index - 1];
-    const need = cost ? `${fmt(cost.hammers)} hammers${cost.tier ? ` + ${chainName(item.chain, cost.tier)}` : ""}` : "Free";
-    const tick = index <= stage ? `<i class="tick">✓</i>` : index === stage + 1 ? `<i class="nexttag">Next</i>` : "";
-    return `<div class="stage-row${mark}">
-      <div class="stage-icon">${artImg(rowArt(item, index, state), STAGE_NAMES[index])}${tick}</div>
-      <div>
+    const need = cost ? `${fmt(cost.hammers)} hammers${cost.tier ? ` + ${chainName(item.chain, cost.tier)}` : ""}` : "";
+    return `<div class="stage-row${done ? " done" : ""}${current ? " now" : ""}">
+      <div class="stage-icon">${artImg(rowArt(item, index, state), STAGE_NAMES[index])}</div>
+      <div class="stage-copy">
         <b>${STAGE_NAMES[index]}</b>
-        <div class="small">${need}</div>
+        ${need ? `<div class="small">${need}</div>` : ""}
       </div>
+      <i class="stage-tick">${done ? "✓" : ""}</i>
     </div>`;
   }).join("");
   const next = stage < 3 ? item.costs[stage] : null;
   let action = "";
   let status = "This one is Perfect.";
   if (next) {
-    const ready = canRepair(state, item.id);
-    const extra = next.tier ? ` + ${chainName(item.chain, next.tier)}` : "";
     status = `You have ${fmt(state.hammers)} hammers.`;
     if (state.hammers < next.hammers) status += ` Needs ${fmt(next.hammers - state.hammers)} more.`;
     if (next.tier) {
       const name = chainName(item.chain, next.tier);
       status += countItemSafe(state, item.chain, next.tier) ? ` You have a ${name} ready.` : ` Needs a ${name}.`;
     }
-    action = `<button class="plate ${ready ? "green" : "cream"} xl" ${ready ? 'data-act="ask-build-step" data-hl="build-go"' : "disabled"}><span class="btn-label">Build It</span></button>`;
+    action = `<button class="plate green xl${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
   }
-  const tut = tutorialView(state);
-  const hideClose = tut && ["ask-build-step", "spend-yes"].includes(tut.act);
+  const hideClose = tut && (tut.act === "ask-build-step" || tut.act === "sofa-done" || tut.id === "wall-plan" || tut.id === "sofa-plan");
   return `<div class="card repair" data-act="stop">
     <h2>${item.name}</h2>
     <div class="stages">${tiles}</div>
@@ -328,8 +351,10 @@ function buildAskBody(state) {
 function buildStylesBody(state) {
   const item = buildItem(state);
   if (!item) return "";
+  const tut = tutorialView(state);
+  const pulse = state.pendingStyle && tut && tut.act === "choose-style" ? " tutor-pulse" : "";
   const thumbs = SETTINGS.styles.map((style) => {
-    const on = (state.pendingStyle || "cosy") === style.id ? " on" : "";
+    const on = state.pendingStyle === style.id ? " on" : "";
     const key = item.id === "wall" ? `paint:${style.id}` : style.id;
     return `<button class="thumb${on}" data-act="pick:${style.id}" aria-label="${style.name}">
       ${artImg(stylePath(item, key), style.name)}
@@ -337,10 +362,10 @@ function buildStylesBody(state) {
       ${on ? `<i class="picktick">✓</i>` : ""}
     </button>`;
   }).join("");
-  return `<div class="card" data-act="stop">
+  return `<div class="card picker" data-act="stop">
     <h2>${item.name}</h2>
     <div class="thumbs">${thumbs}</div>
-    <button class="plate green lg" data-act="choose-style"><span class="btn-label">Choose</span></button>
+    <button class="plate green lg${pulse}" data-act="choose-style"><span class="btn-label">Build</span></button>
   </div>`;
 }
 
@@ -353,8 +378,19 @@ function countItemSafe(state, chain, tier) {
 
 function scrimAct(state) {
   const tut = tutorialView(state);
-  if (tut && ["ask-build", "choose-style", "ask-build-step", "spend-yes", "apply-style"].includes(tut.act)) return "stop";
+  if (tut && (tut.lit || tut.act === "sofa-done" || tut.act === "style-close" || tut.act === "claim-gift")) return "stop";
   return "dismiss";
+}
+
+function giftBasketBody(state) {
+  const tut = tutorialView(state);
+  const pulse = tut && tut.act === "claim-gift" ? " tutor-pulse" : "";
+  const text = (state.modal && state.modal.text) || "Here's a gift.";
+  return `<div class="card gift-card" data-act="stop">
+    ${img(Assets.giftBasket, "Gift basket", 'class="gift-basket"')}
+    <p>${text}</p>
+    <button class="plate green lg${pulse}" data-act="claim-gift" data-hl="gift-go"><span class="btn-label">Thanks</span></button>
+  </div>`;
 }
 
 function modalHtml(state) {
@@ -362,6 +398,7 @@ function modalHtml(state) {
   if (!modal) return "";
   const scrim = scrimAct(state);
   if (modal.type === "repair" || modal.type === "build") return `<div class="scrim" data-act="${scrim}">${buildBody(state)}</div>`;
+  if (modal.type === "gift-basket") return `<div class="scrim" data-act="${scrim}">${giftBasketBody(state)}</div>`;
   if (modal.type === "build-ask") return `<div class="scrim" data-act="${scrim}">${buildAskBody(state)}</div>`;
   if (modal.type === "build-styles") return `<div class="scrim" data-act="${scrim}">${buildStylesBody(state)}</div>`;
   if (modal.type === "style" || modal.type === "styles") return `<div class="scrim" data-act="${scrim}">${stylePicker(state)}</div>`;
@@ -410,7 +447,7 @@ function spendBody(state) {
   return `<div class="card" data-act="stop">
     <h2>${title}</h2>
     ${icons}
-    <button class="plate green lg" data-act="spend-yes" data-hl="spend-yes"><span class="btn-label">Yes</span></button>
+    <button class="plate green lg${tutorialView(state)?.act === "spend-yes" ? " tutor-pulse" : ""}" data-act="spend-yes" data-hl="spend-yes"><span class="btn-label">Yes</span></button>
     <button class="plate cream lg" data-act="dismiss"><span class="btn-label">No</span></button>
   </div>`;
 }
@@ -503,11 +540,12 @@ function stylePicker(state) {
   }
   const body = groups.map((group) => `${group.name ? `<h3>${group.name}</h3>` : ""}<div class="thumbs">${group.thumbs}</div>`).join("");
   const tut = tutorialView(state);
-  const hideClose = tut && tut.act === "apply-style";
-  return `<div class="card sheet" data-act="stop">
+  const changed = tut && tut.act === "style-close" && state.chosen[item.id] !== state.tutorial.sofaBuilt;
+  const pulse = changed ? " tutor-pulse" : "";
+  return `<div class="card picker" data-act="stop">
     <h2>${item.name}</h2>
     ${body}
-    ${hideClose ? "" : `<button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>`}
+    <button class="plate cream lg${pulse}" data-act="dismiss"><span class="btn-label">Close</span></button>
   </div>`;
 }
 
@@ -583,9 +621,11 @@ function celebrateBody(state, modal) {
 
 function tutorHtml(state) {
   const tut = tutorialView(state);
-  if (!tut) return "";
+  if (!tut || tut.gift) return "";
+  const paras = tut.say.split("\n").filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
   const btn = tut.btn ? `<button class="plate green lg" data-act="${tut.act}" data-hl="tutor-next"><span class="btn-label">${tut.btn}</span></button>` : "";
-  return `<div class="tutor-bubble"><p>${tut.say}</p>${btn}</div>`;
+  const sit = tut.id === "sofa-self" ? " sit" : "";
+  return `<div class="tutor-bubble${sit}">${paras}${btn}</div>`;
 }
 
 function toastHtml(toasts) {
@@ -612,7 +652,7 @@ function home(state) {
       <div class="home-grid">
         <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Daily Build</b></button>
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
-        <button class="homecard house" data-act="go:house">${img(Assets.iconHome, "")}<b>Map</b></button>
+        <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
     </div>
   </div>`;
@@ -638,8 +678,6 @@ function intro(state, layout) {
 function room(state, layout) {
   const done = progressCount(state);
   const total = SETTINGS.rooms.living.items.length * 3;
-  const tut = tutorialView(state);
-  const swipe = tut && tut.hl === "swipe-room-hint" ? `<div class="swipe-hint" data-hl="swipe-room-hint">Swipe left</div>` : "";
   return `<div class="screen room">
     ${topBar("Living Room", `<div class="pills">${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`, 'data-kind="hammers"')}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}</div>`)}
     <div class="progress-block">
@@ -647,11 +685,10 @@ function room(state, layout) {
       <p class="small">Room Built: ${done} of ${total}</p>
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
-    ${swipe}
     <footer class="dock">
-      <button class="plate cream dockbtn" data-act="go:house"><span class="btn-label">Map</span></button>
-      <button class="plate green play" data-act="go:board" data-hl="go-board"><span class="btn-label">Play</span><span class="goto">Go To Board</span></button>
-      <button class="plate cream dockbtn admirebtn" data-act="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
+      <button class="plate cream dockbtn mapbtn" data-act="go:house" aria-label="Map">${img(Assets.iconMap, "")}<span class="btn-label">Map</span></button>
+      <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
+      <button class="plate cream dockbtn admirebtn" data-act="admire" data-hl="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
     </footer>
   </div>`;
 }
@@ -681,12 +718,11 @@ function board(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn back" data-act="go:room" data-hl="back-room"><span class="btn-label">Back to Build</span></button>
-      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}<span class="btn-label">Recycle</span></div>
       <button class="plate cream stripbtn" data-act="chain"><span class="btn-label">Recipe Book</span></button>
+      <button class="plate green boardgo" data-act="go:room" data-hl="back-room"><span class="btn-label">Back To Build</span></button>
+      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>
     ${armed}
-    ${tutorialView(state)?.hl === "swipe-zone" ? `<div class="swipe-hint below" data-hl="swipe-zone">Swipe right</div>` : ""}
     ${state.hintIndex != null ? `<div class="hint-hand" aria-hidden="true"><svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 20h40M34 8l16 12-16 12" fill="none" stroke="#2b2118" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ""}
   </div>`;
 }
@@ -857,10 +893,9 @@ function settings(state) {
 
 export function render(state, layout, toasts = []) {
   let screen = "";
-  if (state.screen === "room" || state.screen === "board") {
-    const shift = state.screen === "board" ? "-50%" : "0%";
-    screen = `<div class="pager" style="transform:translateX(${shift})"><div class="page">${room(state, layout)}</div><div class="page">${board(state)}</div></div>`;
-  } else if (state.screen === "intro") screen = intro(state, layout);
+  if (state.screen === "room") screen = room(state, layout);
+  else if (state.screen === "board") screen = board(state);
+  else if (state.screen === "intro") screen = intro(state, layout);
   else if (state.screen === "home") screen = home(state);
   else if (state.screen === "shop") screen = shop(state);
   else if (state.screen === "daily") screen = daily(state);

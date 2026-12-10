@@ -169,7 +169,18 @@ function placeRing() {
   const tut = tutorialView(game.state);
   const bubble = stage.querySelector(".tutor-bubble");
   if (!tut) return;
-  const nodes = !tut.hl || tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
+  if (tut.id === "sofa-self") {
+    bubble.classList.add("sit");
+    bubble.style.top = "auto";
+    bubble.style.bottom = "120px";
+    bubble.style.transform = "none";
+    return;
+  }
+  let nodes = !tut.hl || tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
+  if (tut.lit) {
+    const card = stage.querySelector(".scrim .card");
+    if (card) nodes = [card];
+  }
   const outer = stage.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
   let ringTop = null;
@@ -508,101 +519,6 @@ function snapBack(current, done) {
     if (done) done();
   }, 190);
 }
-
-let gesture = null;
-
-function canSwipe(event) {
-  if (event.button > 0 || drag || gesture) return false;
-  const state = game.state;
-  if (state.modal) return false;
-  if (state.screen !== "room" && state.screen !== "board") return false;
-  const box = stage.getBoundingClientRect();
-  const localX = event.clientX - box.left;
-  const edge = 28 * (box.width / (stage.clientWidth || 390));
-  if (localX < edge || localX > box.width - edge) return false;
-  if (state.screen === "room") return true;
-  if (event.target.closest("[data-drag]")) return false;
-  const grid = stage.querySelector(".grid");
-  if (!grid) return false;
-  return event.clientY >= grid.getBoundingClientRect().bottom - 1;
-}
-
-function swipeShift(dx) {
-  const width = stage.clientWidth || 390;
-  const base = gesture.origin === "board" ? -width : 0;
-  return Math.max(-width, Math.min(0, base + dx));
-}
-
-function onSwipeMove(event) {
-  if (!gesture || event.pointerId !== gesture.id) return;
-  const dx = event.clientX - gesture.x;
-  const dy = event.clientY - gesture.y;
-  if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) event.preventDefault();
-  if (!gesture.armed) {
-    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-    if (Math.abs(dx) < 16 || Math.abs(dx) < Math.abs(dy)) {
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 16) endSwipe();
-      return;
-    }
-    gesture.armed = true;
-    if (pendingPress) {
-      window.clearTimeout(pendingPress.timer);
-      pendingPress = null;
-    }
-    const pager = stage.querySelector(".pager");
-    if (pager) pager.classList.add("dragging");
-  }
-  event.preventDefault();
-  const pager = stage.querySelector(".pager");
-  if (pager) pager.style.transform = `translateX(${swipeShift(dx)}px)`;
-}
-
-function endSwipe() {
-  window.removeEventListener("pointermove", onSwipeMove);
-  window.removeEventListener("pointerup", onSwipeUp);
-  window.removeEventListener("pointercancel", onSwipeUp);
-  gesture = null;
-}
-
-function onSwipeUp(event) {
-  if (!gesture || (event && event.pointerId !== gesture.id)) return;
-  const dx = event.clientX - gesture.x;
-  const armed = gesture.armed;
-  const origin = gesture.origin;
-  endSwipe();
-  if (!armed) return;
-  if (pendingPress) {
-    window.clearTimeout(pendingPress.timer);
-    pendingPress = null;
-  }
-  suppressClick = true;
-  window.setTimeout(() => { suppressClick = false; }, 280);
-  const visual = stage.getBoundingClientRect().width || stage.clientWidth || 390;
-  const pass = Math.abs(dx) > visual * 0.18;
-  let action = "";
-  if (origin === "room" && dx < 0 && pass) action = "swipe:board";
-  else if (origin === "board" && dx > 0 && pass) action = "swipe:room";
-  if (!action) {
-    show();
-    return;
-  }
-  const res = game.perform(action);
-  if (!res || !res.ok) {
-    show();
-    if (res && res.blocked) handle(res);
-    return;
-  }
-  handle(res);
-}
-
-stage.addEventListener("pointerdown", (event) => {
-  if (!canSwipe(event)) return;
-  if (!event.target.closest("button, a, [data-act]")) event.preventDefault();
-  gesture = { x: event.clientX, y: event.clientY, id: event.pointerId, armed: false, origin: game.state.screen };
-  window.addEventListener("pointermove", onSwipeMove, { passive: false });
-  window.addEventListener("pointerup", onSwipeUp);
-  window.addEventListener("pointercancel", onSwipeUp);
-}, true);
 
 stage.addEventListener("pointerdown", (event) => {
   const node = event.target.closest("[data-drag]");

@@ -348,7 +348,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .mini-hold .scene { transform: scale(0.564); }
 .scene-root { position: absolute; inset: 0; }
 .layer, .piece, .pet, .outline { position: absolute; height: auto; pointer-events: none; }
-.outline { filter: drop-shadow(0 0 1.5px rgba(43, 33, 24, 0.95)) drop-shadow(0 1px 0 rgba(43, 33, 24, 0.45)); }
+.outline { object-fit: fill; filter: drop-shadow(0 0 1.5px rgba(43, 33, 24, 0.95)) drop-shadow(0 1px 0 rgba(43, 33, 24, 0.45)); }
 .scene-root.admire .disc, .scene-root.admire .outline { visibility: hidden; }
 .cast { filter: drop-shadow(0 5px 2px rgba(48, 30, 12, 0.38)); }
 .pet { z-index: 700; }
@@ -576,13 +576,25 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .count.on { background: #7ac36a; color: #fff; }
 .count.zero { background: #fffaf3; color: #8a7b68; }
-.strip { height: 74px; display: flex; gap: 8px; align-items: center; padding: 0 8px; }
-.stripbtn { flex: 1; height: 58px; }
-.stripbtn .btn-label { font-size: 15px; }
-.stripbtn.back .btn-label { font-size: 15px; font-weight: 400; line-height: 1.1; }
-.recycle { flex-direction: column; justify-content: center; gap: 0; }
-.recycle .ricon { width: 26px; height: 26px; object-fit: contain; }
-.recycle .btn-label { font-size: 13px; line-height: 1; }
+.strip {
+  height: 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px;
+  flex: none;
+}
+.stripbtn,
+.strip .boardgo {
+  width: 100%;
+  height: 64px;
+  min-width: 0;
+  flex: none;
+}
+.stripbtn .btn-label { font-size: 13px; line-height: 1.05; padding: 0 4px; }
+.recycle { flex-direction: row; justify-content: center; gap: 0; padding: 0; }
+.recycle .ricon { width: 44px; height: 44px; object-fit: contain; }
 .stage-row.now {
   background: #fff4c2;
   border-radius: 14px;

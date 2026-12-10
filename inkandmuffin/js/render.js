@@ -46,11 +46,11 @@ function place(spec, kind) {
 
 const OUTLINE_KIND = {
   sofa: "wide",
-  sidetable: "wide",
+  sidetable: "square",
   petbed: "wide",
   picture: "square",
   bookshelf: "tall",
-  curtains: "tall",
+  curtains: "square",
   rug: "round",
 };
 
@@ -58,24 +58,45 @@ function outlineKind(id) {
   return OUTLINE_KIND[id] || "";
 }
 
-function outlineSpot(spec, kind) {
-  const aspect = { wide: 2, square: 1, tall: 320 / 704, round: 512 / 300 }[kind] || 1;
-  let width = spec.w;
-  const height = width / aspect;
-  if (spec.h && height > spec.h * 1.2) width = spec.h * 1.2 * aspect;
-  return place({ ...spec, w: width }, anchorKind(spec.anchor));
+// Scene boxes. Each one hugs its spot, with a gap so no two outlines meet.
+// The hammer stays at the box centre. Every stage of art is centred in the same box.
+const SPOT = {
+  picture: { x: 70, y: 78, w: 76, h: 72 },
+  curtains: { x: 193, y: 134, w: 154, h: 152 },
+  bookshelf: { x: 342, y: 240, w: 80, h: 164 },
+  sidetable: { x: 50, y: 288, w: 68, h: 80 },
+  sofa: { x: 193, y: 273, w: 202, h: 110 },
+  rug: { x: 204, y: 410, w: 192, h: 104 },
+  petbed: { x: 308, y: 548, w: 120, h: 80 },
+};
+
+// Clear wall, right side, above the bookcase. Clear of every outline.
+const WALL_DISC = { x: 342, y: 100 };
+
+// Pile canvases are furniture-sized, with the stack sitting low and small.
+// Centre that stack in the outline instead of the empty canvas around it.
+const PILE_BODY = {
+  "build_pile_wood.webp": { aw: 303, ah: 173, cx: 0.5, cy: 0.621, fw: 0.61, fh: 0.75 },
+  "build_pile_fabric.webp": { aw: 303, ah: 173, cx: 0.5, cy: 0.636, fw: 0.61, fh: 0.72 },
+};
+
+function boxStyle(box) {
+  return `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;transform:translate(-50%,-50%)`;
 }
 
-function pileScale(id) {
-  if (id === "sidetable") return 1.55;
-  if (id === "bookshelf") return 1.25;
-  return 1;
+function artMeta(path, spec) {
+  const file = (path || "").split("/").pop();
+  if (PILE_BODY[file]) return PILE_BODY[file];
+  return { aw: spec.w || 1, ah: spec.h || spec.w || 1, cx: 0.5, cy: 0.5, fw: 1, fh: 1 };
 }
 
-function placeWidth(spec, scale) {
-  const css = place(spec, anchorKind(spec.anchor));
-  if (!scale || scale === 1) return css;
-  return css.replace(`width:${spec.w}px`, `width:${(spec.w * scale).toFixed(1)}px`);
+function artStyle(box, meta) {
+  const pad = 0.92;
+  const aspect = meta.aw / meta.ah;
+  const width = Math.min((box.w * pad) / meta.fw, ((box.h * pad) / meta.fh) * aspect);
+  const left = box.x - (meta.cx - 0.5) * width;
+  const top = box.y - (meta.cy - 0.5) * (width / aspect);
+  return `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${width.toFixed(1)}px;transform:translate(-50%,-50%)`;
 }
 
 function anchorKind(anchor) {
@@ -87,17 +108,10 @@ function anchorKind(anchor) {
 
 const FLOOR = new Set(["bookshelf", "sidetable", "sofa", "rug", "petbed"]);
 
-function discPoint(id, layout) {
-  const p = layout[id] || layout.window;
-  if (id === "picture") return { x: p.x, y: p.y };
-  if (id === "curtains") return { x: layout.window.x + 52, y: layout.window.y - 10 };
-  if (id === "sidetable") return { x: p.x, y: p.y - 48 };
-  if (id === "sofa") return { x: p.x - 46, y: p.y - 58 };
-  if (id === "bookshelf") return { x: p.x, y: p.y - 92 };
-  if (id === "rug") return { x: p.x - 16, y: p.y - 50 };
-  if (id === "petbed") return { x: p.x + 8, y: p.y - 58 };
-  if (id === "wall") return { x: layout.bookshelf.x, y: 108 };
-  return { x: layout.rug.x - 6, y: layout.rug.y + 50 };
+function discPoint(id) {
+  if (id === "wall") return WALL_DISC;
+  const box = SPOT[id];
+  return box ? { x: box.x, y: box.y } : WALL_DISC;
 }
 
 function itemSpec(item, layout) {
@@ -106,19 +120,22 @@ function itemSpec(item, layout) {
   return layout[item.id] || layout[item.anchor];
 }
 
-function pets(state, layout) {
+function pets(state) {
   const bed = state.stages.petbed >= 3;
-  const sofa = state.stages.sofa >= 3;
-  const rug = state.stages.rug >= 3;
+  const sofaOn = state.stages.sofa >= 3;
+  const rugOn = state.stages.rug >= 3;
+  const sofa = SPOT.sofa;
+  const petbed = SPOT.petbed;
+  const rug = SPOT.rug;
   const ink = bed
-    ? { x: layout.petbed.x - 16, y: layout.petbed.y - 2, w: 64, back: false }
-    : sofa
-      ? { x: layout.sofa.x + 48, y: layout.sofa.y - 4, w: 72, back: false }
+    ? { x: petbed.x - 14, y: petbed.y + petbed.h / 2 - 6, w: 64, back: false }
+    : sofaOn
+      ? { x: sofa.x + 46, y: sofa.y + sofa.h / 2 - 4, w: 72, back: false }
       : { x: 58, y: 622, w: 74, back: true };
   const muffin = bed
-    ? { x: layout.petbed.x + 28, y: layout.petbed.y + 4, w: 76, back: false }
-    : rug
-      ? { x: layout.rug.x + 30, y: layout.rug.y, w: 88, back: false }
+    ? { x: petbed.x + 26, y: petbed.y + petbed.h / 2 - 2, w: 76, back: false }
+    : rugOn
+      ? { x: rug.x + 28, y: rug.y + rug.h / 2 - 4, w: 88, back: false }
       : { x: 116, y: 634, w: 90, back: true };
   return { ink, muffin };
 }
@@ -135,22 +152,25 @@ function sceneHtml(state, layout, interactive) {
   const windowBare = `<img class="piece" data-piece="window" ${artAttrs("img/room/window_bare.webp")} alt="" draggable="false" style="${place(layout.window, "glass")};z-index:20">`;
 
   const pieces = items.filter((item) => item.id !== "wall").map((item) => {
+    const box = SPOT[item.id];
     const spec = itemSpec(item, layout);
-    if (!spec) return "";
+    if (!box || !spec) return "";
     const stage = state.stages[item.id];
     const cast = FLOOR.has(item.id) ? " cast" : "";
-    const z = item.id === "curtains" ? 21 : Math.round(spec.y || 0);
-    const spot = placeWidth(spec, stage === 0 && item.pile === "build_pile_wood" ? pileScale(item.id) : 1);
+    const z = item.id === "curtains" ? 21 : Math.round(box.y + box.h / 2);
     const shape = outlineKind(item.id);
     const outline = stage == null && shape
-      ? `<img class="outline" data-piece="${item.id}" src="${Assets.outline(shape)}" alt="" draggable="false" style="${outlineSpot(spec, shape)};z-index:${z}">`
+      ? `<img class="outline" data-piece="${item.id}" src="${Assets.outline(shape)}" alt="" draggable="false" style="${boxStyle(box)};z-index:${z}">`
       : "";
-    const art = stage == null ? "" : `<img class="piece${cast}" data-piece="${item.id}" ${artAttrs(piecePath(item, stage, state.chosen[item.id]))} alt="" draggable="false" style="${spot};z-index:${z}">`;
+    const path = stage == null ? "" : piecePath(item, stage, state.chosen[item.id]);
+    const art = path
+      ? `<img class="piece${cast}" data-piece="${item.id}" ${artAttrs(path)} alt="" draggable="false" style="${artStyle(box, artMeta(path, spec))};z-index:${z}">`
+      : "";
     return `${outline}${art}`;
   }).join("");
 
   const now = Date.now();
-  const spot = pets(state, layout);
+  const spot = pets(state);
   const petHtml = ["ink", "muffin"].map((who) => {
     const pet = spot[who];
     const src = pet.back ? Assets.petBack(who) : Assets.classic(who);
@@ -162,7 +182,7 @@ function sceneHtml(state, layout, interactive) {
   const discs = interactive ? items.map((item) => {
     const kind = discKind(state, item.id);
     if (kind === "none") return "";
-    const at = discPoint(item.id, layout);
+    const at = discPoint(item.id);
     const icon = kind === "style" ? Assets.iconStyle : Assets.hammer;
     const label = kind === "style" ? `${item.name} styles` : item.name;
     return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${label}">${artImg(icon, "")}</button>`;
@@ -327,7 +347,7 @@ function buildBody(state) {
       const name = chainName(item.chain, next.tier);
       status += countItemSafe(state, item.chain, next.tier) ? ` You have a ${name} ready.` : ` Needs a ${name}.`;
     }
-    action = `<button class="plate green xl${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
+    action = `<button class="plate green lg${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
   }
   const hideClose = tut && (tut.act === "ask-build-step" || tut.act === "sofa-done" || tut.id === "wall-plan" || tut.id === "sofa-plan");
   return `<div class="card repair" data-act="stop">
@@ -344,7 +364,7 @@ function buildAskBody(state) {
   if (!item) return "";
   return `<div class="card" data-act="stop">
     <h2>${item.name}</h2>
-    <button class="plate green xl" data-act="ask-build" data-hl="build-go"><span class="btn-label">Build</span></button>
+    <button class="plate green lg" data-act="ask-build" data-hl="build-go"><span class="btn-label">Build</span></button>
   </div>`;
 }
 

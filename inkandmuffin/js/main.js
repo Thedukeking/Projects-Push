@@ -6,6 +6,7 @@ import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
 
 applyAssetVars();
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
+const mapRooms = await fetch(new URL("../map/rooms.json", import.meta.url)).then((res) => res.json()).catch(() => ({ rooms: {} }));
 const game = createGame();
 const audio = createAudio(() => ({ sound: game.state.sound, music: game.state.music }));
 
@@ -57,7 +58,7 @@ function fitBoard() {
 }
 
 function show() {
-  stage.innerHTML = render(game.state, layout, toasts);
+  stage.innerHTML = render(game.state, layout, toasts, mapRooms);
   stage.dataset.screen = game.state.screen;
   fitScene();
   fitBoard();
@@ -199,6 +200,18 @@ function placeRing() {
     bubble.style.transform = "none";
     return;
   }
+  const card = stage.querySelector(".scrim .card");
+  if (card) card.style.transform = "none";
+  if (bubble && card) {
+    const outerNow = stage.getBoundingClientRect();
+    const scaleNow = outerNow.width / (stage.offsetWidth || 390) || 1;
+    const bubbleH = bubble.offsetHeight || 120;
+    const dockTop = 844 - 112;
+    const box = card.getBoundingClientRect();
+    const cardBottom = (box.bottom - outerNow.top) / scaleNow;
+    const overflow = cardBottom + 10 + bubbleH - dockTop;
+    if (overflow > 0) card.style.transform = `translateY(${-overflow}px)`;
+  }
   const nodes = spotlightNodes(tut);
   const outer = stage.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
@@ -264,7 +277,6 @@ function placeRing() {
   if (!bubble) return;
   bubble.classList.remove("in-card");
   const bubbleH = bubble.offsetHeight || 120;
-  const card = stage.querySelector(".scrim .card");
   const dockTop = 844 - 112;
   if (card) {
     const box = card.getBoundingClientRect();
@@ -335,7 +347,7 @@ function flyFrom(fly) {
   else if (fly.from === "jar") el = stage.querySelector(".jar");
   else if (fly.order != null) el = stage.querySelector(`[data-drop="order:${fly.order}"]`);
   else if (fly.index != null) {
-    const grid = stage.querySelector(fly.which === "daily" ? ".daily-grid" : ".grid");
+    const grid = stage.querySelector(".grid");
     el = grid && grid.children[fly.index];
   }
   if (!el) return null;
@@ -376,6 +388,32 @@ function launchFlights(flights) {
   });
 }
 
+function spawnGift(at) {
+  const img = document.createElement("img");
+  img.className = "wipe present-open";
+  img.alt = "";
+  img.src = Assets.giftOpen;
+  img.style.left = `${at.left}px`;
+  img.style.top = `${at.top}px`;
+  img.style.width = `${at.width}px`;
+  img.style.height = `${at.height}px`;
+  document.body.appendChild(img);
+  setTimeout(() => img.remove(), 560);
+}
+
+function spawnWipe(wipe) {
+  const img = document.createElement("img");
+  img.className = `wipe ${wipe.kind}`;
+  img.alt = "";
+  img.src = wipe.kind === "paint" ? Assets.paintSplat : Assets.frozen;
+  img.style.left = `${wipe.at.left}px`;
+  img.style.top = `${wipe.at.top}px`;
+  img.style.width = `${wipe.at.width}px`;
+  img.style.height = `${wipe.at.height}px`;
+  document.body.appendChild(img);
+  setTimeout(() => img.remove(), 500);
+}
+
 function showFind(reveal) {
   const card = document.createElement("div");
   card.className = "find";
@@ -393,8 +431,20 @@ function handle(res) {
     return;
   }
   const flights = [];
+  const wipes = [];
+  const opened = [];
   let played = false;
   for (const effect of res.effects || []) {
+    if (effect.blocker && effect.index != null) {
+      const grid = stage.querySelector(".grid");
+      const cell = grid && grid.children[effect.index];
+      if (cell) wipes.push({ kind: effect.blocker, at: cell.getBoundingClientRect() });
+    }
+    if (effect.present && effect.index != null) {
+      const grid = stage.querySelector(".grid");
+      const cell = grid && grid.children[effect.index];
+      if (cell) opened.push(cell.getBoundingClientRect());
+    }
     if (effect.sound) {
       audio.play(effect.sound);
       played = true;
@@ -407,6 +457,8 @@ function handle(res) {
   }
   if (res.ok && !played) audio.play("tap");
   show();
+  for (const wipe of wipes) spawnWipe(wipe);
+  for (const at of opened) spawnGift(at);
   launchFlights(flights);
   for (const effect of res.effects || []) {
     if (effect.reveal) showFind(effect.reveal);
@@ -655,7 +707,7 @@ function onUp(event) {
     return;
   }
   audio.unlock();
-  const which = game.state.screen === "daily" ? "daily" : "main";
+  const which = game.state.screen === "daily" || game.state.screen === "daybuild" ? game.state.screen : "main";
   const res = game.perform("drop", { which, from: current.from, to: parseRef(drop.dataset.drop) });
   if (!res || !res.ok) {
     snapBack(current, () => handle(res));
@@ -713,7 +765,19 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-if (new URLSearchParams(location.search).has("tree")) {
+const params = new URLSearchParams(location.search);
+if (params.has("dailyitem")) {
+  const state = game.state;
+  state.introDone = true;
+  state.tutorial.done = true;
+  state.rewards = Array.isArray(state.rewards) ? state.rewards : [];
+  for (const id of ["wreath", "festive-rug", "xmas-bed"]) {
+    if (!state.rewards.includes(id)) state.rewards.push(id);
+  }
+  state.screen = "room";
+  game.persist();
+}
+if (params.has("tree")) {
   const state = game.state;
   state.introDone = true;
   state.tutorial.done = true;

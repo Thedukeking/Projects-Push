@@ -11,6 +11,28 @@ function roomFile(name) {
 
 // Real Build 4 files are in img/. These remain until wallpaper and tile art arrives.
 export const Placeholders = {};
+// Temporary stand-ins until the painted Build 7 files arrive.
+Placeholders["img/ui/icon_daily_build.webp"] = { src: "img/ui/icon_daily.webp" };
+Placeholders["img/ui/paint_splat.webp"] = { src: "img/ui/cobweb.webp" };
+Placeholders["img/ui/frozen.webp"] = { src: "img/ui/cobweb.webp" };
+Placeholders["img/icons/snow_1.webp"] = { src: "img/icons/ginger_1.webp" };
+Placeholders["img/icons/snow_2.webp"] = { src: "img/icons/ginger_2.webp" };
+Placeholders["img/icons/snow_3.webp"] = { src: "img/icons/ginger_3.webp" };
+Placeholders["img/icons/snow_4.webp"] = { src: "img/icons/ginger_4.webp" };
+Placeholders["img/icons/snow_5.webp"] = { src: "img/icons/ginger_5.webp" };
+Placeholders["img/icons/snow_6.webp"] = { src: "img/icons/ginger_6.webp" };
+Placeholders["img/icons/basket_snow.webp"] = { src: "img/icons/basket_ginger.webp" };
+Placeholders["img/room/room_xmas_wreath.webp"] = { src: "img/room/picture_style_cosy.webp" };
+Placeholders["img/room/room_xmas_rug.webp"] = { src: "img/room/rug_style_cosy.webp" };
+Placeholders["img/room/room_xmas_petbed.webp"] = { src: "img/room/petbed_style_cosy.webp" };
+Placeholders["img/ui/item_xmas_wreath.webp"] = { src: "img/icons/xmas_7.webp" };
+Placeholders["img/ui/item_xmas_rug.webp"] = { src: "img/icons/xmas_7.webp" };
+Placeholders["img/ui/item_xmas_petbed.webp"] = { src: "img/icons/xmas_7.webp" };
+Placeholders["map/map_base.webp"] = { src: "img/ui/home_bg.webp" };
+Placeholders["map/fog_edge.webp"] = { src: "img/ui/outline_wide.webp" };
+for (const room of ["living", "kitchen", "bedroom", "bathroom", "garden"]) {
+  Placeholders[`map/mist_${room}.webp`] = { src: "img/ui/outline_square.webp" };
+}
 for (const style of ["cosy", "modern", "rustic"]) {
   Placeholders[roomFile(`wall_wallpaper_${style}`)] = { src: roomFile("wall_style_cosy"), filter: WALLPAPER };
   Placeholders[roomFile(`wall_tiles_${style}`)] = { src: roomFile("wall_style_cosy"), filter: TILES };
@@ -64,6 +86,9 @@ export const Assets = {
   iconRecipe: "img/ui/icon_recipe_book.webp",
   iconShop: "img/ui/icon_shop.webp",
   iconDaily: "img/ui/icon_daily.webp",
+  iconDailyBuild: "img/ui/icon_daily_build.webp",
+  paintSplat: "img/ui/paint_splat.webp",
+  frozen: "img/ui/frozen.webp",
   iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",

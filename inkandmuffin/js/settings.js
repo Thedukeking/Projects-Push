@@ -141,13 +141,14 @@ export const SETTINGS = {
   },
 
   daily: {
-    cols: 6,
-    rows: 6,
-    chains: ["xmas", "ginger"],
+    cols: 7,
+    rows: 8,
+    chains: ["xmas", "ginger", "snow"],
     streakDays: 5,
     weekLength: 7,
     orderReward: { paws: 16, coins: 2 },
     reward: "tree",
+    presents: 3,
   },
 
   dailyTreat: {
@@ -251,6 +252,7 @@ export const SETTINGS = {
     paint: { name: "Paint", names: ["Paint Drop", "Paint Splodge", "Paint Tube", "Small Pot", "Paint Pot", "Big Pot", "Paint Bucket", "Rainbow Bucket"] },
     xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Small Present", "Wrapped Present", "Present Pile", "Christmas Tree"] },
     ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House"] },
+    snow: { name: "Snow", names: ["Snowflake", "Snowball", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family"] },
   },
 
   // Same type only. A smaller size fits this size and every larger size of that type.
@@ -286,6 +288,30 @@ export const SETTINGS = {
       icon: "img/icons/xmas_7.webp",
       fits: [{ type: "bookcase", size: "Medium" }],
       blurb: "A festive tree for a bookcase slot.",
+    },
+    {
+      id: "wreath",
+      name: "Christmas Wreath",
+      art: "img/room/room_xmas_wreath.webp",
+      icon: "img/icons/item_xmas_wreath.webp",
+      fits: [{ type: "picture", size: "Small" }],
+      blurb: "A wreath for a picture slot.",
+    },
+    {
+      id: "festive-rug",
+      name: "Festive Rug",
+      art: "img/room/room_xmas_rug.webp",
+      icon: "img/icons/item_xmas_rug.webp",
+      fits: [{ type: "rug", size: "Small" }],
+      blurb: "A festive rug for a round rug slot.",
+    },
+    {
+      id: "xmas-bed",
+      name: "Christmas Pet Bed",
+      art: "img/room/room_xmas_petbed.webp",
+      icon: "img/icons/item_xmas_petbed.webp",
+      fits: [{ type: "petbed", size: "Small" }],
+      blurb: "A festive bed for a pet bed slot.",
     },
   ],
 
@@ -369,7 +395,8 @@ export function baseCount(tier) {
 }
 
 export function fmt(n) {
-  return Math.round(n).toLocaleString("en-US");
+  const value = Math.floor(Number(n));
+  return (Number.isFinite(value) && value > 0 ? value : 0).toLocaleString("en-US");
 }
 
 export function ymd(time = Date.now()) {

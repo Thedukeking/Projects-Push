@@ -164,7 +164,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   position: relative;
   z-index: 5;
 }
+.top-left { display: flex; align-items: center; gap: 2px; flex: none; }
 .top h1 { flex: 1; font-size: 16px; min-width: 0; white-space: nowrap; text-align: center; overflow: hidden; }
+.top .pills { margin-left: auto; }
 .top .pills { display: flex; gap: 4px; flex: none; }
 .iconbtn { width: 34px; height: 34px; flex: none; display: grid; place-items: center; }
 .iconbtn img { width: 32px; height: 32px; object-fit: contain; }
@@ -178,6 +180,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   align-items: center;
   padding: 12px 20px 18px;
 }
+.home > .top { align-self: stretch; width: calc(100% + 40px); margin: -12px -20px 0; }
 .home > .pill { position: absolute; top: 10px; left: 10px; z-index: 5; }
 .home > .iconbtn { position: absolute; top: 6px; right: 6px; z-index: 5; }
 .logo-glow {
@@ -225,7 +228,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .jar-stand {
   position: absolute;
   right: 16px;
-  bottom: 188px;
+  bottom: 222px;
   width: 84px;
   display: flex;
   flex-direction: column;
@@ -272,7 +275,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .home-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 0;
 }
@@ -291,6 +294,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .homecard img { width: 32px; height: 32px; object-fit: contain; }
 .homecard b { font-size: 15px; line-height: 1.05; }
 .homecard.daily { background: #f6d56a; }
+.homecard.daybuild { background: #7ec8ea; }
 .homecard.shop { background: #d7c4ef; }
 .homecard.house { background: #d5ecc8; }
 .homecard.settings { background: #e4e0da; }
@@ -870,11 +874,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   padding: 16px;
 }
 #stage:has(.tutor-bubble) .scrim {
-  align-items: flex-start;
-  padding-top: 10px;
-}
-#stage:has(.tutor-bubble) .card {
-  max-height: 62%;
+  align-items: center;
 }
 .card {
   width: min(360px, 100%);
@@ -1281,3 +1281,56 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   .disc.gold, .wave, .wag, .prize, .newbadge, .pet.react, .jar-stand.ready .jar, .jar-stand.ready .jar-pill,
   .logo-art, .logo-art .blink, .card.treat, .cell.pop img, .cell.hint { animation: none; }
 }
+.menu-home { flex-direction: column; gap: 0; }
+.menu-home img { width: 26px; height: 26px; object-fit: contain; }
+.menu-home .btn-label { font-size: 12px; line-height: 1; }
+.map-screen { background: #6ea34a; }
+.map-hold { flex: 1; min-height: 0; position: relative; overflow: hidden; container-type: size; }
+.map-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, calc(100cqh * 720 / 1280));
+  aspect-ratio: 720 / 1280;
+  transform: translate(-50%, -50%);
+}
+.map-base, .map-mist, .map-fog { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.map-name {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  height: auto;
+  transform: translate(-50%, calc(-100% - 26px));
+  text-align: center;
+  font-family: "Lilita One", sans-serif;
+  font-size: 15px;
+  line-height: 1;
+  color: #2b2118;
+  pointer-events: none;
+  text-shadow: 0 1px 0 #fffaf3, 0 0 2px #fffaf3, 0 0 2px #fffaf3;
+  margin: 0;
+  padding: 0;
+}
+.map-hammer, .map-lock {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.5px solid #2b2118;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  padding: 0;
+}
+.map-hammer { background: #f2c14d; }
+.map-hammer img { width: 26px; height: 26px; }
+.map-lock { background: #ece7dc; color: #2b2118; }
+.wipe { position: fixed; pointer-events: none; z-index: 80; object-fit: contain; }
+.wipe.paint { animation: wipe-off 0.45s ease forwards; }
+.wipe.frozen { animation: melt-off 0.5s ease forwards; }
+.wipe.present-open { animation: gift-pop 0.55s ease forwards; }
+@keyframes wipe-off { to { opacity: 0; transform: translateX(10px) scale(0.7); } }
+@keyframes melt-off { to { opacity: 0; transform: scale(1.12); filter: blur(2px); } }
+@keyframes gift-pop { 35% { transform: scale(1.16); } to { opacity: 0; transform: scale(1.28); } }

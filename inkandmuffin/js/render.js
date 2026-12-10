@@ -26,7 +26,8 @@ function iconBtn(src, label, act) {
 }
 
 function topBar(title, extra = "") {
-  return `<header class="top">${iconBtn(Assets.iconHome, "Home", "go:home")}<h1>${title}</h1>${extra}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</header>`;
+  const pills = extra.includes("class=\"pills\"") ? extra : `<div class="pills">${extra}</div>`;
+  return `<header class="top"><div class="top-left">${iconBtn(Assets.iconHome, "Home", "go:home")}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</div><h1>${title}</h1>${pills}</header>`;
 }
 
 function pawPill(state, extra = "") {
@@ -249,7 +250,7 @@ function payBits(order) {
 }
 
 function orderCard(state, index, which = "main") {
-  const orders = which === "daily" ? state.daily.orders : state.orders;
+  const orders = which === "daily" ? state.daily.orders : which === "daybuild" ? (state.daybuild && state.daybuild.orders) : state.orders;
   const order = orders && orders[index];
   const name = order ? spotOf(state, index).name : spotOf(state, index).name;
   const act = `order:${index}`;
@@ -276,10 +277,11 @@ function cellHtml(cell, index, open, which) {
 }
 
 function gridHtml(state, which) {
-  const daily = which === "daily";
-  const cols = daily ? SETTINGS.daily.cols : SETTINGS.board.cols;
-  const rows = daily ? SETTINGS.daily.rows : SETTINGS.board.rows;
-  const cells = daily ? state.daily.board || [] : state.board;
+  const play = which === "daily" || which === "daybuild";
+  const daily = play;
+  const cols = play ? SETTINGS.daily.cols : SETTINGS.board.cols;
+  const rows = play ? SETTINGS.daily.rows : SETTINGS.board.rows;
+  const cells = which === "daybuild" ? (state.daybuild && state.daybuild.board) || [] : play ? state.daily.board || [] : state.board;
   const boxes = daily ? [] : state.boxes || [];
   let html = "";
   for (let i = 0; i < cols * rows; i++) {
@@ -297,8 +299,14 @@ function gridHtml(state, which) {
     const show = wild || known(state, cell.chain, cell.tier);
     const label = wild ? "Wild Item" : show ? chainName(cell.chain, cell.tier) : "";
     const popping = state.pop && state.pop.which === which && state.pop.index === i && state.pop.until > Date.now();
+    if (cell.present) {
+      html += `<div class="cell present" data-drop="cell:${i}">${img(Assets.giftClosed, "Mystery Present")}</div>`;
+      continue;
+    }
+    const blockArt = daily ? Assets.frozen : Assets.paintSplat;
+    const blockName = daily ? "frozen" : "paint";
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
-    const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${img(Assets.cobweb, "", 'class="web"')}` : img(src, label, show ? "" : 'class="sil"');
+    const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${img(blockArt, "", `class="web ${blockName}"`)}` : img(src, label, show ? "" : 'class="sil"');
     const hint = !daily && state.hintIndex === i;
     const dragLesson = !daily && state.tutorDrag === i;
     const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;
@@ -439,6 +447,10 @@ function modalHtml(state) {
   if (modal.type === "storage") return `<div class="scrim" data-act="dismiss">${storageBody(state)}</div>`;
   if (modal.type === "need-boost") return `<div class="scrim" data-act="dismiss">${needBoostBody(modal)}</div>`;
   if (modal.type === "rewards") return `<div class="scrim" data-act="${scrim}">${rewardsBody(state)}</div>`;
+  if (modal.type === "day-rewards") return `<div class="scrim" data-act="${scrim}">${dayRewardBody(state)}</div>`;
+  if (modal.type === "today") return `<div class="scrim" data-act="stop">${todayBody(state)}</div>`;
+  if (modal.type === "pawjar") return `<div class="scrim" data-act="stop">${pawJarBody()}</div>`;
+  if (modal.type === "need") return `<div class="scrim" data-act="dismiss">${needBody(state)}</div>`;
   if (modal.type === "starter") return `<div class="scrim" data-act="stop">${starterBody()}</div>`;
   if (modal.type === "item") return `<div class="scrim" data-act="dismiss">${itemBody(modal)}</div>`;
   if (modal.type === "confirm") {
@@ -452,7 +464,7 @@ function modalHtml(state) {
   return `<div class="scrim" data-act="dismiss"><div class="card" data-act="stop">
     <h2>${modal.title || "Hello"}</h2>
     <p>${modal.text || ""}</p>
-    <button class="plate green lg" data-act="dismiss"><span class="btn-label">OK</span></button>
+    <button class="plate green lg" data-act="dismiss"><span class="btn-label">${modal.label || "OK"}</span></button>
   </div></div>`;
 }
 
@@ -484,7 +496,7 @@ function spendBody(state) {
 
 function orderBody(state) {
   const modal = state.modal;
-  const orders = modal.which === "daily" ? state.daily.orders : state.orders;
+  const orders = modal.which === "daily" ? state.daily.orders : modal.which === "daybuild" ? (state.daybuild && state.daybuild.orders) : state.orders;
   const order = orders && orders[modal.index];
   if (!order) return "";
   const name = spotOf(state, modal.index).name;
@@ -688,8 +700,7 @@ function toastHtml(toasts) {
 
 function home(state) {
   return `<div class="screen home">
-    ${pawPill(state)}
-    ${iconBtn(Assets.iconCog, "Settings", "go:settings")}
+    ${topBar("", pawPill(state))}
     <div class="logo-glow"><div class="logo-art">
       ${img(Assets.logo, "Ink and Muffin")}
       <i class="blink ink-a"></i><i class="blink ink-b"></i>
@@ -704,7 +715,8 @@ function home(state) {
     <div class="home-dock">
       <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
       <div class="home-grid">
-        <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Weekly Build</b></button>
+        <button class="homecard daily" data-act="go:daily" data-hl="menu-weekly">${img(Assets.iconDaily, "")}<b>Weekly Challenge</b></button>
+        <button class="homecard daybuild" data-act="go:daybuild" data-hl="menu-daily">${img(Assets.iconDailyBuild, "")}<b>Daily Build</b></button>
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
         <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
@@ -733,7 +745,7 @@ function room(state, layout) {
   const done = progressCount(state);
   const total = SETTINGS.rooms.living.items.length * 3;
   return `<div class="screen room">
-    ${topBar("Living Room", `<div class="pills">${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`, 'data-kind="hammers"')}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}</div>`)}
+    ${topBar("Living Room", `${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`, 'data-kind="hammers"')}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="progress-block">
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
       <p class="small">Room Built: ${done} of ${total}</p>
@@ -741,7 +753,7 @@ function room(state, layout) {
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
     ${admireBar(state)}
     <footer class="dock">
-      <button class="plate cream dockbtn mapbtn" data-act="go:house" aria-label="Map">${img(Assets.iconMap, "")}<span class="btn-label">Map</span></button>
+      <button class="plate cream dockbtn mapbtn" data-act="go:home" data-hl="main-menu" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
       <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
       <button class="plate cream dockbtn admirebtn" data-act="admire" data-hl="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
     </footer>
@@ -751,7 +763,7 @@ function room(state, layout) {
 function board(state) {
   const armed = state.armed === "split" ? `<div class="armbar">Tap an item to split it. <button data-act="use:split">Cancel</button></div>` : "";
   return `<div class="screen board">
-    ${topBar("", `${pawPill(state, 'data-hl="paw-pill"')}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
+    ${topBar("", `${pawPill(state, 'data-hl="paw-pill"')}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`, 'data-hl="hammer-pill"')}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="petstrip">
       ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
@@ -896,17 +908,17 @@ function shopCard(id, name, sub, price, note) {
 
 function daily(state) {
   return `<div class="screen board weekly">
-    ${topBar("Weekly Build", pawPill(state))}
+    ${topBar("Weekly Challenge", `${pawPill(state)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="petstrip">
       ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0, "daily")}${orderCard(state, 1, "daily")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap"><div class="grid" data-cols="6">${gridHtml(state, "daily")}</div></div>
+    <div class="boardwrap"><div class="grid">${gridHtml(state, "daily")}</div></div>
     <div class="baskets">
       <button class="basket" data-act="basket:xmas">${img(Assets.basket("daily"), "Christmas Basket")}<b>Christmas<br>Basket</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <button class="basket" data-act="basket:ginger">${img(Assets.basket("ginger"), "Cookie Tin")}<b>Cookie Tin</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
-      <div class="basket shut" aria-label="Empty"><b>Empty</b></div>
+      <button class="basket" data-act="basket:snow">${img(Assets.basket("snow"), "Snow Bucket")}<b>Snow<br>Bucket</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <button class="basket storage" data-drop="storage" data-act="storage-open" aria-label="Storage">
         <b>Storage</b>
         <div class="slots">${state.storage.map((cell, i) => `<div class="slot" data-drop="store:${i}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier), "") : ""}</div>`).join("")}</div>
@@ -918,11 +930,57 @@ function daily(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn recycle" data-act="chain" aria-label="Recipe Book">${img(Assets.iconRecipe, "Recipe Book", 'class="ricon"')}</button>
+      <button class="plate cream stripbtn menu-home" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
       <button class="plate green boardgo" data-act="open-rewards" data-hl="rewards"><span class="btn-label">Rewards</span></button>
       <div class="plate cream stripbtn recycle" data-drop="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>
   </div>`;
+}
+
+function daybuild(state) {
+  const chain = state.daybuild && state.daybuild.chain;
+  const basket = chain === "snow" ? "snow" : chain === "ginger" ? "ginger" : "daily";
+  const label = chain === "snow" ? "Snow Bucket" : chain === "ginger" ? "Cookie Tin" : "Christmas Basket";
+  return `<div class="screen board weekly">
+    ${topBar("Daily Build", `${pawPill(state)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
+    <div class="petstrip">
+      ${spotAvatar(state, 0)}
+      <div class="orders">${orderCard(state, 0, "daybuild")}${orderCard(state, 1, "daybuild")}</div>
+      ${spotAvatar(state, 1)}
+    </div>
+    <div class="boardwrap"><div class="grid">${gridHtml(state, "daybuild")}</div></div>
+    <div class="baskets">
+      <button class="basket" data-act="basket:${chain || "xmas"}">${img(basket === "daily" ? Assets.basket("daily") : Assets.basket(basket), label)}<b>${label}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
+      <div class="basket shut" aria-label="Empty"><b>Empty</b></div>
+      <div class="basket shut" aria-label="Empty"><b>Empty</b></div>
+      <button class="basket storage" data-drop="storage" data-act="storage-open" aria-label="Storage"><b>Storage</b><div class="slots">${state.storage.map((cell, i) => `<div class="slot" data-drop="store:${i}">${cell ? img(cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier), "") : ""}</div>`).join("")}</div></button>
+    </div>
+    <div class="boosts">
+      ${boostBtn(state, "pawpack", "Paw Pack", "+50 paws")}
+      ${boostBtn(state, "split", "Split", "1 to 2")}
+      ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
+    </div>
+    <div class="strip">
+      <button class="plate cream stripbtn menu-home" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
+      <button class="plate green boardgo" data-act="open-day-rewards" data-hl="day-rewards"><span class="btn-label">Rewards</span></button>
+      <div class="plate cream stripbtn recycle" data-drop="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
+    </div>
+  </div>`;
+}
+
+function rewardCard(reward, extra = "") {
+  if (!reward) return "";
+  if (reward.kind === "boost") {
+    const bits = (reward.boosts || []).map((id) => {
+      const name = { pawpack: "Paw Pack", split: "Split", wild: "Any Piece" }[id] || id;
+      return `<div>${img(Assets.boost(id), name)}<b>${name}</b></div>`;
+    }).join("");
+    return `<div class="gift-row">${bits}</div>${extra}`;
+  }
+  const item = rewardById(reward.id || reward);
+  if (!item) return "";
+  const labels = fitLabels(item.fits);
+  return `<button class="prize" data-act="item:${item.id}" aria-label="${item.name}">${img(item.icon, item.name)}<b>${item.name}</b><span class="small">Fits Following Slots: ${labels.join(", ")}</span></button>`;
 }
 
 function rewardsBody(state) {
@@ -953,6 +1011,47 @@ function rewardsBody(state) {
   </div>`;
 }
 
+function dayRewardBody(state) {
+  const reward = state.daybuild && state.daybuild.reward;
+  const claimed = state.daybuild && state.daybuild.claimed;
+  return `<div class="card rewards" data-act="stop">
+    <h2>Today's Reward</h2>
+    <p class="week-timer" data-hl="day-timer">${img(Assets.iconClock, "")}<span>${claimed ? "Collected" : "Still to earn"}</span></p>
+    ${rewardCard(reward)}
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
+  </div>`;
+}
+
+function todayBody(state) {
+  const reward = state.daybuild && state.daybuild.reward;
+  return `<div class="card rewards" data-act="stop">
+    <h2>Today's Daily Build Reward!</h2>
+    ${rewardCard(reward)}
+    <button class="plate green lg" data-act="go:daybuild"><span class="btn-label">Daily Build</span></button>
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
+  </div>`;
+}
+
+function pawJarBody() {
+  return `<div class="card" data-act="stop">
+    <h2>Paw Jar</h2>
+    <p>You've used quite a few Paws. Let's top them up!</p>
+    <button class="plate green lg" data-act="pawjar-go"><span class="btn-label">Let's Go</span></button>
+  </div>`;
+}
+
+function needBody(state) {
+  const modal = state.modal;
+  const cost = modal.cost || {};
+  const piece = cost.tier ? chainName(modal.itemId ? (SETTINGS.rooms.living.items.find((row) => row.id === modal.itemId) || {}).chain : "", cost.tier) : "";
+  const pieceIcon = cost.tier ? `<span class="pay">${img(Assets.chain((SETTINGS.rooms.living.items.find((row) => row.id === modal.itemId) || {}).chain, cost.tier), piece)}<span class="small">${piece}</span></span>` : "";
+  return `<div class="card" data-act="stop">
+    <h2>Not Enough</h2>
+    <p class="costline">${img(Assets.hammer, "Hammers")}<span class="num">${fmt(cost.hammers || 0)}</span>${pieceIcon}</p>
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
+  </div>`;
+}
+
 function starterBody() {
   return `<div class="card starter" data-act="stop">
     <h2>Here's a Free Gift to get you started!</h2>
@@ -978,21 +1077,42 @@ function itemBody(modal) {
   </div>`;
 }
 
-function house(state) {
-  const openIds = new Set(state.unlockedRooms || ["living"]);
-  const tiles = SETTINGS.house.map((room) => {
-    if (room.id === "living" || room.open) {
-      return `<button class="tile wide" data-act="go:room"><span class="mini-sofa"></span><span class="mini-rug"></span><b>${room.name}</b></button>`;
+const ROOM_ORDER = ["living", "kitchen", "bedroom", "bathroom", "garden"];
+
+function roomUnlocked(state, id) {
+  if (id === "living") return true;
+  const index = ROOM_ORDER.indexOf(id);
+  const prev = ROOM_ORDER[index - 1];
+  if (prev === "living") return !!state.finished;
+  return (state.revealedRooms || []).includes(prev) && !!state.finished && prev === "living";
+}
+
+function house(state, mapRooms) {
+  const rooms = mapRooms && mapRooms.rooms ? mapRooms.rooms : {};
+  const mists = [];
+  const labels = [];
+  for (const id of ROOM_ORDER) {
+    const spec = rooms[id] || {};
+    const rect = spec.rect || { x: 10, y: 10, w: 30, h: 20 };
+    const badge = spec.badge || { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
+    const open = roomUnlocked(state, id);
+    if (!open && id !== "living") {
+      mists.push(`<img class="map-mist" data-room="${id}" src="map/mist_${id}.webp" alt="">`);
     }
-    if (openIds.has(room.id)) {
-      return `<button class="tile wide open" data-act="room-wait:${room.name}"><b>${room.name}</b><span class="small">Unlocked</span></button>`;
-    }
-    return `<button class="tile locked" data-act="soon:${room.name}">${LOCK}<b>${room.name}</b></button>`;
-  }).join("");
-  return `<div class="screen paper">
+    labels.push(`<b class="map-name" style="left:${badge.x}%;top:${badge.y}%;width:${rect.w}%">${meta.name}</b>`);
+    labels.push(open
+      ? `<button class="map-hammer" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" style="left:${badge.x}%;top:${badge.y}%">${img(Assets.hammer, "")}</button>`
+      : `<button class="map-lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" style="left:${badge.x}%;top:${badge.y}%">${LOCK}</button>`);
+  }
+  return `<div class="screen map-screen">
     ${topBar("Map")}
-    <p class="small center">The bungalow, from the front.</p>
-    <div class="plan"><div class="bungalow">${tiles}</div></div>
+    <div class="map-hold"><div class="map-stage">
+      <img class="map-base" src="map/map_base.webp" alt="">
+      ${mists.join("")}
+      <img class="map-fog" src="map/fog_edge.webp" alt="">
+      ${labels.join("")}
+    </div></div>
   </div>`;
 }
 
@@ -1010,7 +1130,7 @@ function settings(state) {
   </div>`;
 }
 
-export function render(state, layout, toasts = []) {
+export function render(state, layout, toasts = [], mapRooms = null) {
   let screen = "";
   if (state.screen === "room") screen = room(state, layout);
   else if (state.screen === "board") screen = board(state);
@@ -1018,7 +1138,8 @@ export function render(state, layout, toasts = []) {
   else if (state.screen === "home") screen = home(state);
   else if (state.screen === "shop") screen = shop(state);
   else if (state.screen === "daily") screen = daily(state);
-  else if (state.screen === "house") screen = house(state);
+  else if (state.screen === "daybuild") screen = daybuild(state);
+  else if (state.screen === "house") screen = house(state, mapRooms);
   else if (state.screen === "settings") screen = settings(state);
   else screen = home(state);
   return `${screen}${modalHtml(state)}${tutorHtml(state)}${toastHtml(toasts)}`;

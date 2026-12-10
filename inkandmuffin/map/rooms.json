@@ -1,0 +1,69 @@
+{
+  "canvas": {
+    "w": 720,
+    "h": 1280
+  },
+  "note": "x,y,w,h and badge x,y are percentages of the map_base canvas; mist_*.webp and fog_edge.webp are full-canvas aligned to map_base",
+  "rooms": {
+    "living": {
+      "rect": {
+        "x": 41.24,
+        "y": 54.21,
+        "w": 52.55,
+        "h": 23.2
+      },
+      "badge": {
+        "x": 67.52,
+        "y": 66.53
+      }
+    },
+    "kitchen": {
+      "rect": {
+        "x": 68.8,
+        "y": 22.18,
+        "w": 24.45,
+        "h": 16.84
+      },
+      "badge": {
+        "x": 81.02,
+        "y": 30.6
+      }
+    },
+    "bedroom": {
+      "rect": {
+        "x": 40.15,
+        "y": 22.18,
+        "w": 27.55,
+        "h": 37.58
+      },
+      "badge": {
+        "x": 54.01,
+        "y": 40.97
+      }
+    },
+    "bathroom": {
+      "rect": {
+        "x": 68.8,
+        "y": 39.73,
+        "w": 24.45,
+        "h": 13.76
+      },
+      "badge": {
+        "x": 81.02,
+        "y": 46.61
+      }
+    },
+    "garden": {
+      "rect": {
+        "x": 2.19,
+        "y": 11.91,
+        "w": 36.5,
+        "h": 74.54
+      },
+      "badge": {
+        "x": 20.26,
+        "y": 48.87
+      }
+    }
+  }
+}

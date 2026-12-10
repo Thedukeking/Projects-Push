@@ -298,7 +298,8 @@ function gridHtml(state, which) {
     const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${img(Assets.cobweb, "", 'class="web"')}` : img(src, label, show ? "" : 'class="sil"');
     const hint = !daily && state.hintIndex === i;
     const dragLesson = !daily && state.tutorDrag === i;
-    const mark = hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
+    const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;
+    const mark = glow ? glow.hl : hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
     html += `<div class="cell${popping ? " pop" : ""}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
   }
   return html;
@@ -351,8 +352,10 @@ function buildBody(state) {
   }
   const hideClose = tut && (tut.act === "ask-build-step" || tut.act === "sofa-done" || tut.id === "wall-plan" || tut.id === "sofa-plan");
   return `<div class="card repair" data-act="stop">
-    <h2>${item.name}</h2>
-    <div class="stages">${tiles}</div>
+    <div class="plan-top" data-hl="plan-top">
+      <h2>${item.name}</h2>
+      <div class="stages">${tiles}</div>
+    </div>
     <p class="status">${status}</p>
     ${action}
     ${hideClose ? "" : `<button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>`}
@@ -640,12 +643,23 @@ function celebrateBody(state, modal) {
 }
 
 function tutorHtml(state) {
+  if (state.screen === "settings") return "";
   const tut = tutorialView(state);
   if (!tut || tut.gift) return "";
+  if (tut.id === "admire1b" || tut.id === "admire2b") return "";
   const paras = tut.say.split("\n").filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
   const btn = tut.btn ? `<button class="plate green lg" data-act="${tut.act}" data-hl="tutor-next"><span class="btn-label">${tut.btn}</span></button>` : "";
   const sit = tut.id === "sofa-self" ? " sit" : "";
   return `<div class="tutor-bubble${sit}">${paras}${btn}</div>`;
+}
+
+function admireBar(state) {
+  if (!state.admire || state.screen !== "room") return "";
+  const tut = tutorialView(state);
+  const guided = tut && (tut.id === "admire1b" || tut.id === "admire2b");
+  const note = guided ? `<p class="admire-note">${tut.say}</p>` : "";
+  const lit = guided ? " lit" : "";
+  return `<div class="admire-bar">${note}<button class="admire-x${lit}" data-act="admire-close" data-hl="admire-x" aria-label="Close"><span>X</span></button></div>`;
 }
 
 function toastHtml(toasts) {
@@ -705,6 +719,7 @@ function room(state, layout) {
       <p class="small">Room Built: ${done} of ${total}</p>
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
+    ${admireBar(state)}
     <footer class="dock">
       <button class="plate cream dockbtn mapbtn" data-act="go:house" aria-label="Map">${img(Assets.iconMap, "")}<span class="btn-label">Map</span></button>
       <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
@@ -743,7 +758,6 @@ function board(state) {
       <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>
     ${armed}
-    ${state.hintIndex != null ? `<div class="hint-hand" aria-hidden="true"><svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 20h40M34 8l16 12-16 12" fill="none" stroke="#2b2118" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ""}
   </div>`;
 }
 

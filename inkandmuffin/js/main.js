@@ -165,48 +165,88 @@ function pushToast(text) {
   }, 1600);
 }
 
+function spotlightNodes(tut) {
+  if (tut.planTop) {
+    const top = stage.querySelector(".plan-top");
+    return top ? [top] : [];
+  }
+  if (tut.lit) {
+    const card = stage.querySelector(".scrim .card");
+    return card ? [card] : [];
+  }
+  const keys = tut.hls || [];
+  return keys.flatMap((hl) => [...stage.querySelectorAll(`[data-hl="${hl}"]`)]);
+}
+
 function placeRing() {
   const tut = tutorialView(game.state);
   const bubble = stage.querySelector(".tutor-bubble");
-  if (!tut) return;
-  if (tut.id === "sofa-self") {
+  if (!tut || game.state.screen === "settings") return;
+  if (tut.id === "admire1b" || tut.id === "admire2b") return;
+  if (tut.id === "sofa-self" && bubble) {
     bubble.classList.add("sit");
     bubble.style.top = "auto";
     bubble.style.bottom = "120px";
     bubble.style.transform = "none";
     return;
   }
-  let nodes = !tut.hl || tut.hl === "tutor-next" ? [] : [...stage.querySelectorAll(`[data-hl="${tut.hl}"]`)];
-  if (tut.lit) {
-    const card = stage.querySelector(".scrim .card");
-    if (card) nodes = [card];
-  }
+  const nodes = spotlightNodes(tut);
   const outer = stage.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
-  let ringTop = null;
-  let ringBottom = null;
-  if (nodes.length) {
-    let left = Infinity;
-    let top = Infinity;
-    let right = -Infinity;
-    let bottom = -Infinity;
-    for (const node of nodes) {
-      const box = node.getBoundingClientRect();
-      left = Math.min(left, box.left);
-      top = Math.min(top, box.top);
-      right = Math.max(right, box.right);
-      bottom = Math.max(bottom, box.bottom);
+  const pad = 6;
+  const holes = nodes.map((node) => {
+    const box = node.getBoundingClientRect();
+    return {
+      x: (box.left - outer.left) / scale - pad,
+      y: (box.top - outer.top) / scale - pad,
+      w: box.width / scale + pad * 2,
+      h: box.height / scale + pad * 2,
+    };
+  }).map((hole) => ({ ...hole, bottom: hole.y + hole.h }));
+  if (holes.length) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "tutor-mask");
+    const viewW = stage.offsetWidth || 390;
+    const viewH = stage.offsetHeight || 844;
+    svg.setAttribute("viewBox", `0 0 ${viewW} ${viewH}`);
+    const mask = document.createElementNS("http://www.w3.org/2000/svg", "mask");
+    mask.setAttribute("id", "tutor-holes");
+    mask.setAttribute("maskUnits", "userSpaceOnUse");
+    mask.setAttribute("maskContentUnits", "userSpaceOnUse");
+    mask.setAttribute("x", "0");
+    mask.setAttribute("y", "0");
+    mask.setAttribute("width", String(viewW));
+    mask.setAttribute("height", String(viewH));
+    const base = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    base.setAttribute("width", "100%");
+    base.setAttribute("height", "100%");
+    base.setAttribute("fill", "white");
+    mask.appendChild(base);
+    for (const hole of holes) {
+      const cut = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      cut.setAttribute("x", hole.x);
+      cut.setAttribute("y", hole.y);
+      cut.setAttribute("width", hole.w);
+      cut.setAttribute("height", hole.h);
+      cut.setAttribute("rx", "16");
+      cut.setAttribute("fill", "black");
+      mask.appendChild(cut);
+      const ring = document.createElement("div");
+      ring.className = "ring";
+      ring.style.left = `${hole.x}px`;
+      ring.style.top = `${hole.y}px`;
+      ring.style.width = `${hole.w}px`;
+      ring.style.height = `${hole.h}px`;
+      stage.appendChild(ring);
     }
-    const ring = document.createElement("div");
-    ring.className = "ring";
-    const pad = 6;
-    ring.style.left = `${(left - outer.left) / scale - pad}px`;
-    ring.style.top = `${(top - outer.top) / scale - pad}px`;
-    ring.style.width = `${(right - left) / scale + pad * 2}px`;
-    ring.style.height = `${(bottom - top) / scale + pad * 2}px`;
-    stage.appendChild(ring);
-    ringTop = (top - outer.top) / scale;
-    ringBottom = (bottom - outer.top) / scale;
+    const shade = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    shade.setAttribute("width", "100%");
+    shade.setAttribute("height", "100%");
+    shade.setAttribute("fill", "rgba(43, 33, 24, 0.48)");
+    shade.setAttribute("mask", "url(#tutor-holes)");
+    svg.appendChild(mask);
+    svg.appendChild(shade);
+    stage.appendChild(svg);
   } else {
     const dim = document.createElement("div");
     dim.className = "tutor-dim";
@@ -215,7 +255,16 @@ function placeRing() {
   if (!bubble) return;
   bubble.classList.remove("in-card");
   const bubbleH = bubble.offsetHeight || 120;
+  const hits = (top) => holes.some((hole) => top < hole.bottom + 8 && top + bubbleH > hole.y - 8);
   const card = stage.querySelector(".scrim .card");
+  if (card && tut.planTop) {
+    const box = card.getBoundingClientRect();
+    const below = (box.bottom - outer.top) / scale + 8;
+    const above = (box.top - outer.top) / scale - bubbleH - 8;
+    bubble.style.top = `${below + bubbleH <= 836 ? below : Math.max(56, above)}px`;
+    bubble.style.transform = "none";
+    return;
+  }
   if (card) {
     const box = card.getBoundingClientRect();
     const cardTop = (box.top - outer.top) / scale;
@@ -223,8 +272,7 @@ function placeRing() {
     const gap = 10;
     const candidates = [cardBottom + gap, cardTop - bubbleH - gap];
     const fits = (top) => top >= 8 && top + bubbleH <= 836;
-    const hitsHighlight = (top) => ringTop != null && top < ringBottom + 8 && top + bubbleH > ringTop - 8;
-    const spot = candidates.find((top) => fits(top) && !hitsHighlight(top));
+    const spot = candidates.find((top) => fits(top) && !hits(top));
     if (spot != null) {
       bubble.style.top = `${spot}px`;
       bubble.style.transform = "none";
@@ -238,18 +286,9 @@ function placeRing() {
     else card.insertBefore(bubble, card.firstChild);
     return;
   }
-  let top = (844 - bubbleH) / 2;
-  if (ringTop != null) {
-    const overlaps = top < ringBottom + 12 && top + bubbleH > ringTop - 12;
-    if (overlaps) {
-      const above = ringTop - bubbleH - 16;
-      const below = ringBottom + 16;
-      if (above >= 12) top = above;
-      else if (below + bubbleH <= 832) top = below;
-      else top = Math.max(12, Math.min(above, 844 - bubbleH - 12));
-    }
-  }
-  bubble.style.top = `${top}px`;
+  const candidates = [640, 560, 120, 200, 280, 360, 440, (844 - bubbleH) / 2];
+  const spot = candidates.find((top) => top >= 56 && top + bubbleH <= 832 && !hits(top));
+  bubble.style.top = `${spot != null ? spot : Math.max(56, 844 - bubbleH - 16)}px`;
   bubble.style.transform = "none";
 }
 
@@ -399,14 +438,28 @@ function actOf(target) {
 let pressSeq = 0;
 let pendingPress = null;
 
+const SETTINGS_ACTS = new Set(["go:settings", "go:home", "toggle:sound", "toggle:music", "mute", "ask-reset", "confirm-reset", "dismiss"]);
+
+function admireGate(action) {
+  if (!game.state.admire) return "run";
+  if (SETTINGS_ACTS.has(action) || action === "admire-close") return "run";
+  const tut = tutorialView(game.state);
+  const guided = tut && (tut.id === "admire1b" || tut.id === "admire2b");
+  if (guided) return "ignore";
+  if (action === "admire") return "run";
+  return "exit";
+}
+
 function runNode(node) {
   if (!node || !node.isConnected || suppressClick) return;
-  if (game.state.admire && node.dataset.act !== "admire") {
+  const action = node.dataset.act;
+  const gate = admireGate(action);
+  if (gate === "ignore") return;
+  if (gate === "exit") {
     handle(game.perform("admire"));
     return;
   }
   audio.unlock();
-  const action = node.dataset.act;
   let arg;
   if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
   handle(game.perform(action, arg));
@@ -454,7 +507,13 @@ stage.addEventListener("click", (event) => {
     return;
   }
   const node = actOf(event.target);
+  if (node && node.dataset.act === "admire-close") {
+    runNode(node);
+    return;
+  }
   if (game.state.admire && !node) {
+    const tut = tutorialView(game.state);
+    if (tut && (tut.id === "admire1b" || tut.id === "admire2b")) return;
     handle(game.perform("admire"));
     return;
   }

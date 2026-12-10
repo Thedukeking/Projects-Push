@@ -8,20 +8,20 @@ const STEPS = [
   { id: "intro", screen: "room", say: "This is your Living Room. It's a little plain right now, so let's brighten it up!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
   { id: "wall-tap", item: "wall", screen: "room", say: "Tap the hammer on the Back Wall.", hl: "disc-wall", expect: "open:wall" },
   { id: "wall-style", item: "wall", screen: "room", say: "Pick a style for your walls! Then tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "wall-plan", item: "wall", screen: "room", say: "This is your Build Plan. You need Hammers to start making Improvements on your home!", hl: "tutor-next", btn: "Next", expect: "tutor-next", lit: true },
+  { id: "wall-plan", item: "wall", screen: "room", say: "This is your Build Plan. You need Hammers to start making Improvements on your home!", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
   { id: "wall-play", screen: "room", say: "You can earn hammers by completing orders! Let's head to the board.", hl: "go-board", expect: "go:board" },
   { id: "board-intro", screen: "board", say: "This is the play board.", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
   { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "paws", screen: "board", say: "Paws pay for pieces. Orders send them back.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
+  { id: "paws", screen: "board", say: "Paws pay for pieces.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
   { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket:yarn" },
   { id: "merge", screen: "board", say: "Drag one piece onto the other.", hl: "pair-yarn-1", expect: "merge:yarn" },
-  { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over.", hl: "order-0", expect: "deliver:0" },
+  { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over.", hls: ["order-0", "yarn-ball"], expect: "deliver:0" },
   { id: "basket3", screen: "board", say: "Tap the Yarn Basket once more.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over.", hl: "order-1", expect: "deliver:1" },
-  { id: "free-web", screen: "board", say: "Drag this onto the cobweb next to it. That frees it.", hl: "free-web", expect: "web" },
-  { id: "store", screen: "board", say: "Drag the glowing piece into Storage.", hl: "store-piece", expect: "store" },
-  { id: "recycle", screen: "board", say: "Recycle clears a spare. Drag a piece onto it.", hl: "recycle", expect: "recycle" },
-  { id: "back", screen: "board", say: "That's enough hammers. Tap Back To Build.", hl: "back-room", expect: "go:room" },
+  { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over.", hls: ["order-1", "yarn-tuft"], expect: "deliver:1" },
+  { id: "free-web", screen: "board", say: "Drag this Yarn Tuft onto the Cobweb. That removes the Cobweb!", hls: ["tuft-web", "tuft-loose"], expect: "web" },
+  { id: "store", screen: "board", say: "This is your Storage! Drag a piece into it to save for later.", hls: ["storage", "store-piece"], expect: "store" },
+  { id: "recycle", screen: "board", say: "Recycle clears a spare. Drag a piece onto it.", hls: ["recycle", "recycle-piece"], expect: "recycle" },
+  { id: "back", screen: "board", say: "You've got enough Hammers now! Let's go Back To Build!", hl: "back-room", expect: "go:room" },
   { id: "wg1", item: "wall", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg1y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "wall-cheer", screen: "room", say: "Well Done! Your Wall is looking better already!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
@@ -31,7 +31,7 @@ const STEPS = [
   { id: "wg3", item: "wall", screen: "room", say: "And let's finish it off! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "admire1", screen: "room", say: "Let's take a step back and take a look at our work! Tap Admire.", hl: "admire", expect: "admire" },
-  { id: "admire1b", screen: "room", say: "Looking good! But I think it's missing something...", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
+  { id: "admire1b", screen: "room", say: "Looking good! But I think it's missing something...", hl: "admire-x", expect: "admire-close" },
   { id: "sofa-gift", item: "sofa", screen: "room", say: "Let's add a sofa! Here are all the materials you need!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
   { id: "sofa-tap", item: "sofa", screen: "room", say: "Tap the Hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
   { id: "sofa-style", item: "sofa", screen: "room", say: "Pick a style for your sofa! Then tap Build.", hl: "", expect: "choose-style", lit: true },
@@ -40,7 +40,7 @@ const STEPS = [
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
   { id: "admire2", screen: "room", say: "Looking better! Let's Check it out Again.", hl: "admire", expect: "admire" },
-  { id: "admire2b", screen: "room", say: "Much Better! But let's change the style.", hl: "admire", expect: "admire" },
+  { id: "admire2b", screen: "room", say: "Much Better! But let's change the style", hl: "admire-x", expect: "admire-close" },
   { id: "style-icon", item: "sofa", screen: "room", say: "Tap the Paint Brush on the Sofa!", hl: "disc-sofa", expect: "open:sofa" },
   { id: "style-swap", item: "sofa", screen: "room", say: "These styles are free! Unlock more as you go or buy for coins in the shop!\n\nChoose a new style for your sofa!", hl: "", expect: "style-close", lit: true },
   { id: "free", screen: "room", say: "The house is now yours! Decorate it as you want!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
@@ -303,7 +303,8 @@ export function tutorialView(state) {
   }
   const step = STEPS[state.tutorial.step];
   if (!step) return null;
-  return { say: step.say, hl: step.hl, btn: step.btn || "", act: step.expect, lit: !!step.lit, id: step.id, gift: !!step.gift };
+  const hls = step.hls || (step.hl && step.hl !== "tutor-next" ? [step.hl] : []);
+  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: !!step.lit, planTop: !!step.planTop, id: step.id, gift: !!step.gift };
 }
 
 export function lockText(id) {
@@ -326,14 +327,16 @@ function isAllowed(state, action) {
     return ["play", "intro-next", "go:settings", "go:home", "toggle:sound", "toggle:music", "mute", "dismiss", "ask-reset", "confirm-reset"].includes(action);
   }
   if (action === "go:settings" || action === "play") return true;
+  if (["ask-reset", "confirm-reset", "toggle:sound", "toggle:music", "mute"].includes(action)) return true;
   if (action === "dismiss") {
+    if (state.screen === "settings" || (state.modal && state.modal.type === "confirm")) return true;
     if (!exp || state.tutorial.done) return true;
     if (exp === "sofa-done") return false;
     if (exp === "style-close") return true;
     if (["choose-style", "ask-build-step", "spend-yes", "claim-gift"].includes(exp)) return false;
     return true;
   }
-  if (state.screen === "settings" && ["go:home", "toggle:sound", "toggle:music", "mute", "ask-reset", "confirm-reset"].includes(action)) return true;
+  if (state.screen === "settings" && action === "go:home") return true;
   if (!exp) return true;
   if (action === "drop" && ["merge:yarn", "merge:sticks", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
   if (exp === "spend-yes" && (action === "ask-build-step" || action === "ask-repair")) return true;
@@ -635,6 +638,7 @@ function earnOrder(who, chain, tier, hammers, paws) {
 function readyWebLesson(state) {
   ensureWeb(state, "yarn", 1);
   const cols = SETTINGS.board.cols;
+  const boxes = new Set(state.boxes || []);
   const web = state.board.findIndex((cell) => cell && cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
   if (web < 0) return;
   const row = Math.floor(web / cols);
@@ -644,10 +648,16 @@ function readyWebLesson(state) {
   if (col < cols - 1) neighbors.push(web + 1);
   if (row > 0) neighbors.push(web - cols);
   if (row < SETTINGS.board.rows - 1) neighbors.push(web + cols);
-  const spot = neighbors.find((index) => !state.board[index] && !(state.boxes || []).includes(index));
-  if (spot == null) return;
+  let spot = neighbors.find((index) => !state.board[index] && !boxes.has(index));
+  if (spot == null) spot = state.board.findIndex((cell, index) => !cell && !boxes.has(index));
+  if (spot < 0) {
+    spot = state.board.findIndex((cell, index) => index !== web && !boxes.has(index) && !(cell && cell.cobweb));
+  }
+  if (spot < 0) return;
   state.board[spot] = { chain: "yarn", tier: 1 };
   state.tutorDrag = spot;
+  state.webIndex = web;
+  state.glow = [{ index: web, hl: "tuft-web" }, { index: spot, hl: "tuft-loose" }];
   state.discovered.yarn = Math.max(state.discovered.yarn || 0, 1);
 }
 
@@ -657,22 +667,57 @@ function prepareStep(state) {
   if (!step) return;
   state.hintIndex = null;
   state.tutorDrag = null;
+  state.glow = null;
+  state.webIndex = null;
   if (step.id === "board-intro") state.orders = [null, null];
   if (step.id === "deliver") {
     state.orders[0] = earnOrder("ink", "yarn", 2, 14, 6);
     state.discovered.yarn = Math.max(state.discovered.yarn || 0, 2);
+    let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 2);
+    if (index < 0) {
+      ensureMatch(state, "yarn", 2);
+      index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 2);
+    }
+    if (index >= 0) state.glow = [{ index, hl: "yarn-ball" }];
   }
   if (step.id === "basket3" || step.id === "deliver2") {
     state.orders[1] = earnOrder("muffin", "yarn", 1, 12, 4);
     state.discovered.yarn = Math.max(state.discovered.yarn || 0, 1);
   }
+  if (step.id === "deliver2") {
+    let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
+    if (index < 0) {
+      ensureMatch(state, "yarn", 1);
+      index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
+    }
+    if (index >= 0) state.glow = [{ index, hl: "yarn-tuft" }];
+  }
   if (step.id === "free-web") readyWebLesson(state);
-  if (step.id === "recycle" && !state.board.some((cell) => cell && !cell.cobweb)) ensureLoose(state, "yarn");
+  if (step.id === "recycle") {
+    if (!state.board.some((cell) => cell && !cell.cobweb)) ensureLoose(state, "yarn");
+    const index = state.board.findIndex((cell) => cell && !cell.cobweb);
+    if (index >= 0) state.glow = [{ index, hl: "recycle-piece" }];
+  }
   if (step.id === "sofa-gift" || step.id === "wall-cheer") state.admire = false;
   if (step.id === "admire1b" || step.id === "admire2b") state.admire = true;
   if (step.id === "wall-plan" || step.id === "sofa-plan" || (step.expect === "ask-build-step" && step.item)) {
     state.repairId = step.item;
     state.modal = { type: "build", itemId: step.item };
+  }
+  if (step.expect === "choose-style" && step.item) {
+    state.repairId = step.item;
+    state.pendingStyle = null;
+    state.modal = { type: "build-styles", itemId: step.item };
+  }
+  if (step.expect === "spend-yes" && step.item) {
+    const item = itemById(step.item);
+    const stage = state.stages[step.item];
+    const cost = item && stage != null ? item.costs[stage] : null;
+    if (item && cost) {
+      state.repairId = step.item;
+      state.pending = { kind: "build" };
+      state.modal = { type: "spend", title: item.name, itemId: step.item, cost };
+    }
   }
   if (step.id === "sofa-self") {
     state.repairId = "sofa";
@@ -693,6 +738,7 @@ function prepareStep(state) {
       index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn");
     }
     state.hintIndex = index;
+    if (index >= 0) state.glow = [{ index, hl: "store-piece" }];
     state.discovered.yarn = Math.max(state.discovered.yarn || 0, 2);
   }
   if (step.expect === "ask-build-step") {
@@ -1479,6 +1525,11 @@ function apply(state, action, arg, effects) {
     return after(state, action, arg, effects, ok());
   }
 
+  if (action === "admire-close") {
+    state.admire = false;
+    return after(state, action, arg, effects, ok());
+  }
+
   if (action.startsWith("ask-buy:")) {
     const id = action.slice(8);
     const price = priceOf(id);
@@ -1493,6 +1544,8 @@ function apply(state, action, arg, effects) {
     const step = STEPS[state.tutorial.step] || STEPS[0];
     state.screen = step.screen;
     state.modal = null;
+    state.repairId = null;
+    prepareStep(state);
     return ok();
   }
 
@@ -1602,7 +1655,7 @@ function apply(state, action, arg, effects) {
       const tag = dropTag(arg, effects);
       const exp = STEPS[state.tutorial.step].expect;
       const wrongStore = exp === "store" && snap.hintIndex != null && (!arg.from || arg.from.index !== snap.hintIndex);
-      const wrongWeb = exp === "web" && snap.tutorDrag != null && (!arg.from || arg.from.index !== snap.tutorDrag);
+      const wrongWeb = exp === "web" && (snap.tutorDrag == null || !arg.from || arg.from.index !== snap.tutorDrag || snap.webIndex == null || !arg.to || arg.to.index !== snap.webIndex);
       const wrongPiece = wrongStore || wrongWeb;
       if (!result.ok || tag !== exp || wrongPiece) {
         restore(state, snap);

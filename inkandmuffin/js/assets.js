@@ -61,6 +61,7 @@ export const Assets = {
   iconHome: "img/ui/icon_home.webp",
   iconCog: "img/ui/icon_cog.webp",
   iconRecycle: "img/ui/icon_recycle.webp",
+  iconRecipe: "img/ui/icon_recipe_book.webp",
   iconShop: "img/ui/icon_shop.webp",
   iconDaily: "img/ui/icon_daily.webp",
   iconClock: "img/ui/icon_clock.webp",
@@ -103,6 +104,10 @@ export function stylePath(item, styleKey) {
 
 export function piecePath(item, stage, styleKey) {
   if (stage == null) return "";
+  if (String(styleKey || "").startsWith("reward:")) {
+    const id = String(styleKey).slice(7);
+    return id === "tree" ? "img/room/room_xmas_tree.webp" : stylePath(item, "cosy");
+  }
   if (stage === 0) return pilePath(item);
   if (stage === 1 || stage === 2) return stagePath(item, stage);
   return stylePath(item, styleKey || "cosy");

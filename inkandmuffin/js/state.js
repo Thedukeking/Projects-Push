@@ -1,5 +1,5 @@
 import {
-  SETTINGS, STAGE_NAMES, baseCount, chainMax, chainName, fmt, itemById, roomItems, yesterday, ymd,
+  SETTINGS, STAGE_NAMES, baseCount, chainMax, chainName, fmt, itemById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 
 const KEY = "inkandmuffin.merge.v3";
@@ -35,7 +35,7 @@ const STEPS = [
   { id: "sofa-gift", item: "sofa", screen: "room", say: "Let's add a sofa! Here are all the materials you need!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
   { id: "sofa-tap", item: "sofa", screen: "room", say: "Tap the Hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
   { id: "sofa-style", item: "sofa", screen: "room", say: "Pick a style for your sofa! Then tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan.", hl: "tutor-next", btn: "Next", expect: "tutor-next", lit: true },
+  { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan.", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
   { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
@@ -50,6 +50,13 @@ const SHOP = [
   { say: "This is the Shop. Spend coins on Boosts.", hl: "tab-boosts", btn: "Next", expect: "shop-next" },
   { say: `A Paw Pack is ${fmt(SETTINGS.shop.pawPack.coins)} coins. Buy one, or skip it for now.`, hl: "boost-pawpack", btn: "Skip", expect: "shop-skip" },
   { say: "Furniture and Walls hold the styles. They are a small treat.", hl: "tab-furniture", btn: "Got It", expect: "shop-done" },
+];
+
+const WEEKLY = [
+  { id: "week-intro", say: "This is the Weekly Challenge. Earn rare and exclusive rewards here.", hl: "", btn: "Next", expect: "weekly-next" },
+  { id: "week-orders", say: "Orders reset each day. Complete them to build your Weekly Streak.", hl: "", btn: "Next", expect: "weekly-next" },
+  { id: "week-rewards", say: "Tap Rewards to see your progress.", hl: "rewards", expect: "open-rewards" },
+  { id: "week-timer", say: "This is the Weekly Timer. Reach the prize before it runs out.", hl: "week-timer", btn: "Next", expect: "weekly-next" },
 ];
 
 function ok() { return { ok: true, blocked: false }; }
@@ -128,11 +135,12 @@ export function freshState() {
     coins: 0,
     refillAcc: 0,
     lastTs: Date.now(),
-    boosts: { pawpack: 0, split: 0, wild: 0, retry: 0 },
+    boosts: { pawpack: 0, split: 0, wild: 0 },
+    rewards: [],
     owned: [],
     pawPackDay: "",
     pawPackBought: 0,
-    discovered: { yarn: 0, sticks: 0, paint: 0, xmas: 0 },
+    discovered: { yarn: 0, sticks: 0, paint: 0, xmas: 0, ginger: 0 },
     stages: blankStages(),
     chosen: {},
     ownedStyles: {},
@@ -147,11 +155,13 @@ export function freshState() {
     storage: Array(SETTINGS.storageSlots).fill(null),
     orders: [tutorialYarnOrder(), null],
     daily: freshDaily(),
-    seen: { room: false, board: false, house: false, dailyDay: "", paint: false, finish: false, styleTip: false },
+    seen: { room: false, board: false, house: false, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
     tutorial: { step: 0, done: false, script: 4 },
     tutorDrag: null,
     shopTut: 0,
+    weeklyTut: 0,
+    starterArmed: false,
     introDone: false,
     introStep: 0,
     finished: false,
@@ -293,11 +303,20 @@ export function recycleGain(item) {
   };
 }
 
+function weeklyView(state) {
+  if (!state.weeklyTut || state.weeklyTut < 1 || state.weeklyTut > WEEKLY.length || state.screen !== "daily") return null;
+  const step = WEEKLY[state.weeklyTut - 1];
+  const hls = step.hl && step.hl !== "tutor-next" ? [step.hl] : [];
+  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: false, planTop: false, id: step.id, gift: false };
+}
+
 export function tutorialView(state) {
+  const weekly = weeklyView(state);
+  if (weekly) return weekly;
   if (!state.introDone || state.tutorial.done) {
     if (state.shopTut > 0 && state.shopTut < 4 && state.screen === "shop") {
       const step = SHOP[state.shopTut - 1];
-      return { say: step.say, hl: step.hl, btn: step.btn, act: step.expect === "shop-skip" ? "shop-skip" : step.expect };
+      return { say: step.say, hl: step.hl, hls: step.hl ? [step.hl] : [], btn: step.btn, act: step.expect === "shop-skip" ? "shop-skip" : step.expect, lit: false, planTop: false, id: "", gift: false };
     }
     return null;
   }
@@ -316,6 +335,7 @@ export function lockText(id) {
 
 function currentExpect(state) {
   if (!state.introDone) return "intro-next";
+  if (state.weeklyTut >= 1 && state.weeklyTut <= WEEKLY.length && state.screen === "daily") return WEEKLY[state.weeklyTut - 1].expect;
   if (!state.tutorial.done) return STEPS[state.tutorial.step].expect;
   if (state.shopTut > 0 && state.shopTut < 4 && state.screen === "shop") return SHOP[state.shopTut - 1].expect;
   return null;
@@ -329,6 +349,7 @@ function isAllowed(state, action) {
   if (action === "go:settings" || action === "play") return true;
   if (["ask-reset", "confirm-reset", "toggle:sound", "toggle:music", "mute"].includes(action)) return true;
   if (action === "dismiss") {
+    if (state.weeklyTut === 4 && state.screen === "daily") return false;
     if (state.screen === "settings" || (state.modal && state.modal.type === "confirm")) return true;
     if (!exp || state.tutorial.done) return true;
     if (exp === "sofa-done") return false;
@@ -346,6 +367,8 @@ function isAllowed(state, action) {
   if (exp === "apply-style" && action.startsWith("apply-style:")) return true;
   if (exp === "shop-skip") return action === "shop-skip" || action === "ask-buy:pawpack" || action === "spend-yes";
   if (exp === "shop-done") return action === "shop-done" || action === "tab:furniture";
+  if (exp === "weekly-next") return action === "weekly-next";
+  if (exp === "open-rewards") return action === "open-rewards";
   return action === exp;
 }
 
@@ -420,24 +443,33 @@ function treeDayList(week) {
   return [first, second];
 }
 
+function ownsReward(state, id) {
+  return (state.rewards || []).includes(id);
+}
+
+function grantReward(state, id) {
+  state.rewards = state.rewards || [];
+  if (!state.rewards.includes(id)) state.rewards.push(id);
+}
+
 function settleWeek(state) {
   const daily = state.daily;
   if (!daily || daily.weekClaimed) return;
-  const days = (daily.doneDays || []).length;
-  if (days <= 0 || days >= 7) return;
-  const gift = SETTINGS.daily.weekReward;
-  const paws = Math.round(gift.paws * days / 7);
-  const coins = Math.round(gift.coins * days / 7);
-  addPaws(state, paws);
-  state.coins += coins;
+  if ((daily.doneDays || []).length >= SETTINGS.daily.streakDays) grantReward(state, SETTINGS.daily.reward);
   daily.weekClaimed = true;
-  enqueue(state, {
-    type: "gift",
-    title: "Week's Share",
-    paws,
-    coins,
-    boost: `${days} of 7 days`,
-  });
+}
+
+export function weekCountdown(now = Date.now()) {
+  const parts = londonParts(now);
+  const idx = WEEKDAYS.indexOf(parts.weekday);
+  const elapsed = (Number(parts.hour) * 3600) + (Number(parts.minute) * 60) + Number(parts.second);
+  let left = ((7 - idx) % 7) * 86400 - elapsed;
+  if (left <= 0) left += 7 * 86400;
+  const days = Math.floor(left / 86400);
+  const hours = Math.floor((left % 86400) / 3600);
+  const mins = Math.floor((left % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  return `${hours}h ${mins}m`;
 }
 
 function rollDaily(state, now = Date.now()) {
@@ -454,15 +486,16 @@ function rollDaily(state, now = Date.now()) {
 }
 
 function makeDailyOrders(state, now = Date.now()) {
-  const parts = londonParts(now);
-  const tree = state.daily.treeDays.includes(WEEKDAYS.indexOf(parts.weekday));
-  const mid = () => SETTINGS.daily.midTier[0] + Math.floor(Math.random() * (SETTINGS.daily.midTier[1] - SETTINGS.daily.midTier[0] + 1));
-  const high = () => SETTINGS.daily.highTier[0] + Math.floor(Math.random() * (SETTINGS.daily.highTier[1] - SETTINGS.daily.highTier[0] + 1));
-  const ask = (tier) => ({ chain: "xmas", tier, got: false });
+  const span = (chain, lo, hi) => {
+    const cap = Math.min(chainMax(chain), hi);
+    const floor = Math.min(lo, cap);
+    const tier = floor + Math.floor(Math.random() * (cap - floor + 1));
+    return { chain, tier, got: false };
+  };
   const reward = { ...SETTINGS.daily.orderReward, hammers: 0 };
   const pools = [
-    tree ? [ask(mid()), ask(mid())] : [ask(high()), ask(mid())],
-    tree ? [ask(SETTINGS.daily.treeTier)] : [ask(mid())],
+    [span("ginger", 2, 3), span("xmas", 3, 4)],
+    [Math.random() < 0.5 ? span("ginger", 3, 4) : span("xmas", 4, 5)],
   ];
   return SETTINGS.orderSpots.map((spot, index) => {
     const full = index === 0;
@@ -824,13 +857,10 @@ function onEnter(state, screen) {
   if (screen === "home") offerTreat(state);
   if (screen === "daily") {
     rollDaily(state);
-    if (state.seen.dailyDay !== dayKey()) {
-      state.seen.dailyDay = dayKey();
-      enqueue(state, {
-        type: "info",
-        title: "Daily Build",
-        text: "Ink and Muffin have a little job each day. The board stays with you until Monday.",
-      });
+    if (state.tutorial.done && !state.seen.weeklyIntro) {
+      state.seen.weeklyIntro = true;
+      state.weeklyTut = 1;
+      state.modal = null;
     }
   }
 }
@@ -850,6 +880,14 @@ function go(state, screen, effects) {
   state.armed = null;
   state.screen = screen;
   if (screen === "shop" && state.shopTut === 0 && state.tutorial.done) state.shopTut = 1;
+  if (screen === "board" && state.tutorial.done && state.starterArmed && !state.seen.starterGift) {
+    state.starterArmed = false;
+    state.seen.starterGift = true;
+    state.boosts.split = (state.boosts.split || 0) + 1;
+    state.boosts.wild = (state.boosts.wild || 0) + 1;
+    state.boosts.pawpack = (state.boosts.pawpack || 0) + 1;
+    state.modal = { type: "starter" };
+  }
   onEnter(state, screen);
   effects.push({ sound: "tap" });
   return ok();
@@ -859,7 +897,6 @@ function priceOf(id) {
   if (id === "pawpack") return SETTINGS.shop.pawPack.coins;
   if (id === "split") return SETTINGS.shop.split.coins;
   if (id === "wild") return SETTINGS.shop.wild.coins;
-  if (id === "retry") return SETTINGS.shop.dailyRetry.coins;
   return null;
 }
 
@@ -932,10 +969,6 @@ function useBoost(state, id, effects) {
     effects.push({ sound: "lucky" });
     return ok();
   }
-  if (id === "retry") {
-    effects.push({ toast: "That one is not used any more." });
-    return fail();
-  }
   return fail();
 }
 
@@ -987,7 +1020,7 @@ function splitAt(state, index, effects) {
 }
 
 function tapBasket(state, chain, effects) {
-  if (chain === "xmas" || state.screen === "daily") return dailyBasket(state, effects);
+  if (state.screen === "daily") return dailyBasket(state, effects, chain === "ginger" ? "ginger" : "xmas");
   if (chain === "paint" && !paintOpen(state)) {
     effects.push({ toast: "The Paint Tin opens once the Picture is Getting There." });
     return fail();
@@ -1016,7 +1049,7 @@ function tapBasket(state, chain, effects) {
   return ok();
 }
 
-function dailyBasket(state, effects) {
+function dailyBasket(state, effects, chain = "xmas") {
   rollDaily(state);
   if (state.paws < 1) {
     state.modal = { type: "outofpaws" };
@@ -1036,8 +1069,8 @@ function dailyBasket(state, effects) {
     tier = 2;
     lucky = true;
   }
-  cells[spot] = { chain: "xmas", tier };
-  noteDiscovery(state, "xmas", tier, effects);
+  cells[spot] = { chain, tier };
+  noteDiscovery(state, chain, tier, effects);
   state.pop = { which: "daily", index: spot, until: Date.now() + 400 };
   effects.push({ sound: lucky ? "lucky" : "pop" });
   return ok();
@@ -1184,20 +1217,13 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     const finished = state.daily.orders.every((row) => !row || row.items.every((ask) => ask.got));
     if (finished && !state.daily.doneDays.includes(state.daily.day)) {
       state.daily.doneDays.push(state.daily.day);
-      if (state.daily.doneDays.length >= 7 && !state.daily.weekClaimed) {
+      state.daily.pulse = state.daily.doneDays.length;
+      if (state.daily.doneDays.length >= SETTINGS.daily.streakDays && !state.daily.weekClaimed) {
         state.daily.weekClaimed = true;
-        const gift = SETTINGS.daily.weekReward;
-        addPaws(state, gift.paws);
-        state.coins += gift.coins;
-        const names = gift.boosts.map((boost) => {
-          state.boosts[boost] += 1;
-          return boost === "pawpack" ? "Paw Pack" : "Split";
-        });
-        state.modal = { type: "gift", title: "Week Complete", paws: gift.paws, coins: gift.coins, boost: names.join(" and ") };
-        effects.push({ sound: "win" });
-      } else {
-        effects.push({ toast: "Today's build is done.", sound: "order" });
+        grantReward(state, SETTINGS.daily.reward);
       }
+      state.modal = { type: "rewards", animate: true };
+      effects.push({ sound: "win" });
     }
     return ok();
   }
@@ -1489,6 +1515,7 @@ function apply(state, action, arg, effects) {
     state.stages[item.id] = 0;
     state.pendingStyle = null;
     state.modal = null;
+    if (state.tutorial.done) state.starterArmed = true;
     return after(state, action, arg, effects, ok());
   }
 
@@ -1530,10 +1557,26 @@ function apply(state, action, arg, effects) {
     return after(state, action, arg, effects, ok());
   }
 
+  if (action === "weekly-next") {
+    if (state.weeklyTut >= 1 && state.weeklyTut <= WEEKLY.length) state.weeklyTut += 1;
+    return ok();
+  }
+
+  if (action === "open-rewards") {
+    state.modal = { type: "rewards", animate: false };
+    if (state.weeklyTut === 3) state.weeklyTut = 4;
+    return ok();
+  }
+
+  if (action.startsWith("item:")) {
+    state.modal = { type: "item", id: action.slice(5) };
+    return ok();
+  }
+
   if (action.startsWith("ask-buy:")) {
     const id = action.slice(8);
     const price = priceOf(id);
-    const names = { pawpack: "Paw Pack", split: "Split", wild: "Wild Item", retry: "Daily Retry" };
+    const names = { pawpack: "Paw Pack", split: "Split", wild: "Wild Item" };
     if (price == null) return fail();
     state.pending = { kind: "buy", id };
     state.modal = { type: "spend", title: names[id] || "Boost", buyId: id, price };
@@ -1632,7 +1675,16 @@ function apply(state, action, arg, effects) {
   else if (action === "tutor-next") result = ok();
   else if (action.startsWith("apply-style:")) {
     const bits = action.split(":");
-    result = applyOwnedStyle(state, bits[1], bits.slice(2).join(":"), effects);
+    if (bits[2] === "reward") {
+      const item = itemById(bits[1]);
+      const reward = SETTINGS.rewards.find((row) => row.id === bits[3]);
+      if (!item || !reward || !ownsReward(state, reward.id) || !slotFits(item, reward) || (state.stages[item.id] ?? 0) < 3) result = fail();
+      else {
+        state.chosen[item.id] = `reward:${reward.id}`;
+        effects.push({ sound: "tap" });
+        result = ok();
+      }
+    } else result = applyOwnedStyle(state, bits[1], bits.slice(2).join(":"), effects);
   } else if (action.startsWith("buy-style:")) {
     const bits = action.split(":");
     const id = bits[1];

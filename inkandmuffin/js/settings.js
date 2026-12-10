@@ -112,7 +112,6 @@ export const SETTINGS = {
     pawPack: { coins: 100, paws: 50, perDay: 1 },
     split: { coins: 120 },
     wild: { coins: 400 },
-    dailyRetry: { coins: 30 },
   },
 
   // Flip to true when cosmetics go on sale. Tabs unlock from this flag.
@@ -144,17 +143,11 @@ export const SETTINGS = {
   daily: {
     cols: 6,
     rows: 6,
-    chain: "xmas",
-    basketName: "Christmas Basket",
-    treeTier: 7,
-    treeDays: 2,
-    highTier: [5, 6],
-    midTier: [3, 4],
-    inkCount: 2,
-    muffinCount: 1,
+    chains: ["xmas", "ginger"],
+    streakDays: 5,
+    weekLength: 7,
     orderReward: { paws: 16, coins: 2 },
-    // Full gift at 7 days. Fewer days still pay a share of the paws and coins.
-    weekReward: { paws: 300, coins: 40, boosts: ["split", "pawpack"] },
+    reward: "tree",
   },
 
   dailyTreat: {
@@ -176,20 +169,28 @@ export const SETTINGS = {
       // Sofa 45, Side Table 65, Bookshelf 90, Rug 85, Pet Bed 110, Picture 80, Curtains 95, Wall 125. Total 695.
       items: [
         { id: "sofa", name: "2 Seater Sofa", art: "sofa", chain: "yarn", pile: "build_pile_wood", anchor: "sofa", unlockAfter: "",
+          slot: { type: "sofa", size: "2 Seater" },
           costs: [{ hammers: 10 }, { hammers: 15, tier: 2 }, { hammers: 20, tier: 3 }] },
-        { id: "sidetable", name: "Side Table", art: "sidetable", chain: "sticks", pile: "build_pile_wood", anchor: "sidetable", unlockAfter: "",
+        { id: "sidetable", name: "Small Side Table", art: "sidetable", chain: "sticks", pile: "build_pile_wood", anchor: "sidetable", unlockAfter: "",
+          slot: { type: "table", size: "Small" },
           costs: [{ hammers: 15 }, { hammers: 20, tier: 2 }, { hammers: 30, tier: 3 }] },
-        { id: "bookshelf", name: "Bookshelf", art: "bookshelf", chain: "sticks", pile: "build_pile_wood", anchor: "bookshelf", unlockAfter: "",
+        { id: "bookshelf", name: "Medium Bookcase", art: "bookshelf", chain: "sticks", pile: "build_pile_wood", anchor: "bookshelf", unlockAfter: "",
+          slot: { type: "bookcase", size: "Medium" },
           costs: [{ hammers: 20 }, { hammers: 30, tier: 3 }, { hammers: 40, tier: 4 }] },
-        { id: "rug", name: "Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
+        { id: "rug", name: "Small Round Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
+          slot: { type: "rug", size: "Small" },
           costs: [{ hammers: 20 }, { hammers: 25, tier: 3 }, { hammers: 40, tier: 4 }] },
-        { id: "petbed", name: "Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
+        { id: "petbed", name: "Small Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
+          slot: { type: "petbed", size: "Small" },
           costs: [{ hammers: 25 }, { hammers: 35, tier: 3 }, { hammers: 50, tier: 4 }] },
-        { id: "picture", name: "Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
+        { id: "picture", name: "Small Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
+          slot: { type: "picture", size: "Small" },
           costs: [{ hammers: 15 }, { hammers: 25, tier: 2 }, { hammers: 40, tier: 3 }] },
-        { id: "curtains", name: "Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
+        { id: "curtains", name: "Small Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
+          slot: { type: "curtains", size: "Small" },
           costs: [{ hammers: 20 }, { hammers: 30, tier: 3 }, { hammers: 45, tier: 4 }] },
         { id: "wall", name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
+          slot: { type: "wall", size: "Back" },
           costs: [{ hammers: 25 }, { hammers: 40, tier: 3 }, { hammers: 60, tier: 4 }] },
       ],
     },
@@ -249,7 +250,44 @@ export const SETTINGS = {
     sticks: { name: "Sticks", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Workbench", "Muffin's Kennel"] },
     paint: { name: "Paint", names: ["Paint Drop", "Paint Splodge", "Paint Tube", "Small Pot", "Paint Pot", "Big Pot", "Paint Bucket", "Rainbow Bucket"] },
     xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Small Present", "Wrapped Present", "Present Pile", "Christmas Tree"] },
+    ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House"] },
   },
+
+  // Same type only. A smaller size fits this size and every larger size of that type.
+  slotSizes: {
+    sofa: ["2 Seater", "3 Seater"],
+    table: ["Small", "Medium", "Large"],
+    bookcase: ["Small", "Medium", "Large"],
+    rug: ["Small", "Medium", "Large"],
+    petbed: ["Small", "Medium", "Large"],
+    picture: ["Small", "Medium", "Large"],
+    curtains: ["Small", "Medium", "Large"],
+    wall: ["Back"],
+    floor: ["Room"],
+  },
+
+  slotLabels: {
+    sofa: { "2 Seater": "2 Seater Sofa", "3 Seater": "3 Seater Sofa" },
+    table: { Small: "Small Side Table", Medium: "Medium Side Table", Large: "Large Side Table" },
+    bookcase: { Small: "Small Bookcase", Medium: "Medium Bookcase", Large: "Large Bookcase" },
+    rug: { Small: "Small Round Rug", Medium: "Medium Round Rug", Large: "Large Round Rug" },
+    petbed: { Small: "Small Pet Bed", Medium: "Medium Pet Bed", Large: "Large Pet Bed" },
+    picture: { Small: "Small Picture", Medium: "Medium Picture", Large: "Large Picture" },
+    curtains: { Small: "Small Curtains", Medium: "Medium Curtains", Large: "Large Curtains" },
+    wall: { Back: "Back Wall" },
+    floor: { Room: "Room Floor" },
+  },
+
+  rewards: [
+    {
+      id: "tree",
+      name: "Christmas Tree",
+      art: "img/room/room_xmas_tree.webp",
+      icon: "img/icons/xmas_7.webp",
+      fits: [{ type: "bookcase", size: "Medium" }],
+      blurb: "A festive tree for a bookcase slot.",
+    },
+  ],
 
   styles: [
     { id: "cosy", name: "Cosy" },
@@ -299,6 +337,31 @@ export function chainMax(chain) {
 
 export function chainName(chain, tier) {
   return SETTINGS.chains[chain].names[tier - 1] || "Piece";
+}
+
+export function rewardById(id) {
+  return SETTINGS.rewards.find((row) => row.id === id);
+}
+
+export function fitLabels(fits) {
+  const names = [];
+  for (const fit of fits || []) {
+    const sizes = SETTINGS.slotSizes[fit.type] || [];
+    const labels = SETTINGS.slotLabels[fit.type] || {};
+    const start = sizes.indexOf(fit.size);
+    if (start < 0) continue;
+    for (let i = start; i < sizes.length; i++) names.push(labels[sizes[i]] || `${sizes[i]} ${fit.type}`);
+  }
+  return names;
+}
+
+export function slotFits(item, reward) {
+  if (!item || !item.slot || !reward) return false;
+  return (reward.fits || []).some((fit) => {
+    if (fit.type !== item.slot.type) return false;
+    const sizes = SETTINGS.slotSizes[fit.type] || [];
+    return sizes.indexOf(fit.size) >= 0 && sizes.indexOf(item.slot.size) >= sizes.indexOf(fit.size);
+  });
 }
 
 export function baseCount(tier) {

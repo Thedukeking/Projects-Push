@@ -1,9 +1,9 @@
 import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
 import {
-  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, fmt,
+  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, fitLabels, fmt, rewardById, slotFits,
 } from "./settings.js";
 import {
-  canRepair, countdownText, discKind, jarIndex, lockText, paintOpen, progressCount, tutorialView, unlocked,
+  canRepair, discKind, jarIndex, lockText, paintOpen, progressCount, tutorialView, unlocked, weekCountdown,
 } from "./state.js";
 
 const LOCK = `<svg class="locksvg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
@@ -348,7 +348,8 @@ function buildBody(state) {
       const name = chainName(item.chain, next.tier);
       status += countItemSafe(state, item.chain, next.tier) ? ` You have a ${name} ready.` : ` Needs a ${name}.`;
     }
-    action = `<button class="plate green lg${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
+    const dull = canRepair(state, item.id) ? "" : " off";
+    action = `<button class="plate green lg${dull}${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
   }
   const hideClose = tut && (tut.act === "ask-build-step" || tut.act === "sofa-done" || tut.id === "wall-plan" || tut.id === "sofa-plan");
   return `<div class="card repair" data-act="stop">
@@ -434,6 +435,9 @@ function modalHtml(state) {
   if (modal.type === "order") return `<div class="scrim" data-act="dismiss">${orderBody(state)}</div>`;
   if (modal.type === "storage") return `<div class="scrim" data-act="dismiss">${storageBody(state)}</div>`;
   if (modal.type === "need-boost") return `<div class="scrim" data-act="dismiss">${needBoostBody(modal)}</div>`;
+  if (modal.type === "rewards") return `<div class="scrim" data-act="${scrim}">${rewardsBody(state)}</div>`;
+  if (modal.type === "starter") return `<div class="scrim" data-act="stop">${starterBody()}</div>`;
+  if (modal.type === "item") return `<div class="scrim" data-act="dismiss">${itemBody(modal)}</div>`;
   if (modal.type === "confirm") {
     return `<div class="scrim" data-act="dismiss"><div class="card" data-act="stop">
       <h2>${modal.title}</h2>
@@ -565,15 +569,28 @@ function stylePicker(state) {
   const tut = tutorialView(state);
   const changed = tut && tut.act === "style-close" && state.chosen[item.id] !== state.tutorial.sofaBuilt;
   const pulse = changed ? " tutor-pulse" : "";
+  const rewards = (state.rewards || []).map((id) => {
+    const reward = rewardById(id);
+    if (!reward || !slotFits(item, reward)) return "";
+    const on = state.chosen[item.id] === `reward:${id}`;
+    return `<button class="thumb reward${on ? " on" : ""}" data-act="apply-style:${item.id}:reward:${id}" aria-label="${reward.name}">
+      ${artImg(reward.art, reward.name)}
+      <span class="style-name">${reward.name}</span>
+      <i class="star">★</i>
+      ${on ? `<i class="picktick">✓</i>` : ""}
+    </button>`;
+  }).join("");
   return `<div class="card picker" data-act="stop">
     <h2>${item.name}</h2>
     ${body}
-    <button class="plate cream lg${pulse}" data-act="dismiss"><span class="btn-label">Close</span></button>
+    ${rewards ? `<div class="thumbs">${rewards}</div>` : ""}
+    <button class="plate cream lg${pulse}" data-act="dismiss" ${changed ? 'data-hl="style-done"' : ""}><span class="btn-label">Close</span></button>
   </div>`;
 }
 
 function chainBody(state) {
-  const blocks = ["yarn", "sticks", "paint"].map((id) => {
+  const ids = state.screen === "daily" ? SETTINGS.daily.chains : ["yarn", "sticks", "paint"];
+  const blocks = ids.map((id) => {
     const chain = SETTINGS.chains[id];
     if (id === "paint" && !paintOpen(state)) {
       return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Paint Tin is still shut.</p></section>`;
@@ -684,7 +701,7 @@ function home(state) {
     <div class="home-dock">
       <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
       <div class="home-grid">
-        <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Daily Build</b></button>
+        <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Weekly Build</b></button>
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
         <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
@@ -753,7 +770,7 @@ function board(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn" data-act="chain"><span class="btn-label">Recipe Book</span></button>
+      <button class="plate cream stripbtn recycle" data-act="chain" aria-label="Recipe Book">${img(Assets.iconRecipe, "Recipe Book", 'class="ricon"')}</button>
       <button class="plate green boardgo" data-act="go:room" data-hl="back-room"><span class="btn-label">Back To Build</span></button>
       <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>
@@ -788,8 +805,8 @@ function shop(state) {
 function shopPanel(state) {
   const tab = state.shopTab;
   if (tab === "owned") {
-    const boosts = ["pawpack", "split", "wild", "retry"].filter((id) => state.boosts[id] > 0).map((id) => {
-      const name = { pawpack: "Paw Pack", split: "Split", wild: "Wild Item", retry: "Daily Retry" }[id];
+    const boosts = ["pawpack", "split", "wild"].filter((id) => state.boosts[id] > 0).map((id) => {
+      const name = { pawpack: "Paw Pack", split: "Split", wild: "Wild Item" }[id];
       return `<div class="own-row">${img(Assets.boost(id), name)}<span>${name}</span><b class="num">${state.boosts[id]}</b></div>`;
     }).join("");
     const extras = (state.owned || []).map((id) => `<div class="own-row"><span>${cosmeticName(id)}</span></div>`).join("");
@@ -834,7 +851,11 @@ function furniturePanel(state) {
   }
   const cards = SETTINGS.rooms.living.items.filter((item) => item.id !== "wall").map((item) => {
     const thumbs = SETTINGS.styles.map((style) => styleShopCard(state, item, style.id, style.name)).join("");
-    return `<h3>${item.name}</h3><div class="shop-grid">${thumbs}</div>`;
+    const rewardCards = (state.rewards || []).filter((id) => slotFits(item, rewardById(id))).map((id) => {
+      const reward = rewardById(id);
+      return `<button class="shopcard" data-act="item:${id}">${artImg(reward.icon, reward.name)}<b>${reward.name}</b><span class="small">Reward</span></button>`;
+    }).join("");
+    return `<h3>${item.name}</h3><div class="shop-grid">${thumbs}${rewardCards}</div>`;
   }).join("");
   return `${tabs}${cards}`;
 }
@@ -871,25 +892,85 @@ function shopCard(id, name, sub, price, note) {
 }
 
 function daily(state) {
-  const done = (state.daily.doneDays || []).length;
-  const dots = Array.from({ length: 7 }, (_, index) => `<i class="${index < done ? "on" : ""}"></i>`).join("");
-  const gift = done >= 7
-    ? `<p class="small center">The week is complete.</p>`
-    : `<p class="small center">Each day adds to the week's gift. All 7 days brings the full gift, with a Split and a Paw Pack.</p>`;
-  return `<div class="screen board dailyplay">
-    ${topBar("Daily Build", pawPill(state))}
-    <div class="weekline">
-      <div class="weekdots" aria-label="${done} of 7 days">${dots}</div>
-      <span class="clock">${img(Assets.iconClock, "")}<span class="small" data-bind="reset">${countdownText()}</span></span>
-    </div>
+  return `<div class="screen board weekly">
+    ${topBar("Weekly Build", pawPill(state))}
     <div class="petstrip">
       ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0, "daily")}${orderCard(state, 1, "daily")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="daily-grid">${gridHtml(state, "daily")}</div>
-    <button class="basket daily-basket" data-act="basket:xmas">${img(Assets.basket("daily"), SETTINGS.daily.basketName)}<b>${SETTINGS.daily.basketName}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
-    ${gift}
+    <div class="boardwrap"><div class="grid" data-cols="6">${gridHtml(state, "daily")}</div></div>
+    <div class="baskets">
+      <button class="basket" data-act="basket:xmas">${img(Assets.basket("daily"), "Christmas Basket")}<b>Christmas<br>Basket</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
+      <button class="basket" data-act="basket:ginger">${img(Assets.basket("ginger"), "Cookie Tin")}<b>Cookie Tin</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
+      <div class="basket shut" aria-label="Empty"><b>Empty</b></div>
+      <button class="basket storage" data-drop="storage" data-act="storage-open" aria-label="Storage">
+        <b>Storage</b>
+        <div class="slots">${state.storage.map((cell, i) => `<div class="slot" data-drop="store:${i}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier), "") : ""}</div>`).join("")}</div>
+      </button>
+    </div>
+    <div class="boosts">
+      ${boostBtn(state, "pawpack", "Paw Pack", "+50 paws")}
+      ${boostBtn(state, "split", "Split", "1 to 2")}
+      ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
+    </div>
+    <div class="strip">
+      <button class="plate cream stripbtn recycle" data-act="chain" aria-label="Recipe Book">${img(Assets.iconRecipe, "Recipe Book", 'class="ricon"')}</button>
+      <button class="plate green boardgo" data-act="open-rewards" data-hl="rewards"><span class="btn-label">Rewards</span></button>
+      <div class="plate cream stripbtn recycle" data-drop="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
+    </div>
+  </div>`;
+}
+
+function rewardsBody(state) {
+  const done = Math.min(SETTINGS.daily.streakDays, (state.daily.doneDays || []).length);
+  const goal = SETTINGS.daily.streakDays;
+  const reward = rewardById(SETTINGS.daily.reward);
+  const labels = fitLabels(reward.fits);
+  const animate = state.modal && state.modal.animate;
+  const points = Array.from({ length: goal }, (_, index) => {
+    const on = index < done ? " on" : "";
+    const fresh = animate && index === done - 1 ? " fresh" : "";
+    return `<i class="point${on}${fresh}"></i>`;
+  }).join("");
+  return `<div class="card rewards" data-act="stop">
+    <h2>Rewards</h2>
+    <div class="meter" aria-label="${done} of ${goal} days">
+      <div class="meter-track"><span style="width:${(done / goal) * 100}%"></span></div>
+      <div class="meter-points">${points}</div>
+    </div>
+    <p class="week-timer" data-hl="week-timer">${img(Assets.iconClock, "")}<span>Weekly Timer ${weekCountdown()}</span></p>
+    <button class="prize" data-act="item:${reward.id}" aria-label="${reward.name}">
+      ${img(reward.icon, reward.name)}
+      <b>${reward.name}</b>
+      <span class="small">Fits Following Slots: ${labels.join(", ")}</span>
+    </button>
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
+  </div>`;
+}
+
+function starterBody() {
+  return `<div class="card starter" data-act="stop">
+    <h2>Here's a Free Gift to get you started!</h2>
+    <div class="gift-row">
+      <div>${img(Assets.boost("split"), "Split")}<b>Split</b></div>
+      <div>${img(Assets.boost("wild"), "Any Piece")}<b>Any Piece</b></div>
+      <div>${img(Assets.boost("pawpack"), "Paw Pack")}<b>Paw Pack</b></div>
+    </div>
+    <button class="plate green lg" data-act="dismiss"><span class="btn-label">Thanks</span></button>
+  </div>`;
+}
+
+function itemBody(modal) {
+  const reward = rewardById(modal.id);
+  if (!reward) return "";
+  const labels = fitLabels(reward.fits);
+  return `<div class="card item-card" data-act="stop">
+    ${img(reward.icon, reward.name)}
+    <h2>${reward.name}</h2>
+    <p>${reward.blurb}</p>
+    <p class="fits"><b>Fits Following Slots:</b> ${labels.join(", ")}</p>
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
   </div>`;
 }
 

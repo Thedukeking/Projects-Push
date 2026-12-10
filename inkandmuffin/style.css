@@ -491,34 +491,45 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .pays, .pay { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
 .order .pays img, .order .pay img { width: 13px; height: 13px; }
 .order .pays .num, .order .pay .num { font-size: 12px; }
-.boardwrap { height: 434px; margin-top: 0; display: flex; justify-content: center; align-items: flex-start; position: relative; }
+.boardwrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
 .boardwrap.wood {
   background: #e4c48a url("img/ui/board_bg.png") center/cover;
   border-radius: 18px;
   box-shadow: inset 0 0 0 3px rgba(90, 58, 24, 0.18);
 }
+.pet-lane { height: 40px; width: 100%; position: relative; flex: none; pointer-events: none; }
 .grid {
-  width: 378px;
-  height: 434px;
+  width: 336px;
+  height: 392px;
   margin: 0;
   flex: none;
   display: grid;
-  grid-template-columns: repeat(6, 63px);
-  grid-template-rows: repeat(7, 62px);
+  grid-template-columns: repeat(6, 56px);
+  grid-template-rows: repeat(7, 56px);
   position: relative;
   z-index: 1;
 }
 .cell {
   position: relative;
-  width: 63px;
-  height: 62px;
+  width: 56px;
+  height: 56px;
   border-radius: 14px;
   background: #fffaf3;
   box-shadow: 0 2px 0 rgba(90, 58, 24, 0.16), inset 0 0 0 2px #e7d3ae;
   display: grid;
   place-items: center;
 }
-.cell img { width: 52px; height: 52px; object-fit: contain; object-position: bottom; }
+.cell img { width: 82%; height: 82%; object-fit: contain; object-position: center; }
 .cell.lifted img { visibility: hidden; }
 .cell.cobweb { position: relative; }
 .cell.cobweb .stuck { filter: brightness(0.72); }
@@ -604,14 +615,14 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .cell.pop-hi::before { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-color: #fff; }
 .cell.wiggle img { animation: wiggle 0.7s ease-in-out infinite; }
 @keyframes pop {
-  0% { transform: scale(0.55); }
-  45% { transform: scale(1.2) translateY(-4px); }
+  0% { transform: scale(0.62); }
+  42% { transform: scale(var(--burst, 1.16)) translateY(calc(var(--burst, 1.16) * -4px)); }
   100% { transform: scale(1); }
 }
 @keyframes pop-hi {
-  0% { transform: scale(0.4); }
-  40% { transform: scale(1.35) translateY(-8px); }
-  70% { transform: scale(0.92); }
+  0% { transform: scale(0.5); }
+  38% { transform: scale(var(--burst, 1.4)) translateY(calc(var(--burst, 1.4) * -6px)); }
+  68% { transform: scale(0.94); }
   100% { transform: scale(1); }
 }
 @keyframes spark {
@@ -1335,20 +1346,30 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .find b { display: block; font-family: "Lilita One", sans-serif; font-size: 28px; margin-top: 6px; text-align: center; }
 .find-art { position: relative; width: 148px; height: 148px; margin: 0 auto; display: grid; place-items: center; }
 .find-art img { position: relative; width: 120px; height: 120px; object-fit: contain; z-index: 1; }
-.reward-show { display: flex; justify-content: center; align-items: center; text-align: center; }
+.reward-show { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; }
 .reward-show .prize { width: auto; max-width: 100%; margin: 0 auto; align-items: center; }
 .reward-show .prize img { width: 148px; height: 148px; }
-.reward-show .gift-row { width: 100%; justify-items: center; }
-.reward-show .gift-row img { width: 88px; height: 88px; }
+.rewards-row {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  margin: 8px auto;
+}
+.rewards-row > div { display: flex; flex-direction: column; align-items: center; text-align: center; flex: none; }
+.rewards-row img { width: 148px; height: 148px; object-fit: contain; }
+.rewards-row:has(> div + div) img { width: 88px; height: 88px; }
+.rewards-row b { font-family: "Lilita One", sans-serif; font-size: 16px; text-align: center; margin-top: 4px; }
 .edge-pets { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.edge-pet { position: absolute; width: 42px; height: 36px; object-fit: contain; bottom: -6px; }
-.edge-pet.ink { left: 6px; animation: nap-bob 2.6s ease-in-out infinite; }
-.edge-pet.muffin { right: 8px; animation: edge-walk 6.5s ease-in-out infinite; }
+.edge-pet { position: absolute; width: 36px; height: 32px; object-fit: contain; bottom: 4px; }
+.edge-pet.ink { left: 10px; animation: nap-bob 2.6s ease-in-out infinite; }
+.edge-pet.muffin { right: 12px; animation: edge-walk 6.5s ease-in-out infinite; }
 .edge-pet.excited { animation: pet-hop 0.45s ease; }
 @keyframes nap-bob { 50% { transform: translateY(-3px); } }
 @keyframes edge-walk { 50% { transform: translateX(-24px); } }
 @keyframes pet-hop { 50% { transform: translateY(-12px) scale(1.08, 0.92); } }
-.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
 .snow i {
   position: absolute;
   top: -6px;

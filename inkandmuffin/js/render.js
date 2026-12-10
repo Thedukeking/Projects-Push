@@ -298,7 +298,9 @@ function gridHtml(state, which) {
     const show = wild || known(state, cell.chain, cell.tier);
     const label = wild ? "Wild Item" : show ? chainName(cell.chain, cell.tier) : "";
     const popping = state.pop && state.pop.which === which && state.pop.index === i && state.pop.until > Date.now();
-    const popClass = popping ? (state.pop.tier >= 5 ? " pop pop-hi" : " pop") : "";
+    const tier = state.pop && state.pop.tier ? state.pop.tier : 1;
+    const popClass = popping ? (tier >= 5 ? " pop pop-hi" : " pop") : "";
+    const burst = popping ? ` style="--burst:${(1.08 + Math.min(tier, 8) * 0.07).toFixed(2)}"` : "";
     if (cell.present) {
       html += `<div class="cell" data-drop="cell:${i}"></div>`;
       continue;
@@ -312,7 +314,7 @@ function gridHtml(state, which) {
     const dragLesson = !daily && state.tutorDrag === i;
     const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;
     const mark = glow ? glow.hl : hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
-    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
+    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}"${burst} data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
   }
   return html;
 }
@@ -761,7 +763,7 @@ function room(state, layout) {
 }
 
 function edgePets() {
-  return `<div class="edge-pets" aria-hidden="true">${artImg(Assets.nap("ink"), "", "edge-pet ink")}${artImg(Assets.walk("muffin"), "", "edge-pet muffin")}</div>`;
+  return `<div class="pet-lane" aria-hidden="true"><div class="edge-pets">${artImg(Assets.nap("ink"), "", "edge-pet ink")}${artImg(Assets.walk("muffin"), "", "edge-pet muffin")}</div></div>`;
 }
 
 function snowHtml(on) {
@@ -778,7 +780,7 @@ function board(state) {
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${edgePets()}${snowHtml(false)}<div class="grid">${gridHtml(state, "main")}</div></div>
+    <div class="boardwrap wood">${snowHtml(false)}<div class="grid">${gridHtml(state, "main")}</div>${edgePets()}</div>
     <div class="baskets">
       ${basketBtn("yarn", SETTINGS.baskets.yarn, true)}
       ${basketBtn("sticks", SETTINGS.baskets.sticks, true)}
@@ -923,7 +925,7 @@ function daily(state) {
       <div class="orders">${orderCard(state, 0, "daily")}${orderCard(state, 1, "daily")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${edgePets()}${snowHtml(true)}<div class="grid">${gridHtml(state, "daily")}</div></div>
+    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daily")}</div>${edgePets()}</div>
     <div class="baskets">
       <button class="basket" data-act="basket:xmas">${img(Assets.basket("daily"), "Christmas Basket")}<b>Christmas<br>Basket</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <button class="basket" data-act="basket:ginger">${img(Assets.basket("ginger"), "Cookie Tin")}<b>Cookie Tin</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
@@ -957,7 +959,7 @@ function daybuild(state) {
       <div class="orders">${orderCard(state, 0, "daybuild")}${orderCard(state, 1, "daybuild")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${edgePets()}${snowHtml(true)}<div class="grid">${gridHtml(state, "daybuild")}</div></div>
+    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daybuild")}</div>${edgePets()}</div>
     <div class="baskets">
       <button class="basket" data-act="basket:${chain || "xmas"}">${img(basket === "daily" ? Assets.basket("daily") : Assets.basket(basket), label)}<b>${label}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <div class="basket shut" aria-label="Empty"><b>Empty</b></div>
@@ -984,7 +986,7 @@ function rewardCard(reward, extra = "") {
       const name = { pawpack: "Paw Pack", split: "Split", wild: "Any Piece" }[id] || id;
       return `<div>${img(Assets.boost(id), name)}<b>${name}</b></div>`;
     }).join("");
-    return `<div class="gift-row">${bits}</div>${extra}`;
+    return `<div class="rewards-row">${bits}</div>${extra}`;
   }
   const item = rewardById(reward.id || reward);
   if (!item) return "";

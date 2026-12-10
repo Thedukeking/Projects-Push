@@ -48,12 +48,20 @@ function fitBoard() {
   const grid = stage.querySelector(".grid");
   const wrap = stage.querySelector(".boardwrap");
   if (!grid || !wrap) return;
-  const baseW = 378;
-  const baseH = 434;
-  const scale = Math.min(1, (stage.offsetWidth - 8) / baseW);
-  grid.style.transform = `scale(${scale})`;
-  grid.style.transformOrigin = "top center";
-  wrap.style.height = `${baseH * scale}px`;
+  const lane = wrap.querySelector(".pet-lane");
+  const laneH = lane ? lane.offsetHeight : 0;
+  const availW = Math.max(120, wrap.clientWidth - 8);
+  const availH = Math.max(120, wrap.clientHeight - laneH - 4);
+  const cell = Math.max(28, Math.floor(Math.min(availW / 6, availH / 7)));
+  grid.style.width = `${cell * 6}px`;
+  grid.style.height = `${cell * 7}px`;
+  grid.style.transform = "none";
+  grid.style.gridTemplateColumns = `repeat(6, ${cell}px)`;
+  grid.style.gridTemplateRows = `repeat(7, ${cell}px)`;
+  grid.querySelectorAll(":scope > .cell").forEach((node) => {
+    node.style.width = `${cell}px`;
+    node.style.height = `${cell}px`;
+  });
 }
 
 let idleTimer = 0;

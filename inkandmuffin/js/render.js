@@ -1,4 +1,4 @@
-import { Assets } from "./assets.js";
+import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
 import {
   SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, fmt,
 } from "./settings.js";
@@ -10,6 +10,11 @@ const LOCK = `<svg class="locksvg" viewBox="0 0 24 24" aria-hidden="true"><rect 
 
 function img(src, alt = "", attrs = "") {
   return `<img src="${src}" alt="${alt}" draggable="false" ${attrs}>`;
+}
+
+function artImg(path, alt = "", className = "") {
+  const cls = className ? ` class="${className}"` : "";
+  return `<img ${artAttrs(path)} alt="${alt}" draggable="false"${cls}>`;
 }
 
 function pill(icon, value, attrs = "") {
@@ -24,8 +29,8 @@ function topBar(title, extra = "") {
   return `<header class="top">${iconBtn(Assets.iconHome, "Home", "go:home")}<h1>${title}</h1>${extra}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</header>`;
 }
 
-function pawPill(state) {
-  return `<span class="pill paw">${img(Assets.paw, "")}<span class="num" data-bind="paws">${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}</span></span>`;
+function pawPill(state, extra = "") {
+  return `<span class="pill paw" ${extra}>${img(Assets.paw, "")}<span class="num" data-bind="paws">${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}</span></span>`;
 }
 
 function place(spec, kind) {
@@ -39,6 +44,18 @@ function place(spec, kind) {
   return `left:${spec.x}px;top:${spec.y}px;width:${spec.w}px;transform:translate(-50%,-100%)`;
 }
 
+function pileScale(id) {
+  if (id === "sidetable") return 1.55;
+  if (id === "bookshelf") return 1.25;
+  return 1;
+}
+
+function placeWidth(spec, scale) {
+  const css = place(spec, anchorKind(spec.anchor));
+  if (!scale || scale === 1) return css;
+  return css.replace(`width:${spec.w}px`, `width:${(spec.w * scale).toFixed(1)}px`);
+}
+
 function anchorKind(anchor) {
   if (anchor === "top-left") return "top";
   if (anchor === "glass-centre") return "glass";
@@ -48,27 +65,23 @@ function anchorKind(anchor) {
 
 const FLOOR = new Set(["bookshelf", "sidetable", "sofa", "rug", "petbed"]);
 
-function pieceSrc(state, item) {
-  const key = STAGE_KEYS[state.stages[item.id] || 0];
-  return Assets.room(item.art, key);
-}
-
-function styleName(state, item) {
-  if (!item.perfect || (state.stages[item.id] || 0) < 3) return "classic";
-  return SETTINGS.styles[(state.styles[item.id] || 1) - 1]?.id || "classic";
-}
-
 function discPoint(id, layout) {
-  const p = layout[id];
+  const p = layout[id] || layout.window;
   if (id === "picture") return { x: p.x, y: p.y };
-  if (id === "window") return { x: p.x + 42, y: p.y - 36 };
+  if (id === "curtains") return { x: layout.window.x + 52, y: layout.window.y - 10 };
   if (id === "sidetable") return { x: p.x, y: p.y - 48 };
   if (id === "sofa") return { x: p.x - 46, y: p.y - 58 };
   if (id === "bookshelf") return { x: p.x, y: p.y - 92 };
   if (id === "rug") return { x: p.x - 16, y: p.y - 50 };
   if (id === "petbed") return { x: p.x + 8, y: p.y - 58 };
-  if (id === "wall") return { x: layout.bookshelf.x, y: 84 };
+  if (id === "wall") return { x: layout.window.x, y: 42 };
   return { x: layout.rug.x - 6, y: layout.rug.y + 50 };
+}
+
+function itemSpec(item, layout) {
+  if (item.anchor === "window") return layout.window;
+  if (item.anchor === "wall") return layout.wall;
+  return layout[item.id] || layout[item.anchor];
 }
 
 function pets(state, layout) {
@@ -90,23 +103,27 @@ function pets(state, layout) {
 
 function sceneHtml(state, layout, interactive) {
   const items = SETTINGS.rooms.living.items;
-  const layers = ["wall", "floor"].map((id) => {
-    const spec = layout[id];
-    const stage = id === "floor" ? (state.stages.floorboards || 0) : (state.stages.wall || 0);
-    const src = Assets.room(id, STAGE_KEYS[stage]);
-    return `<img class="layer" data-piece="${id === "floor" ? "floorboards" : "wall"}" src="${src}" alt="" draggable="false" style="${place(spec, "top")}">`;
-  }).join("");
+  const wallItem = items.find((item) => item.id === "wall");
+  const wallStage = state.stages.wall;
+  const wallArt = wallStage == null
+    ? "img/room/wall_base.webp"
+    : piecePath(wallItem, wallStage, state.chosen.wall);
+  const floor = `<img class="layer" data-piece="floor" ${artAttrs("img/room/floor_perfect.webp")} alt="" draggable="false" style="${place(layout.floor, "top")}">`;
+  const wall = `<img class="layer" data-piece="wall" ${artAttrs(wallArt)} alt="" draggable="false" style="${place(layout.wall, "top")}">`;
+  const windowBare = `<img class="piece" data-piece="window" ${artAttrs("img/room/window_bare.webp")} alt="" draggable="false" style="${place(layout.window, "glass")};z-index:20">`;
 
-  const pieces = items.filter((item) => item.id !== "wall" && item.id !== "floorboards" && layout[item.id]).map((item) => {
-    const spec = layout[item.id];
-    const src = pieceSrc(state, item);
-    const style = styleName(state, item);
+  const pieces = items.filter((item) => item.id !== "wall").map((item) => {
+    const spec = itemSpec(item, layout);
+    if (!spec) return "";
+    const stage = state.stages[item.id];
     const cast = FLOOR.has(item.id) ? " cast" : "";
-    const z = Math.round(spec.y || 0);
-    const recolor = style === "classic"
-      ? `src="${src}"`
-      : `src="${src}" data-src="${src}" data-style="${style}"`;
-    return `<img class="piece${cast}" data-piece="${item.id}" ${recolor} alt="" draggable="false" style="${place(spec, anchorKind(spec.anchor))};z-index:${z}">`;
+    const z = item.id === "curtains" ? 21 : Math.round(spec.y || 0);
+    const spot = placeWidth(spec, stage === 0 && item.pile === "build_pile_wood" ? pileScale(item.id) : 1);
+    const outline = stage == null
+      ? `<img class="outline" data-piece="${item.id}" data-outline="${outlinePath(item)}" data-fallback="${artFallback(outlinePath(item))}" alt="" draggable="false" style="${spot};z-index:${z}">`
+      : "";
+    const art = stage == null ? "" : `<img class="piece${cast}" data-piece="${item.id}" ${artAttrs(piecePath(item, stage, state.chosen[item.id]))} alt="" draggable="false" style="${spot};z-index:${z}">`;
+    return `${outline}${art}`;
   }).join("");
 
   const now = Date.now();
@@ -123,13 +140,24 @@ function sceneHtml(state, layout, interactive) {
     const kind = discKind(state, item.id);
     if (kind === "none") return "";
     const at = discPoint(item.id, layout);
-    if (kind === "lock") {
-      return `<button class="disc lock" style="left:${at.x}px;top:${at.y}px" data-act="locked:${item.id}" data-hl="disc-${item.id}" aria-label="${item.name}">${LOCK}</button>`;
-    }
-    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${item.name}">${img(Assets.hammer, "")}</button>`;
+    const icon = kind === "style" ? Assets.iconStyle : Assets.hammer;
+    const label = kind === "style" ? `${item.name} styles` : item.name;
+    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${label}">${artImg(icon, "")}</button>`;
   }).join("") : "";
 
-  return `${layers}${pieces}${petHtml}${discs}`;
+  const admire = state.admire ? " admire" : "";
+  return `<div class="scene-root${admire}">${wall}${floor}${windowBare}${pieces}${petHtml}${discs}</div>`;
+}
+
+function artFallback(path) {
+  const match = path && path.match(/img\/room\/(.+)_style_cosy\.webp$/);
+  if (!match) return "";
+  const stand = {
+    sofa: "sofa", sidetable: "sidetable", bookshelf: "bookshelf", rug: "rug",
+    petbed: "petbed", picture: "picture", curtains: "window", wall: "wall",
+  };
+  const base = stand[match[1]] || match[1];
+  return `img/room/${base}_perfect.webp`;
 }
 
 function face(state, id) {
@@ -180,7 +208,7 @@ function orderCard(state, index, which = "main") {
   const name = order ? spotOf(state, index).name : spotOf(state, index).name;
   const act = `order:${index}`;
   if (!order) {
-    return `<div class="order quiet"><div class="small">${name} is free for now</div></div>`;
+    return `<div class="order quiet"><div class="small">All happy for now</div></div>`;
   }
   const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask)}</span>`).join("");
   return `<button class="order" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="${name} wants this order">
@@ -225,59 +253,93 @@ function gridHtml(state, which) {
     const popping = state.pop && state.pop.which === which && state.pop.index === i && state.pop.until > Date.now();
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
     const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${img(Assets.cobweb, "", 'class="web"')}` : img(src, label, show ? "" : 'class="sil"');
-    const mark = cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
-    html += `<div class="cell${popping ? " pop" : ""}${cell.cobweb ? " cobweb" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
+    const hint = !daily && state.hintIndex === i;
+    const dragLesson = !daily && state.tutorDrag === i;
+    const mark = hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
+    html += `<div class="cell${popping ? " pop" : ""}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
   }
   return html;
 }
 
-function repairBody(state) {
-  const item = SETTINGS.rooms.living.items.find((row) => row.id === state.repairId);
+function buildItem(state) {
+  const id = (state.modal && state.modal.itemId) || state.repairId;
+  return SETTINGS.rooms.living.items.find((row) => row.id === id);
+}
+
+function rowArt(item, index, state) {
+  if (index === 0) return `img/room/${item.pile}.webp`;
+  if (index === 1) return `img/room/${item.art}_getting.webp`;
+  if (index === 2) return `img/room/${item.art}_almost.webp`;
+  const chosen = state.chosen[item.id] || (item.id === "wall" ? "paint:cosy" : "cosy");
+  return stylePath(item, chosen);
+}
+
+function buildBody(state) {
+  const item = buildItem(state);
   if (!item) return "";
-  const stage = state.stages[item.id] || 0;
+  const stage = state.stages[item.id] ?? 0;
   const tiles = [0, 1, 2, 3].map((index) => {
-    const src = Assets.room(item.art, STAGE_KEYS[index]);
-    const mark = index < stage ? " done" : index === stage ? " now" : index === stage + 1 ? " next" : "";
+    const mark = index <= stage ? " done" : index === stage + 1 ? " next" : "";
     const cost = index === 0 ? null : item.costs[index - 1];
-    const need = cost ? `${fmt(cost.hammers)} hammers${cost.tier ? ` + ${chainName(item.chain, cost.tier)}` : ""}` : "";
-    const tick = index < stage ? `<i class="tick">✓</i>` : index === stage + 1 ? `<i class="nexttag">Next</i>` : "";
+    const need = cost ? `${fmt(cost.hammers)} hammers${cost.tier ? ` + ${chainName(item.chain, cost.tier)}` : ""}` : "Free";
+    const tick = index <= stage ? `<i class="tick">✓</i>` : index === stage + 1 ? `<i class="nexttag">Next</i>` : "";
     return `<div class="stage-row${mark}">
-      <div class="stage-icon">${img(src, STAGE_NAMES[index])}${tick}</div>
+      <div class="stage-icon">${artImg(rowArt(item, index, state), STAGE_NAMES[index])}${tick}</div>
       <div>
         <b>${STAGE_NAMES[index]}</b>
-        ${need ? `<div class="small">${need}</div>` : ""}
+        <div class="small">${need}</div>
       </div>
     </div>`;
   }).join("");
-  const next = item.costs[stage];
+  const next = stage < 3 ? item.costs[stage] : null;
   let action = "";
   let status = "This one is Perfect.";
   if (next) {
     const ready = canRepair(state, item.id);
     const extra = next.tier ? ` + ${chainName(item.chain, next.tier)}` : "";
-    const verb = `Fix It! ${fmt(next.hammers)} Hammers${extra}`;
     status = `You have ${fmt(state.hammers)} hammers.`;
     if (state.hammers < next.hammers) status += ` Needs ${fmt(next.hammers - state.hammers)} more.`;
     if (next.tier) {
       const name = chainName(item.chain, next.tier);
       status += countItemSafe(state, item.chain, next.tier) ? ` You have a ${name} ready.` : ` Needs a ${name}.`;
     }
-    action = `<button class="plate ${ready ? "green" : "cream"} xl" ${ready ? 'data-act="ask-repair" data-hl="repair-go"' : "disabled"}><span class="btn-label">${verb}</span></button>`;
+    action = `<button class="plate ${ready ? "green" : "cream"} xl" ${ready ? 'data-act="ask-build-step" data-hl="build-go"' : "disabled"}><span class="btn-label">Build It</span></button>`;
   }
-  const styles = item.perfect ? `<p class="small center">Perfect Styles: Classic, Floral, Stripes. More styles in the Shop.</p>` : "";
   const tut = tutorialView(state);
-  const hideClose = tut && ["ask-repair", "go:board", "open:floorboards", "open:sofa"].includes(tut.act);
+  const hideClose = tut && ["ask-build-step", "spend-yes"].includes(tut.act);
   return `<div class="card repair" data-act="stop">
-    <div class="card-top">
-      <h2>${item.name}</h2>
-      ${item.perfect ? `<span class="badge gold">Perfect Piece</span>` : ""}
-    </div>
-    <p class="small">Current Stage: ${STAGE_NAMES[stage]}</p>
+    <h2>${item.name}</h2>
     <div class="stages">${tiles}</div>
-    ${styles}
     <p class="status">${status}</p>
     ${action}
     ${hideClose ? "" : `<button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>`}
+  </div>`;
+}
+
+function buildAskBody(state) {
+  const item = buildItem(state);
+  if (!item) return "";
+  return `<div class="card" data-act="stop">
+    <h2>${item.name}</h2>
+    <button class="plate green xl" data-act="ask-build" data-hl="build-go"><span class="btn-label">Build</span></button>
+  </div>`;
+}
+
+function buildStylesBody(state) {
+  const item = buildItem(state);
+  if (!item) return "";
+  const thumbs = SETTINGS.styles.map((style) => {
+    const on = (state.pendingStyle || "cosy") === style.id ? " on" : "";
+    const key = item.id === "wall" ? `paint:${style.id}` : style.id;
+    return `<button class="thumb${on}" data-act="pick:${style.id}" aria-label="${style.name}">
+      ${artImg(stylePath(item, key), style.name)}
+      <span class="style-name">${style.name}</span>
+    </button>`;
+  }).join("");
+  return `<div class="card" data-act="stop">
+    <h2>${item.name}</h2>
+    <div class="thumbs">${thumbs}</div>
+    <button class="plate green lg" data-act="choose-style" data-hl="style-pick"><span class="btn-label">Choose</span></button>
   </div>`;
 }
 
@@ -288,17 +350,26 @@ function countItemSafe(state, chain, tier) {
   return n;
 }
 
+function scrimAct(state) {
+  const tut = tutorialView(state);
+  if (tut && ["ask-build", "choose-style", "ask-build-step", "spend-yes", "apply-style"].includes(tut.act)) return "stop";
+  return "dismiss";
+}
+
 function modalHtml(state) {
   const modal = state.modal;
   if (!modal) return "";
-  if (modal.type === "repair") return `<div class="scrim" data-act="dismiss">${repairBody(state)}</div>`;
-  if (modal.type === "styles") return `<div class="scrim" data-act="dismiss">${stylesBody(state)}</div>`;
+  const scrim = scrimAct(state);
+  if (modal.type === "repair" || modal.type === "build") return `<div class="scrim" data-act="${scrim}">${buildBody(state)}</div>`;
+  if (modal.type === "build-ask") return `<div class="scrim" data-act="${scrim}">${buildAskBody(state)}</div>`;
+  if (modal.type === "build-styles") return `<div class="scrim" data-act="${scrim}">${buildStylesBody(state)}</div>`;
+  if (modal.type === "style" || modal.type === "styles") return `<div class="scrim" data-act="${scrim}">${stylePicker(state)}</div>`;
   if (modal.type === "chain") return `<div class="scrim" data-act="dismiss">${chainBody(state)}</div>`;
   if (modal.type === "outofpaws") return `<div class="scrim" data-act="dismiss">${outBody(state)}</div>`;
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
   if (modal.type === "treat") return `<div class="scrim">${treatBody()}</div>`;
   if (modal.type === "celebrate") return `<div class="scrim" data-act="dismiss">${celebrateBody(state, modal)}</div>`;
-  if (modal.type === "spend") return `<div class="scrim" data-act="dismiss">${spendBody(state)}</div>`;
+  if (modal.type === "spend") return `<div class="scrim" data-act="${scrim}">${spendBody(state)}</div>`;
   if (modal.type === "order") return `<div class="scrim" data-act="dismiss">${orderBody(state)}</div>`;
   if (modal.type === "storage") return `<div class="scrim" data-act="dismiss">${storageBody(state)}</div>`;
   if (modal.type === "need-boost") return `<div class="scrim" data-act="dismiss">${needBoostBody(modal)}</div>`;
@@ -386,24 +457,55 @@ function needBoostBody(modal) {
   </div>`;
 }
 
-function stylesBody(state) {
-  const rows = SETTINGS.rooms.living.items.filter((item) => item.perfect && state.stages[item.id] >= 3).map((item) => {
-    const thumbs = SETTINGS.styles.map((style, index) => {
-      const src = Assets.room(item.art, "perfect");
-      const on = (state.styles[item.id] || 1) === index + 1;
-      const recolor = style.id === "classic" ? `src="${src}"` : `src="${src}" data-src="${src}" data-style="${style.id}"`;
-      return `<button class="thumb ${on ? "on" : ""}" data-act="set-style" data-id="${item.id}" data-index="${index + 1}" aria-label="${style.name}">
-        <img ${recolor} alt="" draggable="false">
-        <span class="small">${style.name}</span>
+function styleOptions(item) {
+  return SETTINGS.styles.map((style) => ({
+    key: item.id === "wall" ? `paint:${style.id}` : style.id,
+    name: style.name,
+    group: "",
+  }));
+}
+
+function stylePrice(key) {
+  const name = String(key).split(":").pop();
+  return SETTINGS.stylePrices[name] ?? 40;
+}
+
+function stylePicker(state) {
+  const item = buildItem(state);
+  if (!item) return "";
+  const owned = state.ownedStyles[item.id] || [];
+  const groups = [];
+  let marked = false;
+  for (const opt of styleOptions(item)) {
+    let group = groups.find((row) => row.name === opt.group);
+    if (!group) {
+      group = { name: opt.group, thumbs: "" };
+      groups.push(group);
+    }
+    const have = owned.includes(opt.key);
+    const on = state.chosen[item.id] === opt.key;
+    const art = artImg(stylePath(item, opt.key), opt.name);
+    if (have) {
+      const mark = !on && !marked;
+      if (mark) marked = true;
+      group.thumbs += `<button class="thumb ${on ? "on" : ""}" data-act="apply-style:${item.id}:${opt.key}" ${mark ? 'data-hl="style-apply"' : ""} aria-label="${opt.name}">
+        ${art}<span class="style-name">${opt.name}</span>
       </button>`;
-    }).join("");
-    return `<div class="style-row"><h3>${item.name}</h3><div class="thumbs">${thumbs}</div></div>`;
-  }).join("");
+    } else {
+      group.thumbs += `<div class="thumb shop-thumb">
+        ${art}<span class="style-name">${opt.name}</span>
+        <span class="small">${img(Assets.coin, "")} ${fmt(stylePrice(opt.key))}</span>
+        <button class="plate green sm" data-act="buy-style:${item.id}:${opt.key}"><span class="btn-label">Buy</span></button>
+      </div>`;
+    }
+  }
+  const body = groups.map((group) => `${group.name ? `<h3>${group.name}</h3>` : ""}<div class="thumbs">${group.thumbs}</div>`).join("");
+  const tut = tutorialView(state);
+  const hideClose = tut && tut.act === "apply-style";
   return `<div class="card sheet" data-act="stop">
-    <h2>Styles</h2>
-    ${rows}
-    <button class="textlink" data-act="shop-link">Shop For More Styles</button>
-    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
+    <h2>${item.name}</h2>
+    ${body}
+    ${hideClose ? "" : `<button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>`}
   </div>`;
 }
 
@@ -508,7 +610,7 @@ function home(state) {
       <div class="home-grid">
         <button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Daily Build</b></button>
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
-        <button class="homecard house" data-act="go:house">${img(Assets.iconHome, "")}<b>House</b></button>
+        <button class="homecard house" data-act="go:house">${img(Assets.iconHome, "")}<b>Map</b></button>
       </div>
     </div>
   </div>`;
@@ -521,8 +623,8 @@ function intro(state, layout) {
   if (step === 0) body = `<div class="intro-art wave">${img(Assets.classic("ink"), "Ink")}</div><h1>This is Ink.</h1>`;
   else if (step === 1) body = `<div class="intro-art wag">${img(Assets.classic("muffin"), "Muffin")}</div><h1>And this is Muffin.</h1>`;
   else if (step === 2) body = `<div class="bungalow-art" aria-hidden="true"><div class="roof"></div><div class="house"><div class="win"></div><div class="door"></div></div><div class="path"></div></div><h1>And this is their new house...</h1>`;
-  else if (step === 3) body = `<div class="mini-hold"><div class="scene">${sceneHtml(state, layout, false)}</div></div><h1>It is a little tired right now.</h1>`;
-  else body = `<div class="intro-pair">${img(Assets.classic("ink"), "Ink")}${img(Assets.classic("muffin"), "Muffin")}</div><h1>Let's fix it up together!</h1>`;
+  else if (step === 3) body = `<div class="mini-hold"><div class="scene">${sceneHtml(state, layout, false)}</div></div><h1>A clean shell, ready to build.</h1>`;
+  else body = `<div class="intro-pair">${img(Assets.classic("ink"), "Ink")}${img(Assets.classic("muffin"), "Muffin")}</div><h1>Let's build it together!</h1>`;
   return `<div class="screen intro" data-act="intro-next">
     <div class="intro-bar">${iconBtn(Assets.iconHome, "Home", "go:home")}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</div>
     ${body}
@@ -534,18 +636,20 @@ function intro(state, layout) {
 function room(state, layout) {
   const done = progressCount(state);
   const total = SETTINGS.rooms.living.items.length * 3;
-  const fresh = state.styleNew ? `<i class="newbadge">New</i>` : "";
+  const tut = tutorialView(state);
+  const swipe = tut && tut.hl === "swipe-room-hint" ? `<div class="swipe-hint" data-hl="swipe-room-hint">Swipe left</div>` : "";
   return `<div class="screen room">
     ${topBar("Living Room", `<div class="pills">${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`, 'data-kind="hammers"')}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}</div>`)}
     <div class="progress-block">
-      <div class="bar"><span style="width:${(done / total) * 100}%"></span></div>
-      <p class="small">Room Repaired: ${done} of ${total}</p>
+      <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
+      <p class="small">Room Built: ${done} of ${total}</p>
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
+    ${swipe}
     <footer class="dock">
-      <button class="plate cream dockbtn" data-act="go:house"><span class="btn-label">House</span></button>
+      <button class="plate cream dockbtn" data-act="go:house"><span class="btn-label">Map</span></button>
       <button class="plate green play" data-act="go:board"><span class="btn-label">Play</span><span class="goto">Go To Board</span></button>
-      <button class="plate cream dockbtn stylebtn" data-act="styles"><span class="btn-label">Style</span>${fresh}</button>
+      <button class="plate cream dockbtn admirebtn" data-act="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
     </footer>
   </div>`;
 }
@@ -553,7 +657,7 @@ function room(state, layout) {
 function board(state) {
   const armed = state.armed === "split" ? `<div class="armbar">Tap an item to split it. <button data-act="use:split">Cancel</button></div>` : "";
   return `<div class="screen board">
-    ${topBar("", `${pawPill(state)}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
+    ${topBar("", `${pawPill(state, 'data-hl="paw-pill"')}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="petstrip">
       ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
@@ -576,10 +680,12 @@ function board(state) {
     </div>
     <div class="strip">
       <button class="plate cream stripbtn back" data-act="go:room"><span class="btn-label">Back to Build</span></button>
-      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
+      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}<span class="btn-label">Recycle</span></div>
       <button class="plate cream stripbtn" data-act="chain"><span class="btn-label">Recipe Book</span></button>
     </div>
     ${armed}
+    ${tutorialView(state)?.hl === "swipe-zone" ? `<div class="swipe-hint below" data-hl="swipe-zone">Swipe right</div>` : ""}
+    ${state.hintIndex != null ? `<div class="hint-hand" aria-hidden="true"><svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 20h40M34 8l16 12-16 12" fill="none" stroke="#2b2118" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ""}
   </div>`;
 }
 
@@ -617,6 +723,8 @@ function shopPanel(state) {
     const extras = (state.owned || []).map((id) => `<div class="own-row"><span>${cosmeticName(id)}</span></div>`).join("");
     return boosts || extras ? `${boosts}${extras}` : `<p class="empty">Boosts you pick up will wait here.</p>`;
   }
+  if (tab === "furniture") return furniturePanel(state);
+  if (tab === "walls") return wallsPanel(state);
   if (tab === "boosts" || !tab) {
     return `<div class="shop-grid">
       ${shopCard("pawpack", "Paw Pack", `+${SETTINGS.shop.pawPack.paws} paws`, SETTINGS.shop.pawPack.coins, state.pawPackBought >= SETTINGS.shop.pawPack.perDay ? "Once a day" : "Any time")}
@@ -638,6 +746,46 @@ function cosmeticName(id) {
     if (found) return found.name;
   }
   return id;
+}
+
+function furniturePanel(state) {
+  const piecesOn = state.furnTab === "pieces";
+  const tabs = `<div class="subtabs">
+    <button class="${piecesOn ? "on" : ""}" data-act="furn:pieces">Pieces</button>
+    <button class="${piecesOn ? "" : "on"}" data-act="furn:decor">Decor</button>
+  </div>`;
+  if (piecesOn) {
+    const rows = SETTINGS.rooms.living.items.filter((item) => item.id !== "wall").map((item) => (
+      `<div class="own-row"><b>${item.name}</b><span class="small">Build this in a room</span></div>`
+    )).join("");
+    return `${tabs}<p class="small">Owning a piece does not skip the build. Each room still starts from a pile.</p>${rows}`;
+  }
+  const cards = SETTINGS.rooms.living.items.filter((item) => item.id !== "wall").map((item) => {
+    const thumbs = SETTINGS.styles.map((style) => styleShopCard(state, item, style.id, style.name)).join("");
+    return `<h3>${item.name}</h3><div class="shop-grid">${thumbs}</div>`;
+  }).join("");
+  return `${tabs}${cards}`;
+}
+
+function styleShopCard(state, item, key, label) {
+  const have = (state.ownedStyles[item.id] || []).includes(key);
+  const art = artImg(stylePath(item, key), label);
+  if (have) return `<div class="shopcard">${art}<b>${label}</b><span class="small">Owned</span></div>`;
+  return `<div class="shopcard">${art}<b>${label}</b>
+    <span class="small">${img(Assets.coin, "")} ${fmt(stylePrice(key))}</span>
+    <button class="plate green sm" data-act="buy-style:${item.id}:${key}"><span class="btn-label">Buy</span></button>
+  </div>`;
+}
+
+function wallsPanel(state) {
+  const item = SETTINGS.rooms.living.items.find((row) => row.id === "wall");
+  return SETTINGS.wallKinds.map((kind) => {
+    const cards = SETTINGS.styles.map((style) => {
+      const key = `${kind.id}:${style.id}`;
+      return styleShopCard(state, item, key, style.name);
+    }).join("");
+    return `<h3>${kind.name}</h3><div class="shop-grid">${cards}</div>`;
+  }).join("");
 }
 
 function shopCard(id, name, sub, price, note) {
@@ -673,15 +821,19 @@ function daily(state) {
   </div>`;
 }
 
-function house() {
+function house(state) {
+  const openIds = new Set(state.unlockedRooms || ["living"]);
   const tiles = SETTINGS.house.map((room) => {
-    if (room.open) {
-      return `<button class="tile wide" data-act="go:room"><span class="mini-sofa"></span><span class="mini-rug"></span><b>Living Room</b></button>`;
+    if (room.id === "living" || room.open) {
+      return `<button class="tile wide" data-act="go:room"><span class="mini-sofa"></span><span class="mini-rug"></span><b>${room.name}</b></button>`;
+    }
+    if (openIds.has(room.id)) {
+      return `<button class="tile wide open" data-act="room-wait:${room.name}"><b>${room.name}</b><span class="small">Unlocked</span></button>`;
     }
     return `<button class="tile locked" data-act="soon:${room.name}">${LOCK}<b>${room.name}</b></button>`;
   }).join("");
   return `<div class="screen paper">
-    ${topBar("House")}
+    ${topBar("Map")}
     <p class="small center">The bungalow, from the front.</p>
     <div class="plan"><div class="bungalow">${tiles}</div></div>
   </div>`;
@@ -703,13 +855,14 @@ function settings(state) {
 
 export function render(state, layout, toasts = []) {
   let screen = "";
-  if (state.screen === "intro") screen = intro(state, layout);
+  if (state.screen === "room" || state.screen === "board") {
+    const shift = state.screen === "board" ? "-50%" : "0%";
+    screen = `<div class="pager" style="transform:translateX(${shift})"><div class="page">${room(state, layout)}</div><div class="page">${board(state)}</div></div>`;
+  } else if (state.screen === "intro") screen = intro(state, layout);
   else if (state.screen === "home") screen = home(state);
-  else if (state.screen === "room") screen = room(state, layout);
-  else if (state.screen === "board") screen = board(state);
   else if (state.screen === "shop") screen = shop(state);
   else if (state.screen === "daily") screen = daily(state);
-  else if (state.screen === "house") screen = house();
+  else if (state.screen === "house") screen = house(state);
   else if (state.screen === "settings") screen = settings(state);
   else screen = home(state);
   return `${screen}${modalHtml(state)}${tutorHtml(state)}${toastHtml(toasts)}`;

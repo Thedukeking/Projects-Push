@@ -59,10 +59,100 @@ function show() {
   fitScene();
   fitBoard();
   placeRing();
+  placeHint();
   applyRecolour(stage);
+  paintOutlines();
   movePets();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
+}
+
+const outlineCache = new Map();
+
+function paintOutlines() {
+  stage.querySelectorAll("[data-outline]").forEach((node) => {
+    const key = node.dataset.outline;
+    if (!key) return;
+    const cached = outlineCache.get(key);
+    if (cached) {
+      node.src = cached;
+      return;
+    }
+    const image = new Image();
+    image.onload = () => {
+      const url = dotOutline(image);
+      if (!url) return;
+      outlineCache.set(key, url);
+      if (node.isConnected) node.src = url;
+    };
+    image.onerror = () => {
+      if (node.dataset.fallback && image.dataset.tried !== "1") {
+        image.dataset.tried = "1";
+        image.src = node.dataset.fallback;
+      }
+    };
+    image.src = key;
+  });
+}
+
+function dotOutline(image) {
+  const w = image.naturalWidth;
+  const h = image.naturalHeight;
+  if (!w || !h) return "";
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0);
+  const src = ctx.getImageData(0, 0, w, h);
+  const out = ctx.createImageData(w, h);
+  const step = Math.max(3, Math.round(Math.min(w, h) / 70));
+  for (let y = step; y < h - step; y += step) {
+    for (let x = step; x < w - step; x += step) {
+      const alpha = src.data[(y * w + x) * 4 + 3];
+      if (alpha < 48) continue;
+      const left = src.data[(y * w + (x - step)) * 4 + 3] < 40;
+      const right = src.data[(y * w + (x + step)) * 4 + 3] < 40;
+      const up = src.data[((y - step) * w + x) * 4 + 3] < 40;
+      const down = src.data[((y + step) * w + x) * 4 + 3] < 40;
+      if (!left && !right && !up && !down) continue;
+      const r = Math.max(1, Math.round(step * 0.42));
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r) continue;
+          const px = x + dx;
+          const py = y + dy;
+          if (px < 0 || py < 0 || px >= w || py >= h) continue;
+          const o = (py * w + px) * 4;
+          out.data[o] = 43;
+          out.data[o + 1] = 33;
+          out.data[o + 2] = 24;
+          out.data[o + 3] = 220;
+        }
+      }
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+function placeHint() {
+  const hand = stage.querySelector(".hint-hand");
+  const cell = stage.querySelector(".cell.hint");
+  if (!hand || !cell) return;
+  const stageBox = stage.getBoundingClientRect();
+  const box = cell.getBoundingClientRect();
+  const store = stage.querySelector("[data-hl='storage']");
+  const storeBox = store ? store.getBoundingClientRect() : null;
+  const scale = stageBox.width / (stage.clientWidth || 390) || 1;
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  const tx = storeBox ? storeBox.left + storeBox.width / 2 : cx;
+  const ty = storeBox ? storeBox.top + storeBox.height / 2 : cy + 80;
+  const angle = Math.atan2(ty - cy, tx - cx) * 180 / Math.PI;
+  hand.style.left = `${(cx - stageBox.left) / scale + 8}px`;
+  hand.style.top = `${(cy - stageBox.top) / scale - 8}px`;
+  hand.style.transform = `rotate(${angle}deg)`;
 }
 
 function pushToast(text) {
@@ -300,6 +390,10 @@ let pendingPress = null;
 
 function runNode(node) {
   if (!node || !node.isConnected || suppressClick) return;
+  if (game.state.admire && node.dataset.act !== "admire") {
+    handle(game.perform("admire"));
+    return;
+  }
   audio.unlock();
   const action = node.dataset.act;
   let arg;
@@ -349,6 +443,10 @@ stage.addEventListener("click", (event) => {
     return;
   }
   const node = actOf(event.target);
+  if (game.state.admire && !node) {
+    handle(game.perform("admire"));
+    return;
+  }
   if (!node) return;
   if (node.dataset.press && node.dataset.spent === node.dataset.press && event.defaultPrevented) return;
   runNode(node);
@@ -410,6 +508,99 @@ function snapBack(current, done) {
     if (done) done();
   }, 190);
 }
+
+let gesture = null;
+
+function canSwipe(event) {
+  if (event.button > 0 || drag || gesture) return false;
+  const state = game.state;
+  if (state.modal) return false;
+  if (state.screen !== "room" && state.screen !== "board") return false;
+  const box = stage.getBoundingClientRect();
+  const localX = event.clientX - box.left;
+  const edge = 28 * (box.width / (stage.clientWidth || 390));
+  if (localX < edge || localX > box.width - edge) return false;
+  if (state.screen === "room") return true;
+  if (event.target.closest("[data-drag]")) return false;
+  const grid = stage.querySelector(".grid");
+  if (!grid) return false;
+  return event.clientY >= grid.getBoundingClientRect().bottom - 1;
+}
+
+function swipeShift(dx) {
+  const width = stage.clientWidth || 390;
+  const base = gesture.origin === "board" ? -width : 0;
+  return Math.max(-width, Math.min(0, base + dx));
+}
+
+function onSwipeMove(event) {
+  if (!gesture || event.pointerId !== gesture.id) return;
+  const dx = event.clientX - gesture.x;
+  const dy = event.clientY - gesture.y;
+  if (!gesture.armed) {
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) {
+      endSwipe();
+      return;
+    }
+    gesture.armed = true;
+    if (pendingPress) {
+      window.clearTimeout(pendingPress.timer);
+      pendingPress = null;
+    }
+    const pager = stage.querySelector(".pager");
+    if (pager) pager.classList.add("dragging");
+  }
+  event.preventDefault();
+  const pager = stage.querySelector(".pager");
+  if (pager) pager.style.transform = `translateX(${swipeShift(dx)}px)`;
+}
+
+function endSwipe() {
+  window.removeEventListener("pointermove", onSwipeMove);
+  window.removeEventListener("pointerup", onSwipeUp);
+  window.removeEventListener("pointercancel", onSwipeUp);
+  gesture = null;
+}
+
+function onSwipeUp(event) {
+  if (!gesture || (event && event.pointerId !== gesture.id)) return;
+  const dx = event.clientX - gesture.x;
+  const armed = gesture.armed;
+  const origin = gesture.origin;
+  endSwipe();
+  if (!armed) return;
+  if (pendingPress) {
+    window.clearTimeout(pendingPress.timer);
+    pendingPress = null;
+  }
+  suppressClick = true;
+  window.setTimeout(() => { suppressClick = false; }, 280);
+  const width = stage.clientWidth || 390;
+  const pass = Math.abs(dx) > width * 0.22;
+  let action = "";
+  if (origin === "room" && dx < -width * 0.22 && pass) action = "swipe:board";
+  else if (origin === "board" && dx > width * 0.22 && pass) action = "swipe:room";
+  if (!action) {
+    show();
+    return;
+  }
+  const res = game.perform(action);
+  if (!res || !res.ok) {
+    show();
+    if (res && res.blocked) handle(res);
+    return;
+  }
+  handle(res);
+}
+
+stage.addEventListener("pointerdown", (event) => {
+  if (!canSwipe(event)) return;
+  gesture = { x: event.clientX, y: event.clientY, id: event.pointerId, armed: false, origin: game.state.screen };
+  window.addEventListener("pointermove", onSwipeMove, { passive: false });
+  window.addEventListener("pointerup", onSwipeUp);
+  window.addEventListener("pointercancel", onSwipeUp);
+}, true);
 
 stage.addEventListener("pointerdown", (event) => {
   const node = event.target.closest("[data-drag]");

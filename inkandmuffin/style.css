@@ -431,9 +431,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .cheer-line {
   position: absolute;
-  left: 50%;
-  top: -8px;
-  transform: translateX(-50%);
+  left: calc(100% - 6px);
+  top: 46px;
   white-space: nowrap;
   background: #fffaf3;
   border: 2.5px solid #2b2118;
@@ -441,7 +440,11 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   padding: 4px 8px;
   font-family: "Lilita One", sans-serif;
   font-size: 14px;
-  z-index: 3;
+  z-index: 5;
+}
+.avatar-wrap[data-who="muffin"] .cheer-line {
+  left: auto;
+  right: calc(100% - 6px);
 }
 .heart {
   position: absolute;
@@ -507,7 +510,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   border-radius: 18px;
   box-shadow: inset 0 0 0 3px rgba(90, 58, 24, 0.18);
 }
-.pet-lane { height: 40px; width: 100%; position: relative; flex: none; pointer-events: none; }
+.pet-lane { height: 54px; width: 100%; position: relative; flex: none; pointer-events: none; }
 .grid {
   width: 336px;
   height: 392px;
@@ -528,11 +531,19 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   box-shadow: 0 2px 0 rgba(74, 46, 16, 0.28), inset 0 0 0 2px #c4925c;
   display: grid;
   place-items: center;
+  overflow: hidden;
 }
-.cell img { width: 82%; height: 82%; object-fit: contain; object-position: center; }
+.cell > img:not(.web) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  transform: scale(1.24);
+}
 .cell.lifted img { visibility: hidden; }
 .cell.cobweb { position: relative; }
-.cell.cobweb .stuck { filter: brightness(0.72); }
+.cell.cobweb .stuck { filter: brightness(0.96); }
+.cell.cobweb .stuck.sil { filter: brightness(0); opacity: 0.62; }
 .cell.cobweb img.web {
   position: absolute;
   inset: 0;
@@ -597,8 +608,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   padding: 8px 10px;
 }
 .swipe-hint.below { bottom: 168px; }
-.cell.pop img { animation: pop 0.38s ease; }
-.cell.pop-hi img { animation: pop-hi 0.5s ease; }
+.cell.pop > img:not(.web) { animation: pop 0.38s ease; }
+.cell.pop-hi > img:not(.web) { animation: pop-hi 0.5s ease; }
 .cell.pop::after, .cell.pop-hi::before {
   content: "";
   position: absolute;
@@ -613,25 +624,25 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   animation: spark 0.4s ease forwards;
 }
 .cell.pop-hi::before { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-color: #fff; }
-.cell.wiggle img { animation: wiggle 0.7s ease-in-out infinite; }
+.cell.wiggle > img:not(.web) { animation: wiggle 0.7s ease-in-out infinite; }
 @keyframes pop {
-  0% { transform: scale(0.62); }
-  42% { transform: scale(var(--burst, 1.16)) translateY(calc(var(--burst, 1.16) * -4px)); }
-  100% { transform: scale(1); }
+  0% { transform: scale(0.78); }
+  42% { transform: scale(calc(1.24 * var(--burst, 1.16))) translateY(calc(var(--burst, 1.16) * -4px)); }
+  100% { transform: scale(1.24); }
 }
 @keyframes pop-hi {
-  0% { transform: scale(0.5); }
-  38% { transform: scale(var(--burst, 1.4)) translateY(calc(var(--burst, 1.4) * -6px)); }
-  68% { transform: scale(0.94); }
-  100% { transform: scale(1); }
+  0% { transform: scale(0.7); }
+  38% { transform: scale(calc(1.24 * var(--burst, 1.4))) translateY(calc(var(--burst, 1.4) * -6px)); }
+  68% { transform: scale(1.16); }
+  100% { transform: scale(1.24); }
 }
 @keyframes spark {
   to { transform: scale(2.4); opacity: 0; }
 }
 @keyframes wiggle {
-  0%, 100% { transform: rotate(0); }
-  40% { transform: rotate(-7deg) scale(1.05); }
-  70% { transform: rotate(6deg) scale(1.05); }
+  0%, 100% { transform: rotate(0) scale(1.24); }
+  40% { transform: rotate(-7deg) scale(1.3); }
+  70% { transform: rotate(6deg) scale(1.3); }
 }
 .baskets, .boosts { display: flex; gap: 6px; padding: 0 8px; }
 .baskets { height: 90px; margin-top: 2px; }
@@ -1362,7 +1373,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .rewards-row:has(> div + div) img { width: 88px; height: 88px; }
 .rewards-row b { font-family: "Lilita One", sans-serif; font-size: 16px; text-align: center; margin-top: 4px; }
 .edge-pets { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.edge-pet { position: absolute; width: 36px; height: 32px; object-fit: contain; bottom: 4px; }
+.edge-pet { position: absolute; width: 50px; height: 45px; object-fit: contain; object-position: bottom; bottom: 2px; }
 .edge-pet.ink { left: 10px; animation: nap-bob 2.6s ease-in-out infinite; }
 .edge-pet.muffin { right: 12px; animation: edge-walk 6.5s ease-in-out infinite; }
 .edge-pet.excited { animation: pet-hop 0.45s ease; }
@@ -1377,28 +1388,31 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
 .snow i {
   position: absolute;
-  top: -6px;
-  width: 5px;
-  height: 5px;
+  top: -12px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 1px rgba(170, 196, 214, 0.85);
-  opacity: 0.95;
-  animation: snow-fall 7.5s linear infinite;
+  box-shadow: 0 0 0 1px rgba(150, 176, 198, 0.7), 0 1px 2px rgba(70, 90, 110, 0.28);
+  opacity: 0.92;
+  animation: snow-fall 8s linear infinite;
 }
+.snow i:nth-child(3n) { width: 10px; height: 10px; }
+.snow i:nth-child(3n + 1) { width: 4px; height: 4px; }
 .snow i:nth-child(1) { left: 6%; }
-.snow i:nth-child(2) { left: 14%; animation-delay: -1.2s; }
+.snow i:nth-child(2) { left: 14%; animation-delay: -1.2s; animation-duration: 9s; }
 .snow i:nth-child(3) { left: 22%; animation-delay: -2.4s; }
-.snow i:nth-child(4) { left: 31%; animation-delay: -0.6s; }
+.snow i:nth-child(4) { left: 31%; animation-delay: -0.6s; animation-name: snow-fall-left; }
 .snow i:nth-child(5) { left: 39%; animation-delay: -3.1s; }
-.snow i:nth-child(6) { left: 48%; animation-delay: -1.8s; }
-.snow i:nth-child(7) { left: 56%; animation-delay: -4s; }
+.snow i:nth-child(6) { left: 48%; animation-delay: -1.8s; animation-duration: 7s; }
+.snow i:nth-child(7) { left: 56%; animation-delay: -4s; animation-name: snow-fall-left; }
 .snow i:nth-child(8) { left: 64%; animation-delay: -0.4s; }
-.snow i:nth-child(9) { left: 72%; animation-delay: -2.8s; }
-.snow i:nth-child(10) { left: 80%; animation-delay: -1.5s; }
+.snow i:nth-child(9) { left: 72%; animation-delay: -2.8s; animation-duration: 9.5s; }
+.snow i:nth-child(10) { left: 80%; animation-delay: -1.5s; animation-name: snow-fall-left; }
 .snow i:nth-child(11) { left: 88%; animation-delay: -3.6s; }
-.snow i:nth-child(12) { left: 95%; animation-delay: -0.9s; }
-@keyframes snow-fall { to { transform: translateY(460px); } }
+.snow i:nth-child(12) { left: 95%; animation-delay: -0.9s; animation-duration: 7.4s; }
+@keyframes snow-fall { to { transform: translate3d(14px, 480px, 0); } }
+@keyframes snow-fall-left { to { transform: translate3d(-14px, 480px, 0); } }
 .flyer {
   position: fixed;
   z-index: 220;

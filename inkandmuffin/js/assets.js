@@ -2,30 +2,6 @@
 // Final art keeps these filenames. Missing files fall back through Placeholders
 // until the painted files are dropped in beside them.
 
-const BUILD_ITEMS = ["sofa", "sidetable", "bookshelf", "rug", "petbed", "picture", "curtains", "wall"];
-
-// Curtains have no painted stand-in yet, so they borrow the window until their own files arrive.
-const STAND_IN = {
-  sofa: "sofa",
-  sidetable: "sidetable",
-  bookshelf: "bookshelf",
-  rug: "rug",
-  petbed: "petbed",
-  picture: "picture",
-  curtains: "window",
-  wall: "wall",
-};
-
-const PILES = {
-  build_pile_wood: "sofa_tatty",
-  build_pile_fabric: "rug_tatty",
-  build_frame_empty: "picture_tatty",
-  build_curtain_pole: "window_tatty",
-  wall_base: "wall_tatty",
-};
-
-const MODERN = "hue-rotate(198deg) saturate(1.2)";
-const RUSTIC = "sepia(0.55) saturate(0.82) hue-rotate(-8deg)";
 const WALLPAPER = "contrast(1.15) saturate(1.35) hue-rotate(300deg)";
 const TILES = "contrast(1.2) saturate(0.7) hue-rotate(90deg)";
 
@@ -33,30 +9,12 @@ function roomFile(name) {
   return `img/room/${name}.webp`;
 }
 
+// Real Build 4 files are in img/. These remain until wallpaper and tile art arrives.
 export const Placeholders = {};
-
-for (const item of BUILD_ITEMS) {
-  const base = STAND_IN[item];
-  Placeholders[roomFile(`${item}_getting`)] = { src: roomFile(`${base}_fixed`) };
-  Placeholders[roomFile(`${item}_almost`)] = { src: roomFile(`${base}_cosy`) };
-  Placeholders[roomFile(`${item}_style_cosy`)] = { src: roomFile(`${base}_perfect`) };
-  Placeholders[roomFile(`${item}_style_modern`)] = { src: roomFile(`${base}_perfect`), filter: MODERN };
-  Placeholders[roomFile(`${item}_style_rustic`)] = { src: roomFile(`${base}_perfect`), filter: RUSTIC };
-}
-
-for (const [name, file] of Object.entries(PILES)) {
-  Placeholders[roomFile(name)] = { src: roomFile(file) };
-}
-
-Placeholders[roomFile("window_bare")] = { src: roomFile("window_perfect") };
-
 for (const style of ["cosy", "modern", "rustic"]) {
-  Placeholders[roomFile(`wall_wallpaper_${style}`)] = { src: roomFile("wall_perfect"), filter: WALLPAPER };
-  Placeholders[roomFile(`wall_tiles_${style}`)] = { src: roomFile("wall_perfect"), filter: TILES };
+  Placeholders[roomFile(`wall_wallpaper_${style}`)] = { src: roomFile("wall_style_cosy"), filter: WALLPAPER };
+  Placeholders[roomFile(`wall_tiles_${style}`)] = { src: roomFile("wall_style_cosy"), filter: TILES };
 }
-
-Placeholders["img/ui/icon_style.webp"] = { src: "img/ui/icon_hammer.webp", filter: "hue-rotate(265deg) saturate(1.45)" };
-Placeholders["img/ui/icon_eye.webp"] = { src: "img/ui/icon_paw.webp", filter: "grayscale(0.2) brightness(0.85)" };
 
 export const Assets = {
   logo: "img/ui/logo.webp",
@@ -64,7 +22,7 @@ export const Assets = {
   hammer: "img/ui/icon_hammer.webp",
   coin: "img/ui/icon_coin.webp",
   iconStyle: "img/ui/icon_style.webp",
-  iconEye: "img/ui/icon_eye.webp",
+  iconCamera: "img/ui/icon_camera.webp",
   btnGreen: "img/ui/btn_green.webp",
   btnCream: "img/ui/btn_cream.webp",
 

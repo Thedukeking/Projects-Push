@@ -400,15 +400,15 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .screen.board > .top { height: 48px; padding-top: 2px; }
 .currency { height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .petstrip {
-  height: 112px;
+  height: 114px;
   display: flex;
   align-items: flex-end;
   gap: 4px;
   padding: 0 4px 4px;
 }
-.avatar { width: 92px; height: 104px; object-fit: contain; object-position: bottom; flex: none; }
+.avatar { width: 76px; height: 100px; object-fit: contain; object-position: bottom; flex: none; }
 .avatar.flip { transform: scaleX(-1); }
-.orders { flex: 1; min-width: 0; display: flex; gap: 6px; height: 104px; }
+.orders { flex: 1; min-width: 0; display: flex; gap: 6px; height: 108px; }
 .order {
   flex: 1;
   min-width: 0;
@@ -425,7 +425,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .order.quiet { background: #f3ead8; }
 .who { font-family: "Lilita One", sans-serif; font-size: 11px; line-height: 1; }
 .asks { display: flex; gap: 2px; align-items: center; justify-content: center; }
-.ask img, .mystery img { width: 34px; height: 34px; object-fit: contain; object-position: center; }
+.ask img, .mystery img { width: 46px; height: 46px; object-fit: contain; object-position: center; }
+.order:has(.ask + .ask) .ask img,
+.order:has(.ask + .ask) .mystery img { width: 40px; height: 40px; }
 .ask.got { opacity: 0.45; }
 .pays, .pay { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
 .order .pays img, .order .pay img { width: 13px; height: 13px; }
@@ -517,7 +519,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .baskets, .boosts { display: flex; gap: 6px; padding: 0 8px; }
 .baskets { height: 90px; margin-top: 2px; }
-.boosts { height: 78px; margin-top: 6px; }
+.boosts { height: 78px; margin-top: 2px; }
 .baskets .basket, .boosts .boost { flex: 1; }
 .basket, .boost {
   min-width: 0;
@@ -569,8 +571,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .stripbtn { flex: 1; height: 58px; }
 .stripbtn .btn-label { font-size: 15px; }
 .stripbtn.back .btn-label { font-size: 15px; font-weight: 400; line-height: 1.1; }
-.recycle { justify-content: center; }
-.recycle .ricon { width: 40px; height: 40px; object-fit: contain; }
+.recycle { flex-direction: column; justify-content: center; gap: 0; }
+.recycle .ricon { width: 26px; height: 26px; object-fit: contain; }
+.recycle .btn-label { font-size: 13px; line-height: 1; }
 .stage-row.now {
   background: #fff4c2;
   border-radius: 14px;
@@ -886,10 +889,21 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   border: 2.5px solid #2b2118;
   border-radius: 12px;
   background: #fff;
-  padding: 4px;
+  padding: 4px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 .thumb.on { outline: 3px solid #67b15a; outline-offset: 1px; }
 .thumb img { width: 100%; height: 52px; object-fit: contain; }
+.style-name {
+  font-family: "Lilita One", sans-serif;
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+  margin-top: 4px;
+}
 .chain { margin-bottom: 12px; }
 .mystery { position: relative; display: grid; place-items: center; }
 .sil { filter: brightness(0); opacity: 0.62; }

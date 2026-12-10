@@ -189,7 +189,7 @@ export const SETTINGS = {
           costs: [{ hammers: 15 }, { hammers: 25, tier: 2 }, { hammers: 40, tier: 3 }] },
         { id: "curtains", name: "Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
           costs: [{ hammers: 20 }, { hammers: 30, tier: 3 }, { hammers: 45, tier: 4 }] },
-        { id: "wall", name: "Back Wall", art: "wall", chain: "paint", pile: "wall_base", anchor: "wall", unlockAfter: "",
+        { id: "wall", name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
           costs: [{ hammers: 25 }, { hammers: 40, tier: 3 }, { hammers: 60, tier: 4 }] },
       ],
     },

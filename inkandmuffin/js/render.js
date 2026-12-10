@@ -29,8 +29,8 @@ function topBar(title, extra = "") {
   return `<header class="top">${iconBtn(Assets.iconHome, "Home", "go:home")}<h1>${title}</h1>${extra}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</header>`;
 }
 
-function pawPill(state) {
-  return `<span class="pill paw">${img(Assets.paw, "")}<span class="num" data-bind="paws">${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}</span></span>`;
+function pawPill(state, extra = "") {
+  return `<span class="pill paw" ${extra}>${img(Assets.paw, "")}<span class="num" data-bind="paws">${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}</span></span>`;
 }
 
 function place(spec, kind) {
@@ -42,6 +42,18 @@ function place(spec, kind) {
     return `left:${spec.x}px;top:${spec.y}px;width:${spec.w}px;transform:translate(${(-g.x * 100).toFixed(2)}%,${(-g.y * 100).toFixed(2)}%)`;
   }
   return `left:${spec.x}px;top:${spec.y}px;width:${spec.w}px;transform:translate(-50%,-100%)`;
+}
+
+function pileScale(id) {
+  if (id === "sidetable") return 1.55;
+  if (id === "bookshelf") return 1.25;
+  return 1;
+}
+
+function placeWidth(spec, scale) {
+  const css = place(spec, anchorKind(spec.anchor));
+  if (!scale || scale === 1) return css;
+  return css.replace(`width:${spec.w}px`, `width:${(spec.w * scale).toFixed(1)}px`);
 }
 
 function anchorKind(anchor) {
@@ -62,7 +74,7 @@ function discPoint(id, layout) {
   if (id === "bookshelf") return { x: p.x, y: p.y - 92 };
   if (id === "rug") return { x: p.x - 16, y: p.y - 50 };
   if (id === "petbed") return { x: p.x + 8, y: p.y - 58 };
-  if (id === "wall") return { x: layout.bookshelf.x, y: 70 };
+  if (id === "wall") return { x: layout.window.x, y: 42 };
   return { x: layout.rug.x - 6, y: layout.rug.y + 50 };
 }
 
@@ -93,7 +105,7 @@ function sceneHtml(state, layout, interactive) {
   const items = SETTINGS.rooms.living.items;
   const wallItem = items.find((item) => item.id === "wall");
   const wallStage = state.stages.wall;
-  const wallArt = wallStage == null || wallStage === 0
+  const wallArt = wallStage == null
     ? "img/room/wall_base.webp"
     : piecePath(wallItem, wallStage, state.chosen.wall);
   const floor = `<img class="layer" data-piece="floor" ${artAttrs("img/room/floor_perfect.webp")} alt="" draggable="false" style="${place(layout.floor, "top")}">`;
@@ -106,17 +118,13 @@ function sceneHtml(state, layout, interactive) {
     const stage = state.stages[item.id];
     const cast = FLOOR.has(item.id) ? " cast" : "";
     const z = item.id === "curtains" ? 21 : Math.round(spec.y || 0);
-    const spot = place(spec, anchorKind(spec.anchor));
+    const spot = placeWidth(spec, stage === 0 && item.pile === "build_pile_wood" ? pileScale(item.id) : 1);
     const outline = stage == null
       ? `<img class="outline" data-piece="${item.id}" data-outline="${outlinePath(item)}" data-fallback="${artFallback(outlinePath(item))}" alt="" draggable="false" style="${spot};z-index:${z}">`
       : "";
     const art = stage == null ? "" : `<img class="piece${cast}" data-piece="${item.id}" ${artAttrs(piecePath(item, stage, state.chosen[item.id]))} alt="" draggable="false" style="${spot};z-index:${z}">`;
     return `${outline}${art}`;
   }).join("");
-
-  const wallOutline = wallStage == null
-    ? `<img class="outline" data-piece="wall" data-outline="${outlinePath(wallItem)}" data-fallback="${artFallback(outlinePath(wallItem))}" alt="" draggable="false" style="${place(layout.wall, "top")};z-index:2">`
-    : "";
 
   const now = Date.now();
   const spot = pets(state, layout);
@@ -138,7 +146,7 @@ function sceneHtml(state, layout, interactive) {
   }).join("") : "";
 
   const admire = state.admire ? " admire" : "";
-  return `<div class="scene-root${admire}">${wall}${wallOutline}${floor}${windowBare}${pieces}${petHtml}${discs}</div>`;
+  return `<div class="scene-root${admire}">${wall}${floor}${windowBare}${pieces}${petHtml}${discs}</div>`;
 }
 
 function artFallback(path) {
@@ -246,8 +254,9 @@ function gridHtml(state, which) {
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
     const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${img(Assets.cobweb, "", 'class="web"')}` : img(src, label, show ? "" : 'class="sil"');
     const hint = !daily && state.hintIndex === i;
-    const mark = hint ? "store-piece" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
-    html += `<div class="cell${popping ? " pop" : ""}${cell.cobweb ? " cobweb" : ""}${hint ? " hint" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
+    const dragLesson = !daily && state.tutorDrag === i;
+    const mark = hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
+    html += `<div class="cell${popping ? " pop" : ""}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}" data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
   }
   return html;
 }
@@ -324,7 +333,7 @@ function buildStylesBody(state) {
     const key = item.id === "wall" ? `paint:${style.id}` : style.id;
     return `<button class="thumb${on}" data-act="pick:${style.id}" aria-label="${style.name}">
       ${artImg(stylePath(item, key), style.name)}
-      <span class="small">${style.name}</span>
+      <span class="style-name">${style.name}</span>
     </button>`;
   }).join("");
   return `<div class="card" data-act="stop">
@@ -449,14 +458,11 @@ function needBoostBody(modal) {
 }
 
 function styleOptions(item) {
-  if (item.id === "wall") {
-    return SETTINGS.wallKinds.flatMap((kind) => SETTINGS.styles.map((style) => ({
-      key: `${kind.id}:${style.id}`,
-      name: style.name,
-      group: kind.name,
-    })));
-  }
-  return SETTINGS.styles.map((style) => ({ key: style.id, name: style.name, group: "" }));
+  return SETTINGS.styles.map((style) => ({
+    key: item.id === "wall" ? `paint:${style.id}` : style.id,
+    name: style.name,
+    group: "",
+  }));
 }
 
 function stylePrice(key) {
@@ -483,11 +489,11 @@ function stylePicker(state) {
       const mark = !on && !marked;
       if (mark) marked = true;
       group.thumbs += `<button class="thumb ${on ? "on" : ""}" data-act="apply-style:${item.id}:${opt.key}" ${mark ? 'data-hl="style-apply"' : ""} aria-label="${opt.name}">
-        ${art}<span class="small">${opt.name}</span>
+        ${art}<span class="style-name">${opt.name}</span>
       </button>`;
     } else {
       group.thumbs += `<div class="thumb shop-thumb">
-        ${art}<span class="small">${opt.name}</span>
+        ${art}<span class="style-name">${opt.name}</span>
         <span class="small">${img(Assets.coin, "")} ${fmt(stylePrice(opt.key))}</span>
         <button class="plate green sm" data-act="buy-style:${item.id}:${opt.key}"><span class="btn-label">Buy</span></button>
       </div>`;
@@ -643,7 +649,7 @@ function room(state, layout) {
     <footer class="dock">
       <button class="plate cream dockbtn" data-act="go:house"><span class="btn-label">Map</span></button>
       <button class="plate green play" data-act="go:board"><span class="btn-label">Play</span><span class="goto">Go To Board</span></button>
-      <button class="plate cream dockbtn admirebtn" data-act="admire" aria-label="Admire">${artImg(Assets.iconEye, "")}<span class="btn-label">Admire</span></button>
+      <button class="plate cream dockbtn admirebtn" data-act="admire" aria-label="Admire">${artImg(Assets.iconCamera, "")}<span class="btn-label">Admire</span></button>
     </footer>
   </div>`;
 }
@@ -651,7 +657,7 @@ function room(state, layout) {
 function board(state) {
   const armed = state.armed === "split" ? `<div class="armbar">Tap an item to split it. <button data-act="use:split">Cancel</button></div>` : "";
   return `<div class="screen board">
-    ${topBar("", `${pawPill(state)}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
+    ${topBar("", `${pawPill(state, 'data-hl="paw-pill"')}${pill(Assets.hammer, `<span data-bind="hammers">${fmt(state.hammers)}</span>`)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`)}
     <div class="petstrip">
       ${spotAvatar(state, 0)}
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
@@ -674,7 +680,7 @@ function board(state) {
     </div>
     <div class="strip">
       <button class="plate cream stripbtn back" data-act="go:room"><span class="btn-label">Back to Build</span></button>
-      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
+      <div class="plate cream stripbtn recycle" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}<span class="btn-label">Recycle</span></div>
       <button class="plate cream stripbtn" data-act="chain"><span class="btn-label">Recipe Book</span></button>
     </div>
     ${armed}

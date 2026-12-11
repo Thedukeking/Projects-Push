@@ -1164,7 +1164,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .chain { margin-bottom: 12px; }
 .mystery { position: relative; display: grid; place-items: center; }
-.sil { filter: brightness(0); opacity: 0.62; }
+.mystery .sil { filter: brightness(0); opacity: 0.62; }
 .mystery i {
   position: absolute;
   font-family: "Lilita One", sans-serif;

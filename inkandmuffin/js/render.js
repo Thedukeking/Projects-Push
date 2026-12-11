@@ -271,10 +271,12 @@ function cellHtml(cell, index, open, which) {
   if (!open) return `<div class="cell locked"></div>`;
   const pop = "";
   if (!cell) return `<div class="cell" data-drop="cell:${index}"></div>`;
-  const src = cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
-  const mystery = cell.chain !== "wild" && !known({ discovered: {} }, cell.chain, cell.tier);
+  const wild = cell.chain === "wild";
+  const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
+  const key = wild ? "boost_wild" : `${cell.chain}_${cell.tier}`;
+  const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
   return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-hl="pair-${cell.chain}-${cell.tier}">
-    ${img(src, "", mystery ? 'class="sil"' : "")}
+    ${fittedIcon(src, label, key)}
   </div>`;
 }
 
@@ -298,8 +300,7 @@ function gridHtml(state, which) {
     }
     const wild = cell.chain === "wild";
     const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, Math.max(1, cell.tier));
-    const show = wild || known(state, cell.chain, cell.tier);
-    const label = wild ? "Wild Item" : show ? chainName(cell.chain, cell.tier) : "";
+    const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
     const popping = state.pop && state.pop.which === which && state.pop.index === i && state.pop.until > Date.now();
     const tier = state.pop && state.pop.tier ? state.pop.tier : 1;
     const popClass = popping ? (tier >= 5 ? " pop pop-hi" : " pop") : "";
@@ -316,7 +317,7 @@ function gridHtml(state, which) {
     const cover = blockName === "dust"
       ? `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(blockArt, "")}</span>`
       : img(blockArt, "", `class="web ${blockName}"`);
-    const web = cell.cobweb ? `${piece}${cover}` : (show || wild ? piece : img(src, label, 'class="sil"'));
+    const web = cell.cobweb ? `${piece}${cover}` : piece;
     const hint = !daily && state.hintIndex === i;
     const dragLesson = !daily && state.tutorDrag === i;
     const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;

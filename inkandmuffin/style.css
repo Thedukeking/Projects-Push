@@ -555,11 +555,17 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   transform: translate(var(--x), var(--y)) scale(var(--fit));
 }
 .dust-fit { position: absolute; inset: 0; z-index: 2; }
-.cell.cover img.blanket {
-  width: 68%;
-  height: 68%;
+.cell.cover { position: relative; }
+.cell.cover > img.blanket-item {
+  width: 70%;
+  height: 70%;
   object-fit: contain;
-  margin: auto;
+}
+.cell.cover .cover-top {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
 }
 .cell.basket-cell {
   overflow: visible;
@@ -603,17 +609,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .paw-badge img { width: 12px; height: 12px; object-fit: contain; }
 .ghost.basket-ghost { filter: drop-shadow(0 0 8px rgba(242, 193, 77, 0.85)); }
-.need-pip {
-  position: absolute;
-  left: 50%;
-  top: 58%;
-  width: 42%;
-  height: 42%;
-  transform: translate(-50%, -50%);
-  z-index: 3;
-  pointer-events: none;
-}
-.need-pip img { width: 100%; height: 100%; object-fit: contain; }
 .order.spark { box-shadow: 0 0 0 2px #f2c14d, 0 0 12px rgba(242, 193, 77, 0.65); }
 @keyframes basket-glow {
   0%, 100% { box-shadow: inset 0 0 0 3px #e8b54f, 0 0 12px 3px rgba(232, 181, 79, 0.72); }

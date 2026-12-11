@@ -147,6 +147,72 @@ function fittedIcon(src, alt, key, longest) {
   return `<span class="icon-fit" style="--fit:${fit.fit};--x:${fit.x}%;--y:${fit.y}%">${img(src, alt)}</span>`;
 }
 
+function boundsIcon(src, alt, longest = 1) {
+  return `<span class="bounds-fit" data-longest="${longest}">${img(src, alt)}</span>`;
+}
+
+const boundCache = new Map();
+
+function readBounds(img) {
+  const src = img.currentSrc || img.src;
+  if (boundCache.has(src)) return boundCache.get(src);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, w, h).data;
+  } catch {
+    return null;
+  }
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] <= 16) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0) return null;
+  const bounds = { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1, cw: w, ch: h };
+  boundCache.set(src, bounds);
+  return bounds;
+}
+
+export function fitVisibleIcons(root) {
+  root.querySelectorAll(".bounds-fit").forEach((host) => {
+    const image = host.querySelector("img");
+    if (!image) return;
+    const apply = () => {
+      if (!host.isConnected) return;
+      const bounds = readBounds(image);
+      if (!bounds) return;
+      const longest = Number(host.dataset.longest) || 1;
+      const long = Math.max(bounds.w, bounds.h) || 1;
+      const imgW = (longest * bounds.cw / long) * 100;
+      const imgH = (longest * bounds.ch / long) * 100;
+      const left = 50 - ((bounds.x + bounds.w / 2) / bounds.cw) * imgW;
+      const top = 50 - ((bounds.y + bounds.h / 2) / bounds.ch) * imgH;
+      image.style.width = `${imgW.toFixed(2)}%`;
+      image.style.height = `${imgH.toFixed(2)}%`;
+      image.style.left = `${left.toFixed(2)}%`;
+      image.style.top = `${top.toFixed(2)}%`;
+    };
+    if (image.complete && image.naturalWidth) apply();
+    else image.addEventListener("load", apply, { once: true });
+  });
+}
+
 function sceneHtml(state, layout, interactive) {
   const items = SETTINGS.rooms.living.items;
   const wallItem = items.find((item) => item.id === "wall");
@@ -237,7 +303,7 @@ function known(state, chain, tier) {
 function askIcon(state, ask, longest = 0.7) {
   const src = Assets.chain(ask.chain, ask.tier);
   const name = chainName(ask.chain, ask.tier);
-  return fittedIcon(src, name, `${ask.chain}_${ask.tier}`, longest);
+  return boundsIcon(src, name, longest);
 }
 
 function payBits(order) {
@@ -493,7 +559,7 @@ function costChips(state, cost, item) {
 }
 
 function chipsHtml(chips) {
-  return `<div class="costchips">${chips.map((chip) => `<div class="costchip${chip.ok ? "" : " short"}">${img(chip.src, chip.alt)}<span class="num ${chip.ok ? "ok" : "short"}">${chip.have}/${chip.need}</span></div>`).join("")}</div>`;
+  return `<div class="costchips">${chips.map((chip) => `<div class="costchip${chip.ok ? "" : " short"}">${boundsIcon(chip.src, chip.alt, 1)}<span class="num ${chip.ok ? "ok" : "short"}">${chip.have}/${chip.need}</span></div>`).join("")}</div>`;
 }
 
 function shortTitle(chips) {

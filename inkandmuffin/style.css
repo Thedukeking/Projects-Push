@@ -567,6 +567,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   z-index: 1;
   pointer-events: none;
 }
+.cell.cover .cover-top[data-hue] img { filter: hue-rotate(var(--cover-hue)); }
 .cell.basket-cell {
   overflow: visible;
   background: #fffaf3;

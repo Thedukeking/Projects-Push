@@ -43,8 +43,9 @@ export const SETTINGS = {
   board: {
     cols: 7,
     rows: 9,
-    // One cover file per board. Future boards swap the tint here.
-    cover: "cover_blanket_b_dove",
+    // One cover file per board. coverTint is a hue in degrees for a later board. Empty keeps the file's own colours.
+    cover: "cover_heart_mustard",
+    coverTint: "",
     // Moving boxes are off for now. Flip this to bring them back.
     boxesEnabled: false,
     // Boxes sit on corners and edges. Each hides a webbed piece.
@@ -154,7 +155,8 @@ export const SETTINGS = {
   daily: {
     cols: 7,
     rows: 9,
-    cover: "cover_blanket_b_dove",
+    cover: "cover_heart_mustard",
+    coverTint: "",
     chains: ["xmas", "ginger", "snow"],
     streakDays: 5,
     weekLength: 7,
@@ -410,6 +412,11 @@ export function itemById(id) {
 export function coverFor(which) {
   if (which === "daily" || which === "daybuild") return SETTINGS.daily.cover;
   return SETTINGS.board.cover;
+}
+
+export function coverTintFor(which) {
+  const tint = which === "daily" || which === "daybuild" ? SETTINGS.daily.coverTint : SETTINGS.board.coverTint;
+  return tint ? String(tint) : "";
 }
 
 export function chainMax(chain) {

@@ -83,6 +83,7 @@ export const ICON_BOUNDS = {
   "buttons_4": { x: 47, y: 31, w: 161, h: 209, cw: 256, ch: 256 },
   "buttons_5": { x: 17, y: 19, w: 222, h: 221, cw: 256, ch: 256 },
   "buttons_6": { x: 10, y: 23, w: 236, h: 217, cw: 256, ch: 256 },
+  "cover_heart_mustard": { x: 25, y: 49, w: 205, h: 158, cw: 256, ch: 256 },
   "cover_blanket_b_dove": { x: 25, y: 49, w: 205, h: 158, cw: 256, ch: 256 },
   "cover_blanket_b_base": { x: 25, y: 49, w: 205, h: 158, cw: 256, ch: 256 },
   "fixings_1": { x: 66, y: 51, w: 123, h: 189, cw: 256, ch: 256 },

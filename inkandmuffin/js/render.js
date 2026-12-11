@@ -1,7 +1,7 @@
 import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, coverFor, fitLabels, fmt, rewardById, slotFits,
+  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, coverFor, coverTintFor, fitLabels, fmt, rewardById, slotFits,
 } from "./settings.js";
 import {
   canRepair, countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, progressCount, tutorialView, unlocked, weekCountdown,
@@ -382,7 +382,9 @@ function coveredPiece(hidden) {
 function cellFace(cell, index, which) {
   if (cell.kind === "cover") {
     const name = coverFor(which);
-    return `<div class="cell cover">${coveredPiece(cell.hidden)}<span class="cover-top">${fittedIcon(Assets.cover(name), "Blanket", name, COVER_LONG)}</span></div>`;
+    const tint = coverTintFor(which);
+    const hue = tint ? ` data-hue="${tint}" style="--cover-hue:${tint}deg"` : "";
+    return `<div class="cell cover">${coveredPiece(cell.hidden)}<span class="cover-top"${hue}>${fittedIcon(Assets.cover(name), "Blanket", name, COVER_LONG)}</span></div>`;
   }
   if (cell.kind === "basket") {
     const name = SETTINGS.baskets[cell.chain] || (cell.chain === "xmas" ? "Christmas Basket" : cell.chain === "ginger" ? "Cookie Tin" : cell.chain === "snow" ? "Snow Bucket" : "Basket");
@@ -444,7 +446,7 @@ function gridHtml(state, which) {
     }
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
     const piece = fittedIcon(src, label, wild ? "boost_wild" : `${cell.chain}_${Math.max(1, cell.tier)}`);
-    const dust = iconFit("dust_bunny", 0.62);
+    const dust = iconFit("dust_bunny", 0.85);
     const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
     const hint = !daily && state.hintIndex === i;

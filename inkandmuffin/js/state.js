@@ -4,9 +4,10 @@ import {
 import {
   migrateCell, migrateDiscovered, shiftTier, ensureBaskets, coverFreshRows,
   samePlay, playMerge, rollDrop, uncoverNear, maybeBubble, bumpXp, seedLevel, expireTimed,
+  layBoard, nearestEmpty,
 } from "./boardplay.js";
 
-const KEY = "inkandmuffin.merge.v3";
+const KEY = "inkandmuffin.merge.v4";
 
 function money(n) {
   const value = Math.floor(Number(n));
@@ -174,23 +175,14 @@ function tutorialStickOrder() {
 }
 
 function starterBoard() {
-  const cols = SETTINGS.board.cols;
-  const rows = SETTINGS.board.rows;
-  const board = Array(cols * rows).fill(null);
   if (SETTINGS.tutorial.enabled) {
+    const board = Array(SETTINGS.board.cols * SETTINGS.board.rows).fill(null);
     for (const web of SETTINGS.board.webs) {
       if (web.index < board.length) board[web.index] = { chain: web.chain, tier: web.tier, cobweb: true };
     }
     return board;
   }
-  const openRows = Math.max(1, rows - 2);
-  for (let i = openRows * cols; i < board.length; i += 1) board[i] = { kind: "cover" };
-  board[cols * (openRows - 1) + 1] = { kind: "basket", chain: "yarn", level: 1 };
-  board[2] = { chain: "yarn", tier: 1 };
-  board[3] = { chain: "yarn", tier: 1 };
-  board[4] = { chain: "yarn", tier: 2 };
-  board[cols + 2] = { chain: "yarn", tier: 1 };
-  return board;
+  return layBoard("main");
 }
 
 function freshDaily(now = Date.now()) {
@@ -208,7 +200,7 @@ function freshDaily(now = Date.now()) {
 
 export function freshState() {
   return {
-    v: 3,
+    v: 4,
     paws: SETTINGS.paw.cap,
     jar: 0,
     hammers: 0,
@@ -243,6 +235,7 @@ export function freshState() {
     boardSkin: "classic",
     ownedBoards: ["classic"],
     shifted: 11,
+    foundBaskets: ["yarn"],
     styleMode: false,
     tutorDrag: null,
     shopTut: 0,
@@ -271,7 +264,7 @@ export function freshState() {
 
 function sanitize(raw) {
   const base = freshState();
-  if (!raw || raw.v !== 3 || !raw.stages) return base;
+  if (!raw || raw.v !== 4 || !raw.stages) return base;
   const state = { ...base, ...raw };
   state.stages = { ...base.stages, ...raw.stages };
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
@@ -331,7 +324,7 @@ function sanitize(raw) {
     if (state.daybuild && state.daybuild.orders) state.daybuild.orders = state.daybuild.orders.map(fixOrder);
     state.discovered = migrateDiscovered(state.discovered);
     if (oldLen && oldLen < state.board.length) coverFreshRows(state.board, oldLen);
-    ensureBaskets(state, true);
+    ensureBaskets(state);
     if (!raw.level) seedLevel(state);
   }
   state.shifted = 11;
@@ -804,6 +797,15 @@ function castAt(state, slot) {
   return cast[slot] || SETTINGS.defaultCast[slot];
 }
 
+function ownedChains(state) {
+  const found = state.foundBaskets && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
+  const chains = [];
+  for (const id of found) {
+    for (const chain of SETTINGS.basketChains[id] || []) chains.push(chain);
+  }
+  return chains.length ? chains : ["yarn", "buttons"];
+}
+
 function makeOrder(state, slot) {
   const who = castAt(state, slot).id;
   const done = progressCount(state);
@@ -811,8 +813,7 @@ function makeOrder(state, slot) {
   const p = total ? done / total : 0;
   const band = SETTINGS.orders.bands.find((row) => p < row.until) || SETTINGS.orders.bands[SETTINGS.orders.bands.length - 1];
   const nItems = SETTINGS.orderSpots[slot].items;
-  const chains = ["yarn", "sticks"];
-  if (paintOpen(state)) chains.push("paint");
+  const chains = ownedChains(state);
   const asks = [];
   for (let i = 0; i < nItems; i++) {
     const chain = chains[Math.floor(Math.random() * chains.length)];
@@ -826,9 +827,10 @@ function makeOrder(state, slot) {
   const big = state.tutorial.done && Math.random() < SETTINGS.orders.bigChance;
   if (big) {
     const chain = chains[Math.floor(Math.random() * chains.length)];
-    const cap = Math.min(chainMax(chain), Math.max(6, (state.discovered[chain] || 1)));
+    const seen = Math.max(1, state.discovered[chain] || 1);
+    const tier = Math.min(chainMax(chain), Math.max(4, seen));
     asks.length = 0;
-    asks.push({ chain, tier: Math.max(1, cap), got: false });
+    asks.push({ chain, tier, got: false });
   }
   const hammers = asks.reduce((sum, ask) => sum + SETTINGS.hammersPerBase * baseCount(ask.tier), 0);
   const paws = big ? 0 : asks.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
@@ -1052,7 +1054,7 @@ function onEnter(state, screen) {
   }
   if (screen === "board" && state.tutorial.done) {
     if (!(state.orders || []).some(Boolean)) state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
-    ensureBaskets(state, false);
+    ensureBaskets(state);
   }
   if (screen === "board" && !state.seen.board) {
     state.seen.board = true;
@@ -1420,7 +1422,7 @@ function rollDaybuild(state, now = Date.now()) {
     return;
   }
   const waiting = !!(prev && !prev.claimed && (prev.pickWaiting || dayFinished(prev)));
-  const board = Array(SETTINGS.daily.cols * SETTINGS.daily.rows).fill(null);
+  const board = layBoard("daily");
   state.daybuild = {
     day,
     chain: SETTINGS.daily.chains[0],
@@ -1527,6 +1529,22 @@ function drop(state, arg, effects) {
       return ok();
     }
     if (arg.from.area === "cell" && arg.from.index === arg.to.index) return fail();
+    if (other.cobweb && other.need) {
+      const right = !fromItem.kind && fromItem.chain === other.need.chain && fromItem.tier === other.need.tier;
+      if (!right) {
+        effects.push({ sound: "nope" });
+        return fail();
+      }
+      writeFrom(state, which, arg.from, null);
+      const cleared = { ...other };
+      delete cleared.cobweb;
+      delete cleared.need;
+      cells[arg.to.index] = cleared;
+      effects.push({ web: true, blocker: which === "main" ? "dust" : "frozen", index: arg.to.index, which });
+      revealCovers(state, which, arg.to.index, effects);
+      effects.push({ sound: "merge" });
+      return ok();
+    }
     if (!canMerge(fromItem, other)) {
       effects.push({ sound: "nope" });
       return fail();
@@ -1536,11 +1554,10 @@ function drop(state, arg, effects) {
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
-    if (which === "main") {
-      for (const spot of uncoverNear(state, arg.to.index)) {
-        effects.push({ web: true, blocker: "blanket", index: spot, which });
-      }
-      maybeBubble(state, result);
+    revealCovers(state, which, arg.to.index, effects);
+    if (which === "main" || which === "daybuild" || which === "daily") {
+      const width = which === "main" ? SETTINGS.board.cols : SETTINGS.daily.cols;
+      maybeBubble(state, result, cells, width);
       noteLevels(state, bumpXp(state, SETTINGS.level.merge));
     }
     maybeCoin(state, effects, arg.to.index, which);
@@ -1655,14 +1672,40 @@ function noteLevels(state, notes) {
   for (const note of notes || []) enqueue(state, { type: "level", level: note.level, text: note.reward.text });
 }
 
+function playCells(state) {
+  if (state.screen === "daily") return state.daily.board;
+  if (state.screen === "daybuild") return state.daybuild && state.daybuild.board;
+  return state.board;
+}
+
+function playSize(state) {
+  if (state.screen === "board") return { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows };
+  return { cols: SETTINGS.daily.cols, rows: SETTINGS.daily.rows };
+}
+
+function revealCovers(state, which, index, effects) {
+  const cells = cellsOf(state, which);
+  if (!cells) return;
+  const size = which === "main" ? { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows } : { cols: SETTINGS.daily.cols, rows: SETTINGS.daily.rows };
+  const opened = uncoverNear(cells, index, size.cols, size.rows);
+  for (const spot of opened.spots) effects.push({ web: true, blocker: "blanket", index: spot, which });
+  if (opened.baskets.length) {
+    state.foundBaskets = state.foundBaskets || ["yarn"];
+    for (const chain of opened.baskets) {
+      if (!state.foundBaskets.includes(chain)) state.foundBaskets.push(chain);
+    }
+  }
+}
+
 function tapCell(state, index, effects) {
-  const cell = state.board[index];
+  const cells = playCells(state);
+  const cell = cells && cells[index];
   if (!cell) return fail();
   if (cell.kind === "basket") return dropFromBasket(state, index, effects);
   if (cell.kind === "gift") return openGiftCell(state, index, effects);
   if (cell.kind === "sock" && cell.tier >= 2) {
     addCoins(state, SETTINGS.sockCoins);
-    state.board[index] = null;
+    cells[index] = null;
     effects.push({ sound: "coin", toast: `+${SETTINGS.sockCoins} Coins` });
     return ok();
   }
@@ -1671,31 +1714,36 @@ function tapCell(state, index, effects) {
 }
 
 function dropFromBasket(state, index, effects) {
-  const basket = state.board[index];
+  const cells = playCells(state);
+  const basket = cells && cells[index];
+  if (!basket || basket.kind !== "basket") return fail();
   if (state.paws < 1) {
     state.modal = { type: "outofpaws" };
     effects.push({ sound: "nope" });
     return fail();
   }
-  const spot = mainNearest(state, basket.chain);
+  const size = playSize(state);
+  const spot = nearestEmpty(cells, size.cols, index);
   if (spot < 0) {
     effects.push({ toast: "Merge, Store Or Sell Something", full: true, sound: "nope" });
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
   notePawSpend(state);
-  state.board[spot] = rollDrop(state, basket.chain, basket.level);
-  const made = state.board[spot];
+  cells[spot] = rollDrop(basket.chain, basket.level);
+  const made = cells[spot];
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
-  state.pop = { which: "main", index: spot, until: Date.now() + 400, tier: made.tier || 1 };
+  const which = state.screen === "board" ? "main" : state.screen;
+  state.pop = { which, index: spot, until: Date.now() + 400, tier: made.tier || 1 };
   effects.push({ sound: "pop", spawn: spot });
   return ok();
 }
 
 function openGiftCell(state, index, effects) {
-  const tier = state.board[index].tier || 1;
+  const cells = playCells(state);
+  const tier = (cells[index] && cells[index].tier) || 1;
   const prize = SETTINGS.gifts[tier] || SETTINGS.gifts[1];
-  state.board[index] = null;
+  cells[index] = null;
   if (prize.paws) addPaws(state, prize.paws);
   if (prize.coins) addCoins(state, prize.coins);
   const toast = [prize.paws ? `+${prize.paws} Paws` : "", prize.coins ? `+${prize.coins} Coins` : ""].filter(Boolean).join("  ");
@@ -1704,22 +1752,31 @@ function openGiftCell(state, index, effects) {
 }
 
 function claimBubble(state, index, effects) {
-  const cell = state.board[index];
+  const cells = playCells(state);
+  const cell = cells[index];
   if ((state.coins || 0) < SETTINGS.bubble.coins) {
     effects.push({ toast: "A few coins will keep it.", sound: "nope" });
     return fail();
   }
   state.coins -= SETTINGS.bubble.coins;
-  state.board[index] = { chain: cell.chain, tier: cell.tier };
+  cells[index] = { chain: cell.chain, tier: cell.tier };
   noteDiscovery(state, cell.chain, cell.tier, effects);
   effects.push({ sound: "buy" });
   return ok();
 }
 
 function raiseBasket(state) {
-  const spot = state.board.findIndex((cell) => cell && cell.kind === "basket" && cell.level < 3);
-  if (spot >= 0) state.board[spot] = { ...state.board[spot], level: state.board[spot].level + 1 };
-  else ensureBaskets(state, false);
+  const owned = [...state.board, ...state.storage].filter((cell) => cell && cell.kind === "basket" && cell.level < 3);
+  if (!owned.length) return;
+  const pick = owned[Math.floor(Math.random() * owned.length)];
+  const from = state.board.findIndex((cell) => cell && cell.kind === "basket" && cell.chain === pick.chain && cell.level === pick.level);
+  const spot = from >= 0 ? nearestEmpty(state.board, SETTINGS.board.cols, from) : state.board.findIndex((cell) => !cell);
+  const copy = { kind: "basket", chain: pick.chain, level: pick.level };
+  if (spot >= 0) state.board[spot] = copy;
+  else {
+    const slot = state.storage.findIndex((cell) => !cell);
+    if (slot >= 0) state.storage[slot] = copy;
+  }
 }
 
 function placeGift(state, tier) {
@@ -2097,7 +2154,7 @@ function apply(state, action, arg, effects) {
     if (row.kind === "item" && ownsReward(state, row.id)) return fail();
     if (row.kind === "board" && (state.ownedBoards || []).includes(row.id)) return fail();
     const prize = row.kind === "item" ? rewardById(row.id) : null;
-    const skin = row.kind === "board" ? SETTINGS.backdrops.find((item) => item.id === row.id) : null;
+    const skin = row.kind === "board" ? (SETTINGS.backdrops || []).find((item) => item.id === row.id) : null;
     const name = row.kind === "boost" ? row.name : (prize && prize.name) || (skin && skin.name) || "Reward";
     state.pending = { kind: "pick", id: row.id, pickKind: row.kind };
     state.modal = { type: "pick-confirm", title: `Take the ${name}?` };
@@ -2256,7 +2313,7 @@ function apply(state, action, arg, effects) {
     }
   } else if (action.startsWith("buy-board:")) {
     const id = action.slice(10);
-    const row = SETTINGS.backdrops.find((item) => item.id === id);
+    const row = (SETTINGS.backdrops || []).find((item) => item.id === id);
     if (!row) result = fail();
     else if ((state.ownedBoards || []).includes(id)) {
       state.boardSkin = id;

@@ -510,8 +510,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .boardwrap {
   flex: 1 1 auto;
   min-height: 0;
-  margin: 2px 8px;
-  padding: 6px;
+  margin: 2px 0;
+  padding: 2px 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -521,9 +521,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   overflow: hidden;
 }
 .boardwrap.wood {
-  background: #e4c48a url("img/ui/board_bg.webp") center/cover;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 3px rgba(90, 58, 24, 0.18);
+  background: transparent;
+  box-shadow: none;
 }
 .grid {
   width: 336px;
@@ -556,32 +555,75 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   transform: translate(var(--x), var(--y)) scale(var(--fit));
 }
 .dust-fit { position: absolute; inset: 0; z-index: 2; }
-.cell.cover { position: relative; overflow: hidden; }
-.cell.cover img {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 140%;
-  height: 140%;
-  max-width: none;
-  object-fit: cover;
-  transform: translate(-50%, -50%);
+.cell.cover img.blanket {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  margin: auto;
 }
-.cell.cover:nth-child(4n + 1) img { transform: translate(-50%, -50%) scaleX(-1); }
-.cell.cover:nth-child(4n + 2) img { transform: translate(-50%, -50%) rotate(180deg); }
-.cell.cover:nth-child(4n + 3) img { transform: translate(-50%, -50%) scaleY(-1); }
-.cell.cover::after {
-  content: "";
+.cell.basket-cell {
+  overflow: visible;
+  background: #fffaf3;
+  box-shadow: 0 0 0 2px #e2a21a, 0 0 10px 2px rgba(242, 193, 77, 0.55);
+  animation: basket-glow 2.5s ease-in-out infinite;
+}
+.cell.basket-cell .stitch {
   position: absolute;
-  inset: 0;
-  background: rgba(255, 248, 236, 0.15);
+  inset: 5px;
+  border: 1.5px dashed #e2a21a;
+  border-radius: 10px;
   pointer-events: none;
 }
-.cell.basket-cell { overflow: visible; }
-.cell.basket-cell > img { width: 78%; height: 78%; object-fit: contain; margin: auto; }
-.pips { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 3px; }
-.pips i { width: 6px; height: 6px; border-radius: 99px; background: #e6d3b0; box-shadow: inset 0 0 0 1px #8a5a32; display: block; }
-.pips i.on { background: #e2a21a; }
+.cell.basket-cell > img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+  margin: auto;
+  animation: basket-bob 4.5s ease-in-out infinite;
+}
+.cell.basket-cell.lifted {
+  animation: none;
+  box-shadow: inset 0 0 0 2px #c4925c;
+}
+.cell.basket-cell.lifted .stitch,
+.cell.basket-cell.lifted .paw-badge,
+.cell.basket-cell.lifted > img { display: none; }
+.paw-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fffaf3;
+  border: 2px solid #e2a21a;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+.paw-badge img { width: 12px; height: 12px; object-fit: contain; }
+.ghost.basket-ghost { filter: drop-shadow(0 0 8px rgba(242, 193, 77, 0.85)); }
+.need-pip {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 42%;
+  height: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  pointer-events: none;
+}
+.need-pip img { width: 100%; height: 100%; object-fit: contain; }
+.order.spark { box-shadow: 0 0 0 2px #f2c14d, 0 0 12px rgba(242, 193, 77, 0.65); }
+@keyframes basket-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #e2a21a, 0 0 8px 1px rgba(242, 193, 77, 0.4); }
+  50% { box-shadow: 0 0 0 2px #f2c14d, 0 0 16px 4px rgba(242, 193, 77, 0.75); }
+}
+@keyframes basket-bob {
+  0%, 70%, 100% { transform: translateY(0); }
+  80% { transform: translateY(-3px); }
+  90% { transform: translateY(0); }
+}
 .cell.bubbled { box-shadow: 0 0 0 3px #7ec8ea, inset 0 0 0 2px #c4925c; }
 .who-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 4px; }
 .order-timer {
@@ -594,17 +636,17 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .order-timer.soon { color: #d64545; }
 .level-badge {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   flex: none;
   display: block;
 }
-.level-badge img { width: 42px; height: 42px; object-fit: contain; }
+.level-badge img { width: 40px; height: 40px; object-fit: contain; }
 .level-badge b {
   position: absolute;
   left: 0;
   right: 0;
-  top: 7px;
+  top: 8px;
   text-align: center;
   font-family: "Lilita One", sans-serif;
   font-size: 14px;

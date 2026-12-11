@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { applyRecolour, render } from "./render.js";
+import { applyRecolour, fitVisibleIcons, render } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
 
@@ -151,6 +151,7 @@ function show() {
   });
   placeHint();
   applyRecolour(stage);
+  fitVisibleIcons(stage);
   paintOutlines();
   movePets();
   armIdle();

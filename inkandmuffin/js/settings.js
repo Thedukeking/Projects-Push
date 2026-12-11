@@ -139,6 +139,9 @@ export const SETTINGS = {
     ],
   },
 
+  // Weekly Challenge is off for now. Flip this to bring the menu entry back.
+  weeklyEnabled: false,
+
   daily: {
     cols: 6,
     rows: 7,
@@ -278,6 +281,17 @@ export const SETTINGS = {
     wall: { Back: "Back Wall" },
     floor: { Room: "Room Floor" },
   },
+
+  // Daily pick. Boosts stay first so they fill the top row. Swap the rows below to change the prizes.
+  pickList: [
+    { kind: "boost", id: "pawpack", name: "Paw Pack" },
+    { kind: "boost", id: "split", name: "Split" },
+    { kind: "boost", id: "wild", name: "Wild Item" },
+    { kind: "item", id: "tree" },
+    { kind: "item", id: "wreath" },
+    { kind: "item", id: "festive-rug" },
+    { kind: "item", id: "xmas-bed" },
+  ],
 
   rewards: [
     {

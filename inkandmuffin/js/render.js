@@ -905,7 +905,7 @@ function snowHtml(on) {
 function levelPill(state) {
   const need = SETTINGS.level.base + Math.max(0, (state.level || 1) - 1) * SETTINGS.level.step;
   const pct = Math.max(0, Math.min(100, ((state.xp || 0) / need) * 100));
-  return `<span class="level-badge" data-hl="level-badge">${img(Assets.level, "Level")}<b>${state.level || 1}</b><i class="xpbar"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
+  return `<span class="level-hold" data-hl="level-badge"><span class="level-badge">${img(Assets.level, "Level")}<b>${state.level || 1}</b></span><i class="xpbar" aria-hidden="true"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
 }
 
 function board(state) {
@@ -1070,7 +1070,8 @@ function daily(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn menu-home" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
+      <button class="plate cream stripbtn recycle" data-act="chain" aria-label="Recipe Book">${img(Assets.iconRecipe, "Recipe Book", 'class="ricon"')}</button>
+      <button class="plate cream stripbtn recycle" data-act="storage-open" aria-label="Storage">${img(Assets.iconLockBox, "Storage", 'class="ricon"')}</button>
       <button class="plate green boardgo" data-act="open-rewards" data-hl="rewards"><span class="btn-label">Rewards</span></button>
       <div class="plate cream stripbtn recycle" data-drop="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>
@@ -1092,7 +1093,8 @@ function daybuild(state) {
       ${boostBtn(state, "wild", "Wild Item", "Any Piece")}
     </div>
     <div class="strip">
-      <button class="plate cream stripbtn menu-home" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
+      <button class="plate cream stripbtn recycle" data-act="chain" aria-label="Recipe Book">${img(Assets.iconRecipe, "Recipe Book", 'class="ricon"')}</button>
+      <button class="plate cream stripbtn recycle" data-act="storage-open" aria-label="Storage">${img(Assets.iconLockBox, "Storage", 'class="ricon"')}</button>
       <button class="plate green boardgo" data-act="open-day-rewards" data-hl="day-rewards"><span class="btn-label">Rewards</span></button>
       <div class="plate cream stripbtn recycle" data-drop="recycle" aria-label="Recycle">${img(Assets.iconRecycle, "Recycle", 'class="ricon"')}</div>
     </div>

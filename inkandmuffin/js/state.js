@@ -1,5 +1,5 @@
 import {
-  SETTINGS, STAGE_NAMES, baseCount, chainMax, chainName, fmt, itemById, roomItems, slotFits, yesterday, ymd,
+  SETTINGS, STAGE_NAMES, baseCount, chainMax, chainName, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 
 const KEY = "inkandmuffin.merge.v3";
@@ -49,7 +49,7 @@ const STEPS = [
   { id: "back", screen: "board", say: "You've got enough Hammers now! Let's go Back To Build!", hls: ["hammer-pill", "back-room"], expect: "go:room" },
   { id: "wg1", item: "wall", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg1y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "wall-cheer", screen: "room", say: "Well Done! Your Wall is looking better already!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
+  { id: "wall-cheer", screen: "room", say: "Well Done! Your Wall is looking better already!", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
   { id: "wall-gift", item: "wall", screen: "room", say: "Let's get the Wall Finished! Here's a gift, everything you need to complete the build!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
   { id: "wg2", item: "wall", screen: "room", say: "Let's improve it again! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
@@ -77,10 +77,10 @@ const SHOP = [
 ];
 
 const DAYSTEPS = [
-  { id: "day-intro", say: "This is the Daily Build. One chain for the day, and a reward when you finish.", hl: "", btn: "Next", expect: "day-next" },
-  { id: "day-orders", say: "Finish today's orders to earn that reward.", hl: "", btn: "Next", expect: "day-next" },
-  { id: "day-open", say: "Tap Rewards to see today's prize.", hl: "day-rewards", expect: "open-day-rewards" },
-  { id: "day-timer", say: "Come back tomorrow for a new chain and a new reward.", hl: "day-timer", btn: "Next", expect: "day-next" },
+  { id: "day-intro", say: "This is the Daily Build. Three chains today, and a reward when both orders are done.", hl: "", btn: "Next", expect: "day-next" },
+  { id: "day-orders", say: "Each pet wants three pieces. Finish both orders to pick your reward.", hl: "", btn: "Next", expect: "day-next" },
+  { id: "day-open", say: "Tap Rewards to browse the prizes.", hl: "day-rewards", expect: "open-day-rewards" },
+  { id: "day-timer", say: "Come back tomorrow for new orders.", hl: "day-timer", btn: "Next", expect: "day-next" },
 ];
 
 const WEEKLY = [
@@ -277,7 +277,15 @@ function sanitize(raw) {
   state.daily.board = packBoard(state.daily.board, slots);
   state.daybuild = raw.daybuild && raw.daybuild.day ? raw.daybuild : null;
   if (state.daybuild && state.daybuild.reward && state.daybuild.reward.kind === "item") state.daybuild.reward.kind = "xmas";
-  if (state.daybuild) state.daybuild.board = packBoard(state.daybuild.board, slots);
+  if (state.daybuild) {
+    state.daybuild.board = packBoard(state.daybuild.board, slots);
+    if (state.daybuild.pickWaiting == null) {
+      const finished = Array.isArray(state.daybuild.orders) && state.daybuild.orders.length > 0 && state.daybuild.orders.every((row) => !row);
+      state.daybuild.pickWaiting = !state.daybuild.claimed && finished;
+    }
+    if (state.daybuild.claimed && !state.daybuild.earned) state.daybuild.earned = state.daybuild.day;
+  }
+  if (!SETTINGS.weeklyEnabled && state.screen === "daily") state.screen = "home";
   state.pawJarStep = Number(raw.pawJarStep) || 0;
   state.pawJarReturn = raw.pawJarReturn || "board";
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
@@ -1012,10 +1020,13 @@ function onEnter(state, screen) {
   if (screen === "daybuild") {
     rollDaybuild(state);
     ensurePresents(state.daybuild.board);
+    const tutoring = state.daybuild.tut >= 1 && state.daybuild.tut <= DAYSTEPS.length;
     if (state.tutorial.done && !state.seen.daybuildIntro) {
       state.seen.daybuildIntro = true;
       state.daybuild.tut = 1;
       state.modal = null;
+    } else if (state.daybuild.pickWaiting && !tutoring) {
+      state.modal = { type: "pick-reward" };
     }
   }
 }
@@ -1047,6 +1058,7 @@ function offerTreat(state) {
 }
 
 function go(state, screen, effects) {
+  if (screen === "daily" && !SETTINGS.weeklyEnabled) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
   state.repairId = null;
@@ -1191,7 +1203,7 @@ function splitAt(state, index, effects) {
 
 function tapBasket(state, chain, effects) {
   if (state.screen === "daily" || state.screen === "daybuild") {
-    const allowed = state.screen === "daybuild" && state.daybuild ? [state.daybuild.chain] : ["xmas", "ginger", "snow"];
+    const allowed = SETTINGS.daily.chains;
     const dropChain = allowed.includes(chain) ? chain : allowed[0];
     return dailyBasket(state, effects, dropChain, whichFrom(state.screen));
   }
@@ -1309,20 +1321,61 @@ function playOrder(who, chain, tier, paws, coins) {
   return { id: `db-${who}-${chain}-${tier}`, who, items: [{ chain, tier, got: false }], paws, coins, hammers: 0 };
 }
 
+function dayAsk(rand, chains) {
+  const chain = chains[Math.floor(rand() * chains.length)];
+  const top = chainMax(chain);
+  const lo = Math.max(1, top - 2);
+  const tier = lo + Math.floor(rand() * (top - lo + 1));
+  return { chain, tier, got: false };
+}
+
+function makeDayOrders(state, now) {
+  let seed = hashText(`${dayKey(now)}orders`);
+  const rand = () => {
+    seed = Math.imul(seed ^ (seed >>> 16), 2246822519) >>> 0;
+    return seed / 4294967296;
+  };
+  const chains = SETTINGS.daily.chains;
+  return [0, 1].map((index) => ({
+    id: `db${index}${dayKey(now)}`,
+    who: castAt(state, index).id,
+    items: [dayAsk(rand, chains), dayAsk(rand, chains), dayAsk(rand, chains)],
+    paws: 14 + index * 4,
+    coins: 2 + index,
+    hammers: 0,
+  }));
+}
+
+function dayFinished(build) {
+  return !!(build && Array.isArray(build.orders) && build.orders.length && build.orders.every((row) => !row));
+}
+
 function rollDaybuild(state, now = Date.now()) {
   const day = dayKey(now);
-  const prevTut = state.daybuild && state.daybuild.tut;
-  if (state.daybuild && state.daybuild.day === day && Array.isArray(state.daybuild.orders)) return;
-  const chains = SETTINGS.daily.chains;
-  const n = hashText(day);
-  const chain = chains[n % chains.length];
-  const top = chainMax(chain);
-  const two = n % 2 === 1;
-  const orders = two
-    ? [playOrder("ink", chain, Math.max(1, top - 2), 12, 2), playOrder("muffin", chain, Math.max(1, top - 1), 16, 3)]
-    : [playOrder("ink", chain, top, 20, 5), null];
+  const prev = state.daybuild;
+  const prevTut = prev && prev.tut;
+  if (prev && prev.day === day && Array.isArray(prev.orders)) {
+    if (prev.pickWaiting == null) prev.pickWaiting = false;
+    return;
+  }
+  const waiting = !!(prev && !prev.claimed && (prev.pickWaiting || dayFinished(prev)));
   const board = Array(SETTINGS.daily.cols * SETTINGS.daily.rows).fill(null);
-  state.daybuild = { day, chain, orders, claimed: false, board, tut: prevTut || 0, reward: todayRewardId(now) };
+  state.daybuild = {
+    day,
+    chain: SETTINGS.daily.chains[0],
+    orders: makeDayOrders(state, now),
+    claimed: false,
+    pickWaiting: waiting,
+    earned: "",
+    board,
+    tut: prevTut || 0,
+  };
+}
+
+export function previewRewardId(now = Date.now()) {
+  const items = SETTINGS.pickList.filter((row) => row.kind === "item");
+  if (!items.length) return "";
+  return items[hashText(dayKey(now)) % items.length].id;
 }
 
 function grantDayReward(state) {
@@ -1491,12 +1544,12 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     const bag = which === "daybuild" ? state.daybuild.orders : state.daily.orders;
     const finished = bag.every((row) => !row || row.items.every((ask) => ask.got));
     if (which === "daybuild") {
-      if (finished && !state.daybuild.claimed) {
-        state.daybuild.claimed = true;
-        grantDayReward(state);
-        state.modal = { type: "day-rewards", claimed: true };
+      if (finished && !state.daybuild.pickWaiting && state.daybuild.earned !== state.daybuild.day) {
+        state.daybuild.pickWaiting = true;
+        state.daybuild.earned = state.daybuild.day;
         effects.push({ sound: "win" });
       }
+      if (finished && state.daybuild.pickWaiting) state.modal = { type: "pick-reward" };
       return ok();
     }
     if (finished && !state.daily.doneDays.includes(state.daily.day)) {
@@ -1889,6 +1942,42 @@ function apply(state, action, arg, effects) {
     return ok();
   }
 
+  if (action.startsWith("pick-ask:")) {
+    if (!state.daybuild || !state.daybuild.pickWaiting) return fail();
+    const id = action.slice(9);
+    const row = SETTINGS.pickList.find((item) => item.id === id);
+    if (!row) return fail();
+    if (row.kind === "item" && ownsReward(state, row.id)) return fail();
+    const prize = row.kind === "item" ? rewardById(row.id) : null;
+    const name = row.kind === "boost" ? row.name : (prize && prize.name) || "Reward";
+    state.pending = { kind: "pick", id: row.id, pickKind: row.kind };
+    state.modal = { type: "pick-confirm", title: `Take the ${name}?` };
+    return ok();
+  }
+
+  if (action === "pick-back") {
+    state.pending = null;
+    state.modal = state.daybuild && state.daybuild.pickWaiting ? { type: "pick-reward" } : null;
+    return ok();
+  }
+
+  if (action === "pick-yes") {
+    const pending = state.pending;
+    if (!pending || pending.kind !== "pick" || !state.daybuild || !state.daybuild.pickWaiting) return fail();
+    if (pending.pickKind === "item") {
+      if (ownsReward(state, pending.id)) return fail();
+      grantReward(state, pending.id);
+    } else {
+      state.boosts[pending.id] = (state.boosts[pending.id] || 0) + 1;
+    }
+    state.daybuild.pickWaiting = false;
+    state.daybuild.claimed = true;
+    state.pending = null;
+    state.modal = null;
+    effects.push({ sound: "win" });
+    return ok();
+  }
+
   if (action === "day-next") {
     if (state.daybuild && state.daybuild.tut >= 1 && state.daybuild.tut <= 4) state.daybuild.tut += 1;
     return ok();
@@ -2063,9 +2152,10 @@ function apply(state, action, arg, effects) {
   }
   else if (action.startsWith("order:")) {
     const index = Number(action.slice(6));
-    const order = (state.screen === "daily" ? state.daily.orders : state.orders)[index];
+    const which = state.screen === "daily" ? "daily" : state.screen === "daybuild" ? "daybuild" : "main";
+    const order = (ordersOf(state, which) || [])[index];
     if (!order) return fail();
-    state.modal = { type: "order", index, which: state.screen === "daily" ? "daily" : "main" };
+    state.modal = { type: "order", index, which };
     result = ok();
   } else if (action === "storage-open") {
     state.modal = { type: "storage" };

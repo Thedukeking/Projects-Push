@@ -188,6 +188,8 @@ function starterBoard() {
   board[cols * (openRows - 1) + 1] = { kind: "basket", chain: "yarn", level: 1 };
   board[2] = { chain: "yarn", tier: 1 };
   board[3] = { chain: "yarn", tier: 1 };
+  board[4] = { chain: "yarn", tier: 2 };
+  board[cols + 2] = { chain: "yarn", tier: 1 };
   return board;
 }
 

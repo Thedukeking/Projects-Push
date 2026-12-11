@@ -53,12 +53,15 @@ function fitBoard() {
   const padY = parseFloat(box.paddingTop) + parseFloat(box.paddingBottom);
   const availW = Math.max(120, wrap.clientWidth - padX);
   const availH = Math.max(120, wrap.clientHeight - padY);
-  const cell = Math.max(28, Math.floor(Math.min(availW / 6, availH / 7)));
-  grid.style.width = `${cell * 6}px`;
-  grid.style.height = `${cell * 7}px`;
+  const count = grid.querySelectorAll(":scope > .cell").length || 42;
+  const cols = 6;
+  const rows = Math.max(1, Math.round(count / cols));
+  const cell = Math.max(28, Math.floor(Math.min(availW / cols, availH / rows)));
+  grid.style.width = `${cell * cols}px`;
+  grid.style.height = `${cell * rows}px`;
   grid.style.transform = "none";
-  grid.style.gridTemplateColumns = `repeat(6, ${cell}px)`;
-  grid.style.gridTemplateRows = `repeat(7, ${cell}px)`;
+  grid.style.gridTemplateColumns = `repeat(${cols}, ${cell}px)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, ${cell}px)`;
   grid.querySelectorAll(":scope > .cell").forEach((node) => {
     node.style.width = `${cell}px`;
     node.style.height = `${cell}px`;
@@ -495,7 +498,7 @@ function spawnWipe(wipe) {
   const img = document.createElement("img");
   img.className = `wipe ${wipe.kind}`;
   img.alt = "";
-  img.src = wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
+  img.src = wipe.kind === "blanket" ? Assets.blanket : wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
   if (wipe.kind === "dust") img.onerror = () => { img.onerror = null; img.src = "img/ui/paint_splat.webp"; };
   img.style.left = `${wipe.at.left}px`;
   img.style.top = `${wipe.at.top}px`;
@@ -778,7 +781,7 @@ function onUp(event) {
       return;
     }
     const act = current.node.closest("[data-act]");
-    if (act && !current.node.dataset.act) {
+    if (act) {
       audio.unlock();
       handle(game.perform(act.dataset.act));
       suppressClick = true;
@@ -813,7 +816,7 @@ function onUp(event) {
 
 function tick() {
   const now = Date.now();
-  game.tick(now);
+  const moved = game.tick(now);
   const state = game.state;
   const paws = stage.querySelector("[data-bind='paws']");
   if (paws) paws.textContent = `${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}`;
@@ -839,7 +842,13 @@ function tick() {
       dirty = true;
     }
   }
-  if (dirty && !drag) show();
+  stage.querySelectorAll(".order-timer").forEach((node) => {
+    const until = Number(node.dataset.until) || 0;
+    const left = Math.max(0, Math.ceil((until - now) / 1000));
+    node.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    node.classList.toggle("soon", left < 60);
+  });
+  if ((dirty || moved) && !drag) show();
 }
 
 window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); });

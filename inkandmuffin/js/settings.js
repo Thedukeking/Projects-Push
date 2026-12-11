@@ -3,9 +3,11 @@
 
 export const SETTINGS = {
   paw: {
-    cap: 200,
-    refillSeconds: 75,
-    luckyDropChance: 0.15,
+    // One paw is one drop from a basket. Hand plus jar never pass the cap,
+    // and the jar gains one paw each refill. A full purse is one busy sitting.
+    cap: 36,
+    refillSeconds: 48,
+    luckyDropChance: 0.12,
     // Jar art steps by how full the jar is, as a fraction of the cap.
     jarSteps: [0, 0.01, 0.34, 0.67],
   },
@@ -40,29 +42,29 @@ export const SETTINGS = {
 
   board: {
     cols: 6,
-    rows: 7,
+    rows: 9,
     // Moving boxes are off for now. Flip this to bring them back.
     boxesEnabled: false,
     // Boxes sit on corners and edges. Each hides a webbed piece.
     // Webs sit one cell inward, never on the outer edge. A few are small prizes.
     boxes: [
       { index: 0, chain: "yarn", tier: 1 },
-      { index: 3, chain: "yarn", tier: 2 },
+      { index: 3, chain: "yarn", tier: 3 },
       { index: 6, chain: "sticks", tier: 1 },
       { index: 21, chain: "yarn", tier: 1 },
       { index: 27, chain: "sticks", tier: 1 },
-      { index: 35, chain: "sticks", tier: 2 },
+      { index: 35, chain: "sticks", tier: 3 },
       { index: 41, chain: "yarn", tier: 1 },
       { index: 49, chain: "yarn", tier: 1 },
       { index: 52, chain: "sticks", tier: 1 },
-      { index: 55, chain: "sticks", tier: 2 },
+      { index: 55, chain: "sticks", tier: 3 },
     ],
     webs: [
       { index: 8, chain: "yarn", tier: 1 },
-      { index: 10, chain: "yarn", tier: 2 },
+      { index: 10, chain: "yarn", tier: 3 },
       { index: 14, chain: "sticks", tier: 1 },
       { index: 16, chain: "yarn", tier: 1 },
-      { index: 20, chain: "sticks", tier: 2 },
+      { index: 20, chain: "sticks", tier: 3 },
       { index: 26, chain: "yarn", tier: 1 },
       { index: 32, chain: "sticks", tier: 1 },
     ],
@@ -98,14 +100,19 @@ export const SETTINGS = {
     coinChance: 0.25,
     coinAmount: 15,
     bands: [
-      { until: 0.12, tiers: [3, 4] },
-      { until: 0.4, tiers: [4, 5] },
-      { until: 0.7, tiers: [5, 6] },
-      { until: 1.01, tiers: [5, 7] },
+      { until: 0.12, tiers: [3, 5] },
+      { until: 0.4, tiers: [4, 6] },
+      { until: 0.7, tiers: [5, 7] },
+      { until: 1.01, tiers: [6, 8] },
     ],
+    bigChance: 0.14,
+    timerChance: 0.28,
+    timerSeconds: 360,
+    basketChance: 0.18,
+    bigCoins: 60,
   },
 
-  wildMaxTier: 6,
+  wildMaxTier: 8,
 
   shop: {
     pawPack: { coins: 100, paws: 50, perDay: 1 },
@@ -158,8 +165,34 @@ export const SETTINGS = {
   },
 
   tutorial: {
+    enabled: false,
     firstOrderHammers: 100,
   },
+
+  // Own chain, a related chain, a higher tier, or an Odd Sock. Chances rise with basket level.
+  drops: {
+    sock: [0.05, 0.05, 0.06],
+    other: [0.08, 0.1, 0.1],
+    tier3: [0.03, 0.07, 0.12],
+    tier2: [0.12, 0.2, 0.26],
+  },
+  related: {
+    yarn: ["sticks"],
+    sticks: ["yarn"],
+    paint: ["yarn"],
+  },
+  sockCoins: 4,
+  bubble: { chance: 0.1, seconds: 60, coins: 5 },
+  level: { merge: 2, order: 14, first: 4, base: 24, step: 12, paws: 10, coins: 18 },
+  gifts: {
+    1: { paws: 8 },
+    2: { coins: 16 },
+    3: { coins: 40, paws: 6 },
+  },
+  backdrops: [
+    { id: "classic", name: "Classic", art: "img/ui/board_bg.webp", coins: 0 },
+    { id: "xmas", name: "Christmas", art: "img/ui/board_bg_xmas.webp", coins: 3000 },
+  ],
 
   rooms: {
     living: {
@@ -173,28 +206,28 @@ export const SETTINGS = {
       items: [
         { id: "sofa", name: "2 Seater Sofa", art: "sofa", chain: "yarn", pile: "build_pile_wood", anchor: "sofa", unlockAfter: "",
           slot: { type: "sofa", size: "2 Seater" },
-          costs: [{ hammers: 10 }, { hammers: 15, tier: 2 }, { hammers: 20, tier: 3 }] },
+          costs: [{ hammers: 10 }, { hammers: 15, tier: 3 }, { hammers: 20, tier: 4 }] },
         { id: "sidetable", name: "Small Side Table", art: "sidetable", chain: "sticks", pile: "build_pile_wood", anchor: "sidetable", unlockAfter: "",
           slot: { type: "table", size: "Small" },
-          costs: [{ hammers: 15 }, { hammers: 20, tier: 2 }, { hammers: 30, tier: 3 }] },
+          costs: [{ hammers: 15 }, { hammers: 20, tier: 3 }, { hammers: 30, tier: 4 }] },
         { id: "bookshelf", name: "Medium Bookcase", art: "bookshelf", chain: "sticks", pile: "build_pile_wood", anchor: "bookshelf", unlockAfter: "",
           slot: { type: "bookcase", size: "Medium" },
-          costs: [{ hammers: 20 }, { hammers: 30, tier: 3 }, { hammers: 40, tier: 4 }] },
+          costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 40, tier: 5 }] },
         { id: "rug", name: "Small Round Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
           slot: { type: "rug", size: "Small" },
-          costs: [{ hammers: 20 }, { hammers: 25, tier: 3 }, { hammers: 40, tier: 4 }] },
+          costs: [{ hammers: 20 }, { hammers: 25, tier: 4 }, { hammers: 40, tier: 5 }] },
         { id: "petbed", name: "Small Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
           slot: { type: "petbed", size: "Small" },
-          costs: [{ hammers: 25 }, { hammers: 35, tier: 3 }, { hammers: 50, tier: 4 }] },
+          costs: [{ hammers: 25 }, { hammers: 35, tier: 4 }, { hammers: 50, tier: 5 }] },
         { id: "picture", name: "Small Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
           slot: { type: "picture", size: "Small" },
-          costs: [{ hammers: 15 }, { hammers: 25, tier: 2 }, { hammers: 40, tier: 3 }] },
+          costs: [{ hammers: 15 }, { hammers: 25, tier: 3 }, { hammers: 40, tier: 4 }] },
         { id: "curtains", name: "Small Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
           slot: { type: "curtains", size: "Small" },
-          costs: [{ hammers: 20 }, { hammers: 30, tier: 3 }, { hammers: 45, tier: 4 }] },
+          costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 45, tier: 5 }] },
         { id: "wall", name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
           slot: { type: "wall", size: "Back" },
-          costs: [{ hammers: 25 }, { hammers: 40, tier: 3 }, { hammers: 60, tier: 4 }] },
+          costs: [{ hammers: 25 }, { hammers: 40, tier: 4 }, { hammers: 60, tier: 5 }] },
       ],
     },
   },
@@ -204,17 +237,17 @@ export const SETTINGS = {
   // Rooms 3 and 4 keep climbing. Room 5 is the normal pace. Later rooms copy Room 5.
   pacing: {
     room2: [
-      { id: "sofa", name: "2 Seater Sofa", costs: [{ hammers: 40 }, { hammers: 55, tier: 3 }, { hammers: 70, tier: 4 }] },
-      { id: "sidetable", name: "Side Table", costs: [{ hammers: 50 }, { hammers: 70, tier: 3 }, { hammers: 90, tier: 4 }] },
-      { id: "bookshelf", name: "Bookshelf", costs: [{ hammers: 80 }, { hammers: 120, tier: 4 }, { hammers: 180, tier: 5 }] },
-      { id: "rug", name: "Rug", costs: [{ hammers: 90 }, { hammers: 140, tier: 4 }, { hammers: 220, tier: 5 }] },
+      { id: "sofa", name: "2 Seater Sofa", costs: [{ hammers: 40 }, { hammers: 55, tier: 4 }, { hammers: 70, tier: 5 }] },
+      { id: "sidetable", name: "Side Table", costs: [{ hammers: 50 }, { hammers: 70, tier: 4 }, { hammers: 90, tier: 5 }] },
+      { id: "bookshelf", name: "Bookshelf", costs: [{ hammers: 80 }, { hammers: 120, tier: 5 }, { hammers: 180, tier: 5 }] },
+      { id: "rug", name: "Rug", costs: [{ hammers: 90 }, { hammers: 140, tier: 5 }, { hammers: 220, tier: 5 }] },
       { id: "petbed", name: "Pet Bed", costs: [{ hammers: 100 }, { hammers: 160, tier: 5 }, { hammers: 260, tier: 6 }] },
-      { id: "picture", name: "Picture", costs: [{ hammers: 80 }, { hammers: 130, tier: 4 }, { hammers: 200, tier: 5 }] },
-      { id: "curtains", name: "Curtains", costs: [{ hammers: 90 }, { hammers: 150, tier: 4 }, { hammers: 240, tier: 5 }] },
+      { id: "picture", name: "Picture", costs: [{ hammers: 80 }, { hammers: 130, tier: 5 }, { hammers: 200, tier: 5 }] },
+      { id: "curtains", name: "Curtains", costs: [{ hammers: 90 }, { hammers: 150, tier: 5 }, { hammers: 240, tier: 5 }] },
       { id: "wall", name: "Back Wall", costs: [{ hammers: 120 }, { hammers: 180, tier: 5 }, { hammers: 280, tier: 6 }] },
     ],
     room3: [
-      { id: "sofa", costs: [{ hammers: 80 }, { hammers: 140, tier: 4 }, { hammers: 220, tier: 5 }] },
+      { id: "sofa", costs: [{ hammers: 80 }, { hammers: 140, tier: 5 }, { hammers: 220, tier: 5 }] },
       { id: "sidetable", costs: [{ hammers: 100 }, { hammers: 180, tier: 5 }, { hammers: 280, tier: 6 }] },
       { id: "bookshelf", costs: [{ hammers: 140 }, { hammers: 240, tier: 5 }, { hammers: 400, tier: 6 }] },
       { id: "rug", costs: [{ hammers: 150 }, { hammers: 260, tier: 5 }, { hammers: 420, tier: 6 }] },
@@ -249,12 +282,12 @@ export const SETTINGS = {
   roomClear: { paws: 80, coins: 20 },
 
   chains: {
-    yarn: { name: "Yarn", names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Cushion", "Blanket", "Patchwork Quilt", "Blanket Fort"] },
-    sticks: { name: "Sticks", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Workbench", "Muffin's Kennel"] },
-    paint: { name: "Paint", names: ["Paint Drop", "Paint Splodge", "Paint Tube", "Small Pot", "Paint Pot", "Big Pot", "Paint Bucket", "Rainbow Bucket"] },
-    xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Small Present", "Wrapped Present", "Present Pile", "Christmas Tree"] },
-    ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House"] },
-    snow: { name: "Snow", names: ["Snowflake", "Snowball", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family"] },
+    yarn: { name: "Yarn", names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Sewing Basket", "Cushion", "Blanket", "Patchwork Quilt", "Blanket Fort"] },
+    sticks: { name: "Sticks", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Toolbox", "Workbench", "Muffin's Kennel"] },
+    paint: { name: "Paint", names: ["Paint Drop", "Paint Splodge", "Paint Tube", "Spray Can", "Paint Palette", "Paint Pot", "Brush Jar", "Paint Bucket", "Rainbow Bucket", "Artist's Easel"] },
+    xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Candy Cane", "Christmas Stocking", "Small Present", "Wrapped Present", "Present Pile", "Santa's Sack", "Christmas Tree"] },
+    ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Baking Tray", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House", "Gingerbread Village"] },
+    snow: { name: "Snow", names: ["Snowflake", "Snowball", "Snowball Pile", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family", "Igloo"] },
   },
 
   // Same type only. A smaller size fits this size and every larger size of that type.
@@ -291,6 +324,7 @@ export const SETTINGS = {
     { kind: "item", id: "wreath" },
     { kind: "item", id: "festive-rug" },
     { kind: "item", id: "xmas-bed" },
+    { kind: "board", id: "xmas", name: "Christmas Board" },
   ],
 
   rewards: [
@@ -298,7 +332,7 @@ export const SETTINGS = {
       id: "tree",
       name: "Christmas Tree",
       art: "img/room/room_xmas_tree.webp",
-      icon: "img/icons/xmas_7.webp",
+      icon: "img/icons/xmas_10.webp",
       fits: [{ type: "bookcase", size: "Medium" }],
       blurb: "A festive tree for a bookcase slot.",
     },

@@ -79,6 +79,16 @@ export const Assets = {
   },
   giftClosed: "img/icons/gift_closed.webp",
   giftOpen: "img/icons/gift_open.webp",
+  giftAt(tier) {
+    if (tier >= 3) return "img/icons/gift_3.webp";
+    if (tier === 2) return "img/icons/gift_2.webp";
+    return "img/icons/gift_closed.webp";
+  },
+  oddSock: "img/icons/odd_sock.webp",
+  sockPair: "img/icons/sock_pair.webp",
+  blanket: "img/ui/blanket_cover.webp",
+  level: "img/ui/icon_level.webp",
+  boardXmas: "img/ui/board_bg_xmas.webp",
   homeBg: "img/ui/home_bg.webp",
   iconHome: "img/ui/icon_home.webp",
   iconCog: "img/ui/icon_cog.webp",

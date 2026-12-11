@@ -1,7 +1,7 @@
 import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, fitLabels, fmt, rewardById, slotFits,
+  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, coverFor, fitLabels, fmt, rewardById, slotFits,
 } from "./settings.js";
 import {
   canRepair, countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, progressCount, tutorialView, unlocked, weekCountdown,
@@ -355,9 +355,34 @@ function giftLongest(tier) {
   return 0.55;
 }
 
-function cellFace(cell, index) {
+const COVER_LONG = 0.84;
+
+function coveredPiece(hidden) {
+  if (!hidden) return "";
+  if (hidden.kind === "basket") {
+    const name = SETTINGS.baskets[hidden.chain] || "Basket";
+    return img(Assets.basket(hidden.chain, hidden.level || 1), name, 'class="blanket-item"');
+  }
+  if (hidden.kind === "gift") {
+    const tier = hidden.tier || 1;
+    const key = tier >= 3 ? "gift_3" : tier === 2 ? "gift_2" : "gift_closed";
+    return fittedIcon(Assets.giftAt(tier), "Gift Box", key, giftLongest(tier));
+  }
+  if (hidden.kind === "sock") {
+    const pair = hidden.tier >= 2;
+    return boundsIcon(pair ? Assets.sockPair : Assets.oddSock, pair ? "Pair Of Socks" : "Odd Sock", 0.7);
+  }
+  if (!hidden.chain) return "";
+  const wild = hidden.chain === "wild";
+  const src = wild ? Assets.boost("wild") : Assets.chain(hidden.chain, Math.max(1, hidden.tier));
+  const label = wild ? "Wild Item" : chainName(hidden.chain, hidden.tier);
+  return fittedIcon(src, label, wild ? "boost_wild" : `${hidden.chain}_${Math.max(1, hidden.tier)}`);
+}
+
+function cellFace(cell, index, which) {
   if (cell.kind === "cover") {
-    return `<div class="cell cover">${img(Assets.blanket, "Blanket", 'class="blanket"')}</div>`;
+    const name = coverFor(which);
+    return `<div class="cell cover">${coveredPiece(cell.hidden)}<span class="cover-top">${fittedIcon(Assets.cover(name), "Blanket", name, COVER_LONG)}</span></div>`;
   }
   if (cell.kind === "basket") {
     const name = SETTINGS.baskets[cell.chain] || (cell.chain === "xmas" ? "Christmas Basket" : cell.chain === "ginger" ? "Cookie Tin" : cell.chain === "snow" ? "Snow Bucket" : "Basket");
@@ -403,7 +428,7 @@ function gridHtml(state, which) {
       continue;
     }
     if (cell.kind) {
-      html += cellFace(cell, i);
+      html += cellFace(cell, i, which);
       continue;
     }
     const wild = cell.chain === "wild";
@@ -417,15 +442,10 @@ function gridHtml(state, which) {
       html += `<div class="cell" data-drop="cell:${i}"></div>`;
       continue;
     }
-    const blockArt = daily ? Assets.frozen : Assets.dustBunny;
-    const blockName = daily ? "frozen" : "dust";
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
     const piece = fittedIcon(src, label, wild ? "boost_wild" : `${cell.chain}_${Math.max(1, cell.tier)}`);
     const dust = iconFit("dust_bunny", 0.62);
-    const need = cell.need ? `<span class="need-pip">${img(Assets.chain(cell.need.chain, cell.need.tier), chainName(cell.need.chain, cell.need.tier))}</span>` : "";
-    const cover = blockName === "dust"
-      ? `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(blockArt, "")}${need}</span>`
-      : img(blockArt, "", `class="web ${blockName}"`);
+    const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
     const hint = !daily && state.hintIndex === i;
     const dragLesson = !daily && state.tutorDrag === i;

@@ -498,7 +498,8 @@ function spawnWipe(wipe) {
   const img = document.createElement("img");
   img.className = `wipe ${wipe.kind}`;
   img.alt = "";
-  img.src = wipe.kind === "blanket" ? Assets.blanket : wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
+  const coverName = wipe.which === "daily" || wipe.which === "daybuild" ? SETTINGS.daily.cover : SETTINGS.board.cover;
+  img.src = wipe.kind === "blanket" ? Assets.cover(coverName) : wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
   if (wipe.kind === "dust") img.onerror = () => { img.onerror = null; img.src = "img/ui/paint_splat.webp"; };
   img.style.left = `${wipe.at.left}px`;
   img.style.top = `${wipe.at.top}px`;
@@ -532,7 +533,7 @@ function handle(res) {
     if (effect.blocker && effect.index != null) {
       const grid = stage.querySelector(".grid");
       const cell = grid && grid.children[effect.index];
-      if (cell) wipes.push({ kind: effect.blocker, at: cell.getBoundingClientRect() });
+      if (cell) wipes.push({ kind: effect.blocker, which: effect.which, at: cell.getBoundingClientRect() });
     }
     if (effect.present && effect.index != null) {
       const grid = stage.querySelector(".grid");

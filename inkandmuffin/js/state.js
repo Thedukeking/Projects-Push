@@ -111,6 +111,10 @@ function packBoard(old, slots, storage) {
   if (Array.isArray(old)) {
     old.forEach((cell, index) => {
       if (!cell || cell.present) return;
+      if (cell.need) {
+        cell = { ...cell };
+        delete cell.need;
+      }
       if (index < slots && !board[index]) board[index] = cell;
       else extra.push(cell);
     });
@@ -1529,28 +1533,12 @@ function drop(state, arg, effects) {
       return ok();
     }
     if (arg.from.area === "cell" && arg.from.index === arg.to.index) return fail();
-    if (other.cobweb && other.need) {
-      const right = !fromItem.kind && fromItem.chain === other.need.chain && fromItem.tier === other.need.tier;
-      if (!right) {
-        effects.push({ sound: "nope" });
-        return fail();
-      }
-      writeFrom(state, which, arg.from, null);
-      const cleared = { ...other };
-      delete cleared.cobweb;
-      delete cleared.need;
-      cells[arg.to.index] = cleared;
-      effects.push({ web: true, blocker: which === "main" ? "dust" : "frozen", index: arg.to.index, which });
-      revealCovers(state, which, arg.to.index, effects);
-      effects.push({ sound: "merge" });
-      return ok();
-    }
     if (!canMerge(fromItem, other)) {
       effects.push({ sound: "nope" });
       return fail();
     }
     const result = mergeResult(fromItem, other);
-    if (other.cobweb) effects.push({ web: true, blocker: which === "main" ? "dust" : "frozen", index: arg.to.index, which });
+    if (other.cobweb) effects.push({ web: true, blocker: "dust", index: arg.to.index, which });
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);

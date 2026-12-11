@@ -262,6 +262,18 @@ function at(col, row, cols) {
   return row * cols + col;
 }
 
+// Dust bunnies only ever sit on pieces from the baskets you can already use.
+function bunnyChains(daily) {
+  const ids = daily ? ["xmas"] : ["yarn"];
+  const chains = [];
+  for (const id of ids) {
+    for (const chain of SETTINGS.basketChains[id] || [id]) {
+      if (!chains.includes(chain)) chains.push(chain);
+    }
+  }
+  return chains.length ? chains : ["yarn"];
+}
+
 export function layBoard(mode) {
   const daily = mode === "daily";
   const cols = daily ? SETTINGS.daily.cols : SETTINGS.board.cols;
@@ -269,20 +281,21 @@ export function layBoard(mode) {
   const board = Array(cols * rows).fill(null);
   const covers = [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [1, 1]];
   const guards = [[1, 2], [2, 1]];
+  const bunnies = bunnyChains(daily);
   const corners = daily
     ? [
-      { fx: false, fy: false, chains: ["xmas", "ginger"], basket: null, need: null },
-      { fx: true, fy: false, chains: ["xmas"], basket: null, need: null },
-      { fx: false, fy: true, chains: ["snow"], basket: null, need: null },
-      { fx: true, fy: true, chains: ["ginger", "snow"], basket: null, need: null },
+      { fx: false, fy: false, chains: ["xmas", "ginger"], basket: null },
+      { fx: true, fy: false, chains: ["xmas"], basket: null },
+      { fx: false, fy: true, chains: ["snow"], basket: null },
+      { fx: true, fy: true, chains: ["ginger", "snow"], basket: null },
     ]
     : [
-      { fx: false, fy: false, chains: ["sticks", "fixings"], basket: "sticks", need: { chain: "yarn", tier: 4 } },
-      { fx: true, fy: false, chains: ["yarn", "buttons"], basket: null, need: null },
-      { fx: false, fy: true, chains: ["yarn", "buttons"], basket: null, need: null },
-      { fx: true, fy: true, chains: ["paint", "greenpaint"], basket: "paint", need: { chain: "sticks", tier: 5 } },
+      { fx: false, fy: false, chains: ["sticks", "fixings"], basket: "sticks" },
+      { fx: true, fy: false, chains: ["yarn", "buttons"], basket: null },
+      { fx: false, fy: true, chains: ["yarn", "buttons"], basket: null },
+      { fx: true, fy: true, chains: ["paint", "greenpaint"], basket: "paint" },
     ];
-  corners.forEach((corner) => {
+  corners.forEach((corner, cornerIndex) => {
     covers.forEach(([col, row], index) => {
       const c = corner.fx ? cols - 1 - col : col;
       const r = corner.fy ? rows - 1 - row : row;
@@ -298,17 +311,15 @@ export function layBoard(mode) {
     guards.forEach(([col, row], index) => {
       const c = corner.fx ? cols - 1 - col : col;
       const r = corner.fy ? rows - 1 - row : row;
-      const chain = corner.chains[0];
-      const cell = { chain, tier: Math.min(1 + index, chainMax(chain)), cobweb: true };
-      if (corner.need) cell.need = corner.need;
-      board[at(c, r, cols)] = cell;
+      const chain = bunnies[(cornerIndex + index) % bunnies.length];
+      board[at(c, r, cols)] = { chain, tier: Math.min(1 + index, chainMax(chain)), cobweb: true };
     });
   });
   const scatter = [[3, 3], [4, 4], [2, 4], [5, 5]];
   scatter.forEach(([col, row], index) => {
     const spot = at(col, row, cols);
     if (board[spot]) return;
-    const chain = daily ? ["xmas", "ginger", "snow"][index % 3] : "yarn";
+    const chain = bunnies[index % bunnies.length];
     board[spot] = { chain, tier: 1, cobweb: true };
   });
   if (daily) {

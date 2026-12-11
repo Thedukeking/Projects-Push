@@ -48,10 +48,11 @@ function fitBoard() {
   const grid = stage.querySelector(".grid");
   const wrap = stage.querySelector(".boardwrap");
   if (!grid || !wrap) return;
-  const lane = wrap.querySelector(".pet-lane");
-  const laneH = lane ? lane.offsetHeight : 0;
-  const availW = Math.max(120, wrap.clientWidth - 8);
-  const availH = Math.max(120, wrap.clientHeight - laneH - 4);
+  const box = getComputedStyle(wrap);
+  const padX = parseFloat(box.paddingLeft) + parseFloat(box.paddingRight);
+  const padY = parseFloat(box.paddingTop) + parseFloat(box.paddingBottom);
+  const availW = Math.max(120, wrap.clientWidth - padX);
+  const availH = Math.max(120, wrap.clientHeight - padY);
   const cell = Math.max(28, Math.floor(Math.min(availW / 6, availH / 7)));
   grid.style.width = `${cell * 6}px`;
   grid.style.height = `${cell * 7}px`;
@@ -97,10 +98,21 @@ function playFanfare(who, line) {
     photo.onerror = () => { photo.onerror = null; photo.src = Assets.avatar(who, "happy"); };
   }
   wrap.classList.add("fanfare");
-  const say = document.createElement("b");
-  say.className = "cheer-line";
+  const say = document.createElement("div");
+  say.className = "cheer-bubble";
   say.textContent = line || "Thank You!";
-  wrap.appendChild(say);
+  stage.appendChild(say);
+  const orders = stage.querySelector(".orders");
+  const bar = stage.querySelector(".top");
+  if (orders) {
+    const stageBox = stage.getBoundingClientRect();
+    const ob = orders.getBoundingClientRect();
+    const scale = stageBox.width / (stage.offsetWidth || 390) || 1;
+    const barBottom = bar ? (bar.getBoundingClientRect().bottom - stageBox.top) / scale : 48;
+    const mid = (ob.left - stageBox.left + ob.width / 2) / scale;
+    say.style.left = `${mid}px`;
+    say.style.top = `${barBottom + 6}px`;
+  }
   for (let i = 0; i < 4; i += 1) {
     const heart = document.createElement("i");
     heart.className = "heart";
@@ -112,7 +124,7 @@ function playFanfare(who, line) {
     say.remove();
     wrap.querySelectorAll(".heart").forEach((node) => node.remove());
     if (photo) photo.src = Assets.avatar(who, "happy");
-  }, 1400);
+  }, 1900);
 }
 
 function playPetCheer() {
@@ -287,9 +299,9 @@ function placeRing() {
   const nodes = spotlightNodes(tut);
   const outer = stage.getBoundingClientRect();
   const scale = outer.width / (stage.offsetWidth || 390) || 1;
-  const pad = 6;
   const holes = nodes.map((node) => {
     const box = node.getBoundingClientRect();
+    const pad = node.classList.contains("cell") ? -5 : 6;
     return {
       x: (box.left - outer.left) / scale - pad,
       y: (box.top - outer.top) / scale - pad,
@@ -350,6 +362,11 @@ function placeRing() {
   bubble.classList.remove("in-card");
   const bubbleH = bubble.offsetHeight || 120;
   const dockTop = 844 - 112;
+  if (tut.low && !card) {
+    bubble.style.top = `${Math.max(56, dockTop - bubbleH - 8)}px`;
+    bubble.style.transform = "none";
+    return;
+  }
   if (card) {
     const box = card.getBoundingClientRect();
     const cardBottom = (box.bottom - outer.top) / scale;
@@ -448,7 +465,7 @@ function launchFlights(flights) {
         img.style.top = `${dest.top + dest.height / 2}px`;
         img.style.transform = "translate(-50%, -50%) scale(0.4)";
       }
-    }, 280 + index * 80);
+    }, 780 + index * 80);
     setTimeout(() => {
       img.remove();
       const node = pill || counter;
@@ -456,7 +473,7 @@ function launchFlights(flights) {
       node.classList.remove("tick");
       void node.offsetWidth;
       node.classList.add("tick");
-    }, 860 + index * 80);
+    }, 1360 + index * 80);
   });
 }
 

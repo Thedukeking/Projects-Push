@@ -491,7 +491,18 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .asks { flex: 1; display: flex; gap: 2px; align-items: center; justify-content: center; width: 100%; min-height: 0; }
 .order.asks-1 .ask, .order.asks-1 .ask .icon-fit, .order.asks-1 .ask .mystery, .order.asks-1 .ask img { width: 54px; height: 54px; }
 .order.asks-2 .ask, .order.asks-2 .ask .icon-fit, .order.asks-2 .ask .mystery, .order.asks-2 .ask img { width: 46px; height: 46px; }
-.order.asks-3 .ask, .order.asks-3 .ask .icon-fit, .order.asks-3 .ask .mystery, .order.asks-3 .ask img { width: 30px; height: 30px; }
+.order.asks-3 { padding-left: 3px; padding-right: 3px; }
+.order.asks-3 .asks { gap: 3px; }
+.order.asks-3 .ask {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  height: auto;
+  overflow: hidden;
+}
+.order.asks-3 .ask .icon-fit,
+.order.asks-3 .ask .icon-fit img { width: 100%; height: 100%; }
 .ask img, .mystery img { object-fit: contain; object-position: center; }
 .ask.got { opacity: 0.45; }
 .pays, .pay { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
@@ -1257,15 +1268,32 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .pick-tile b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 13px; line-height: 1.05; }
 .pick-tile .plate { width: 100%; margin-top: auto; min-width: 0; height: 36px; padding: 0 4px; }
 .pick-tile .btn-label { font-size: 14px; }
+.pick-tile.browse {
+  min-height: 0;
+  height: auto;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+}
+.pick-tile.browse img { width: 46px; height: 46px; }
 .owned-word {
   font-family: "Lilita One", sans-serif;
   font-size: 11px;
   line-height: 1;
   color: #7dba72;
 }
-.today-piece { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 4px; }
-.today-piece img { width: 120px; height: 120px; object-fit: contain; }
-.today-piece b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 22px; }
+.card.today {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.card.today h2 { margin: 0; }
+.card.today .plate { margin-top: 0; }
+.today-piece { display: flex; justify-content: center; margin: 0; }
+.today-name { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 22px; text-align: center; line-height: 1; }
+.tight-art { position: relative; display: block; overflow: hidden; margin: 0 auto; }
+.tight-art img { position: absolute; max-width: none; }
 .gift-basket { width: 148px; height: 148px; object-fit: contain; margin: 0 auto 8px; }
 .tutor-pulse { animation: tutorpulse 1s ease-in-out infinite; }
 @keyframes tutorpulse {

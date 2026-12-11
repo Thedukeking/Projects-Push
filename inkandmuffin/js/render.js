@@ -234,10 +234,10 @@ function known(state, chain, tier) {
   return tier <= (state.discovered[chain] || 0);
 }
 
-function askIcon(state, ask) {
+function askIcon(state, ask, longest = 0.7) {
   const src = Assets.chain(ask.chain, ask.tier);
   const name = chainName(ask.chain, ask.tier);
-  return fittedIcon(src, name, `${ask.chain}_${ask.tier}`);
+  return fittedIcon(src, name, `${ask.chain}_${ask.tier}`, longest);
 }
 
 function payBits(order) {
@@ -256,7 +256,8 @@ function orderCard(state, index, which = "main") {
     if (!order) {
     return `<div class="order quiet"><span class="quiet-label">All happy for now</span></div>`;
   }
-  const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask)}</span>`).join("");
+  const longest = order.items.length >= 3 ? 1 : 0.7;
+  const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask, longest)}</span>`).join("");
   return `<button class="order asks-${order.items.length}" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="${name} wants this order">
     <span class="who">${name} Wants</span>
     <span class="asks">${asks}</span>
@@ -1058,9 +1059,10 @@ function pickGrid(state, mode) {
         ? `<button class="plate cream sm" disabled><span class="btn-label">Owned</span></button>`
         : `<button class="plate green sm" data-act="pick-ask:${row.id}"><span class="btn-label">Pick</span></button>`;
     }
-    return `<div class="pick-tile">${img(row.icon, row.name)}<b>${row.name}</b>${mode === "browse" ? ownedWord : ""}${control}</div>`;
+    const kind = mode === "browse" ? " browse" : "";
+    return `<div class="pick-tile${kind}">${img(row.icon, row.name)}<b>${row.name}</b>${mode === "browse" ? ownedWord : ""}${control}</div>`;
   }).join("");
-  return `<div class="pick-grid">${tiles}</div>`;
+  return `<div class="pick-grid${mode === "browse" ? " browse" : ""}">${tiles}</div>`;
 }
 
 function pickPanel(state, mode) {
@@ -1091,12 +1093,28 @@ function pickConfirmBody(state) {
   </div>`;
 }
 
+function tightArt(src, alt, longPx) {
+  const key = String(src).split("/").pop().replace(/\.(webp|png)$/, "");
+  const b = ICON_BOUNDS[key];
+  if (!b) return img(src, alt);
+  const long = Math.max(b.w, b.h) || 1;
+  const w = Math.round(longPx * b.w / long);
+  const h = Math.round(longPx * b.h / long);
+  const iw = (b.cw / b.w) * 100;
+  const ih = (b.ch / b.h) * 100;
+  const left = (-b.x / b.w) * 100;
+  const top = (-b.y / b.h) * 100;
+  return `<span class="tight-art" style="width:${w}px;height:${h}px"><img src="${src}" alt="${alt}" draggable="false" style="width:${iw.toFixed(2)}%;height:${ih.toFixed(2)}%;left:${left.toFixed(2)}%;top:${top.toFixed(2)}%"></span>`;
+}
+
 function todayBody(state) {
   const prize = rewardById(previewRewardId());
-  const art = prize ? `${img(prize.icon, prize.name)}<b>${prize.name}</b>` : "";
-  return `<div class="card rewards" data-act="stop">
+  const art = prize ? tightArt(prize.icon, prize.name, 168) : "";
+  const name = prize ? prize.name : "";
+  return `<div class="card rewards today" data-act="stop">
     <h2>Daily Rewards Available</h2>
     <div class="today-piece">${art}</div>
+    <b class="today-name">${name}</b>
     <button class="plate green lg" data-act="go:daybuild"><span class="btn-label">Daily Build</span></button>
     <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
   </div>`;

@@ -1,4 +1,5 @@
 import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
+import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
   SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, fitLabels, fmt, rewardById, slotFits,
 } from "./settings.js";
@@ -124,24 +125,26 @@ function itemSpec(item, layout) {
   return layout[item.id] || layout[item.anchor];
 }
 
-function pets(state) {
-  const bed = state.stages.petbed >= 3;
-  const sofaOn = state.stages.sofa >= 3;
-  const rugOn = state.stages.rug >= 3;
-  const sofa = SPOT.sofa;
-  const petbed = SPOT.petbed;
-  const rug = SPOT.rug;
-  const ink = bed
-    ? { x: petbed.x - 14, y: petbed.y + petbed.h / 2 - 6, w: 64, back: false }
-    : sofaOn
-      ? { x: sofa.x + 46, y: sofa.y + sofa.h / 2 - 4, w: 72, back: false }
-      : { x: 58, y: 622, w: 74, back: true };
-  const muffin = bed
-    ? { x: petbed.x + 26, y: petbed.y + petbed.h / 2 - 2, w: 76, back: false }
-    : rugOn
-      ? { x: rug.x + 28, y: rug.y + rug.h / 2 - 4, w: 88, back: false }
-      : { x: 116, y: 634, w: 90, back: true };
-  return { ink, muffin };
+function pets() {
+  return {
+    ink: { x: 58, y: 600, w: 74, back: true },
+    muffin: { x: 116, y: 612, w: 90, back: true },
+  };
+}
+
+function iconFit(key, longest = 0.7) {
+  const b = ICON_BOUNDS[key];
+  if (!b) return { fit: 1, x: 0, y: 0 };
+  const long = Math.max(b.w, b.h) || 1;
+  const fit = (longest * b.cw) / long;
+  const ox = (b.x + b.w / 2 - b.cw / 2) / b.cw;
+  const oy = (b.y + b.h / 2 - b.ch / 2) / b.ch;
+  return { fit: Number(fit.toFixed(3)), x: Number((-ox * fit * 100).toFixed(2)), y: Number((-oy * fit * 100).toFixed(2)) };
+}
+
+function fittedIcon(src, alt, key, longest) {
+  const fit = iconFit(key, longest);
+  return `<span class="icon-fit" style="--fit:${fit.fit};--x:${fit.x}%;--y:${fit.y}%">${img(src, alt)}</span>`;
 }
 
 function sceneHtml(state, layout, interactive) {
@@ -163,7 +166,7 @@ function sceneHtml(state, layout, interactive) {
     const cast = FLOOR.has(item.id) ? " cast" : "";
     const z = item.id === "curtains" ? 21 : Math.round(box.y + box.h / 2);
     const shape = outlineKind(item.id);
-    const outline = stage == null && shape
+    const outline = !state.styleMode && stage == null && shape
       ? `<img class="outline" data-piece="${item.id}" src="${Assets.outline(shape)}" alt="" draggable="false" style="${boxStyle(box)};z-index:${z}">`
       : "";
     const path = stage == null ? "" : piecePath(item, stage, state.chosen[item.id]);
@@ -174,7 +177,7 @@ function sceneHtml(state, layout, interactive) {
   }).join("");
 
   const now = Date.now();
-  const spot = pets(state);
+  const spot = pets();
   const petHtml = ["ink", "muffin"].map((who) => {
     const pet = spot[who];
     const src = pet.back ? Assets.petBack(who) : Assets.classic(who);
@@ -237,7 +240,7 @@ function askIcon(state, ask) {
     return `<span class="mystery" title="A new piece">${img(src, "", 'class="sil"')}<i>?</i></span>`;
   }
   const name = chainName(ask.chain, ask.tier);
-  return img(src, name, `title="${name}"`);
+  return fittedIcon(src, name, `${ask.chain}_${ask.tier}`);
 }
 
 function payBits(order) {
@@ -253,8 +256,8 @@ function orderCard(state, index, which = "main") {
   const order = orders && orders[index];
   const name = order ? spotOf(state, index).name : spotOf(state, index).name;
   const act = `order:${index}`;
-  if (!order) {
-    return `<div class="order quiet"><div class="small">All happy for now</div></div>`;
+    if (!order) {
+    return `<div class="order quiet"><span class="quiet-label">All happy for now</span></div>`;
   }
   const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask)}</span>`).join("");
   return `<button class="order" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="${name} wants this order">
@@ -268,10 +271,12 @@ function cellHtml(cell, index, open, which) {
   if (!open) return `<div class="cell locked"></div>`;
   const pop = "";
   if (!cell) return `<div class="cell" data-drop="cell:${index}"></div>`;
-  const src = cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
-  const mystery = cell.chain !== "wild" && !known({ discovered: {} }, cell.chain, cell.tier);
+  const wild = cell.chain === "wild";
+  const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
+  const key = wild ? "boost_wild" : `${cell.chain}_${cell.tier}`;
+  const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
   return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-hl="pair-${cell.chain}-${cell.tier}">
-    ${img(src, "", mystery ? 'class="sil"' : "")}
+    ${fittedIcon(src, label, key)}
   </div>`;
 }
 
@@ -295,8 +300,7 @@ function gridHtml(state, which) {
     }
     const wild = cell.chain === "wild";
     const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, Math.max(1, cell.tier));
-    const show = wild || known(state, cell.chain, cell.tier);
-    const label = wild ? "Wild Item" : show ? chainName(cell.chain, cell.tier) : "";
+    const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
     const popping = state.pop && state.pop.which === which && state.pop.index === i && state.pop.until > Date.now();
     const tier = state.pop && state.pop.tier ? state.pop.tier : 1;
     const popClass = popping ? (tier >= 5 ? " pop pop-hi" : " pop") : "";
@@ -308,8 +312,12 @@ function gridHtml(state, which) {
     const blockArt = daily ? Assets.frozen : Assets.dustBunny;
     const blockName = daily ? "frozen" : "dust";
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
-    const cover = blockName === "dust" ? artImg(blockArt, "", `web ${blockName}`) : img(blockArt, "", `class="web ${blockName}"`);
-    const web = cell.cobweb ? `${img(src, label, `class="${show ? "stuck" : "stuck sil"}"`)}${cover}` : img(src, label, show ? "" : 'class="sil"');
+    const piece = fittedIcon(src, label, wild ? "boost_wild" : `${cell.chain}_${Math.max(1, cell.tier)}`);
+    const dust = iconFit("dust_bunny", 0.62);
+    const cover = blockName === "dust"
+      ? `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(blockArt, "")}</span>`
+      : img(blockArt, "", `class="web ${blockName}"`);
+    const web = cell.cobweb ? `${piece}${cover}` : piece;
     const hint = !daily && state.hintIndex === i;
     const dragLesson = !daily && state.tutorDrag === i;
     const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;
@@ -753,17 +761,15 @@ function room(state, layout) {
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
       <p class="small">Room Built: ${done} of ${total}</p>
     </div>
-    <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
+    <div class="scene-fit" data-hl="room-space"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
     <footer class="dock">
       <button class="plate cream dockbtn mapbtn" data-act="go:home" data-hl="main-menu" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
       <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
-      <button class="plate cream dockbtn stylebtn" data-act="open-style" data-hl="style-btn" aria-label="Style">${img(Assets.iconStyle, "")}<span class="btn-label">Style</span></button>
+      ${state.styleMode
+        ? `<button class="plate cream dockbtn stylebtn" data-act="build-mode" data-hl="build-btn" aria-label="Build">${img(Assets.hammer, "")}<span class="btn-label">Build</span></button>`
+        : `<button class="plate cream dockbtn stylebtn" data-act="style-mode" data-hl="style-btn" aria-label="Style">${img(Assets.iconStyle, "")}<span class="btn-label">Style</span></button>`}
     </footer>
   </div>`;
-}
-
-function edgePets() {
-  return `<div class="pet-lane" aria-hidden="true"><div class="edge-pets">${artImg(Assets.nap("ink"), "", "edge-pet ink")}${artImg(Assets.walk("muffin"), "", "edge-pet muffin")}</div></div>`;
 }
 
 function snowHtml(on) {
@@ -780,7 +786,7 @@ function board(state) {
       <div class="orders">${orderCard(state, 0)}${orderCard(state, 1)}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${snowHtml(false)}<div class="grid">${gridHtml(state, "main")}</div>${edgePets()}</div>
+    <div class="boardwrap wood">${snowHtml(false)}<div class="grid">${gridHtml(state, "main")}</div></div>
     <div class="baskets">
       ${basketBtn("yarn", SETTINGS.baskets.yarn, true)}
       ${basketBtn("sticks", SETTINGS.baskets.sticks, true)}
@@ -925,7 +931,7 @@ function daily(state) {
       <div class="orders">${orderCard(state, 0, "daily")}${orderCard(state, 1, "daily")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daily")}</div>${edgePets()}</div>
+    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daily")}</div></div>
     <div class="baskets">
       <button class="basket" data-act="basket:xmas">${img(Assets.basket("daily"), "Christmas Basket")}<b>Christmas<br>Basket</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <button class="basket" data-act="basket:ginger">${img(Assets.basket("ginger"), "Cookie Tin")}<b>Cookie Tin</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
@@ -959,7 +965,7 @@ function daybuild(state) {
       <div class="orders">${orderCard(state, 0, "daybuild")}${orderCard(state, 1, "daybuild")}</div>
       ${spotAvatar(state, 1)}
     </div>
-    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daybuild")}</div>${edgePets()}</div>
+    <div class="boardwrap wood">${snowHtml(true)}<div class="grid">${gridHtml(state, "daybuild")}</div></div>
     <div class="baskets">
       <button class="basket" data-act="basket:${chain || "xmas"}">${img(basket === "daily" ? Assets.basket("daily") : Assets.basket(basket), label)}<b>${label}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>
       <div class="basket shut" aria-label="Empty"><b>Empty</b></div>

@@ -39,7 +39,7 @@ const STEPS = [
   { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket:yarn" },
   { id: "paws", screen: "board", say: "Paws pay for pieces.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
   { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "merge", screen: "board", say: "Drag one piece onto the other.", hl: "pair-yarn-1", expect: "merge:yarn" },
+  { id: "merge", screen: "board", say: "Drag one piece onto the other.", hls: ["pair-yarn-1"], expect: "merge:yarn" },
   { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over to earn hammers!", hls: ["order-0", "yarn-ball"], expect: "deliver:0" },
   { id: "basket3", screen: "board", say: "Tap the Yarn Basket once more.", hl: "basket-yarn", expect: "basket:yarn" },
   { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over to earn hammers!", hls: ["order-1", "yarn-tuft"], expect: "deliver:1" },
@@ -55,16 +55,18 @@ const STEPS = [
   { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "wg3", item: "wall", screen: "room", say: "And let's finish it off! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "sofa-gift", item: "sofa", screen: "room", say: "Let's add a sofa! Here are all the materials you need!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
-  { id: "sofa-tap", item: "sofa", screen: "room", say: "Tap the Hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
+  { id: "walls-done", screen: "room", say: "And your walls are done! The room still feels a little empty though.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
+  { id: "sofa-tap", item: "sofa", screen: "room", say: "Let's build a sofa! Tap the hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
   { id: "sofa-style", item: "sofa", screen: "room", say: "Pick a style for your sofa! Then tap Build.", hl: "", expect: "choose-style", lit: true },
+  { id: "sofa-gift", item: "sofa", screen: "room", say: "Here is Everything you need to build it!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
   { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan.", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
   { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
-  { id: "style-door", item: "sofa", screen: "room", say: "The Sofa is Perfect! A Paint Brush marks it, and Style opens the same page.", hls: ["style-btn", "disc-sofa"], btn: "Next", expect: "tutor-next" },
-  { id: "style-icon", item: "sofa", screen: "room", say: "Tap the Paint Brush on the Sofa!", hl: "disc-sofa", expect: "open:sofa" },
+  { id: "style-go", item: "sofa", screen: "room", say: "The Sofa is done, but let's change the style! Tap the Style button.", hl: "style-btn", expect: "style-mode" },
+  { id: "style-brush", item: "sofa", screen: "room", say: "Tap the Paintbrush.", hl: "disc-sofa", expect: "open:sofa" },
   { id: "style-swap", item: "sofa", screen: "room", say: "These styles are free! Unlock more as you go or buy for coins in the shop!\n\nChoose a new style for your sofa!", hl: "", expect: "style-close", lit: true },
+  { id: "style-back", screen: "room", say: "When you are done styling, use this button to get back to building.", hl: "build-btn", expect: "build-mode" },
   { id: "free", screen: "room", say: "The house is now yours! Decorate it as you want!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
 ];
 
@@ -219,7 +221,8 @@ export function freshState() {
     daily: freshDaily(),
     seen: { room: false, board: false, house: false, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
-    tutorial: { step: 0, done: false, script: 6 },
+    tutorial: { step: 0, done: false, script: 7 },
+    styleMode: false,
     tutorDrag: null,
     shopTut: 0,
     weeklyTut: 0,
@@ -306,6 +309,22 @@ function sanitize(raw) {
       state.tutorial.step = at;
       state.tutorial.script = 6;
     }
+    if ((state.tutorial.script || 0) === 6) {
+      const at = state.tutorial.step || 0;
+      let next = at;
+      if (at <= 24) next = at;
+      else if (at <= 26) next = 25;
+      else if (at === 27) next = 27;
+      else if (at === 28) next = 28;
+      else if (at === 29) next = 30;
+      else if (at === 30) next = 31;
+      else if (at === 31) next = 32;
+      else if (at === 32 || at === 33) next = 33;
+      else if (at === 34) next = 35;
+      else next = 37;
+      state.tutorial.step = next;
+      state.tutorial.script = 7;
+    }
     state.tutorial.step = Math.min(state.tutorial.step || 0, STEPS.length - 1);
     const step = STEPS[state.tutorial.step] || STEPS[0];
     state.screen = step.screen;
@@ -340,8 +359,8 @@ export function unlocked(state, id) {
   return (state.stages[item.unlockAfter] || 0) >= 1;
 }
 
-export function paintOpen(state) {
-  return state.stages[SETTINGS.rooms.living.paintUnlockItem] >= SETTINGS.rooms.living.paintUnlockStage;
+export function paintOpen() {
+  return true;
 }
 
 export function openRows() {
@@ -369,7 +388,8 @@ export function canRepair(state, id) {
 
 export function discKind(state, id) {
   const stage = state.stages[id];
-  if (stage >= 3) return "style";
+  if (state.styleMode) return stage >= 3 ? "style" : "none";
+  if (stage >= 3) return "none";
   if (stage == null) return "gold";
   return canRepair(state, id) ? "gold" : "grey";
 }
@@ -422,7 +442,7 @@ export function tutorialView(state) {
   const step = STEPS[state.tutorial.step];
   if (!step) return null;
   const hls = step.hls || (step.hl && step.hl !== "tutor-next" ? [step.hl] : []);
-  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: !!step.lit, planTop: !!step.planTop, id: step.id, gift: !!step.gift };
+  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: !!step.lit, planTop: !!step.planTop, low: !!step.low, id: step.id, gift: !!step.gift };
 }
 
 export function lockText(id) {
@@ -878,6 +898,9 @@ function prepareStep(state) {
     if ((state.stages.sofa ?? 0) < 3) state.modal = { type: "build", itemId: "sofa" };
   }
   if (step.gift) state.modal = { type: "gift-basket", itemId: step.item, text: step.say };
+  if (step.id === "style-brush" || step.id === "style-swap" || step.id === "style-back") state.styleMode = true;
+  if (step.id === "style-go" || step.id === "walls-done") state.styleMode = false;
+  if (step.id === "style-back") state.modal = null;
   if (step.id === "style-swap") {
     if (!state.tutorial.sofaBuilt) state.tutorial.sofaBuilt = state.chosen.sofa;
     const sofa = itemById("sofa");
@@ -1809,6 +1832,18 @@ function apply(state, action, arg, effects) {
 
   if (action === "claim-styles") {
     for (const style of SETTINGS.styles) ownStyle(state, "sofa", styleKeyFor(itemById("sofa"), style.id));
+    return after(state, action, arg, effects, ok());
+  }
+
+  if (action === "style-mode") {
+    state.styleMode = true;
+    state.modal = null;
+    return after(state, action, arg, effects, ok());
+  }
+
+  if (action === "build-mode") {
+    state.styleMode = false;
+    state.modal = null;
     return after(state, action, arg, effects, ok());
   }
 

@@ -44,26 +44,20 @@ export function seedLevel(state) {
   state.xp = 0;
 }
 
-function basketWanted(state, chain, generous) {
-  if (chain === "yarn") return true;
-  if (chain === "sticks") return generous || (state.level || 1) >= 2;
-  if (chain === "paint") return generous || (state.level || 1) >= 4;
-  return false;
-}
-
-export function ensureBaskets(state, generous) {
+export function ensureBaskets(state) {
+  const found = state.foundBaskets && state.foundBaskets.length ? state.foundBaskets.slice() : ["yarn"];
+  state.foundBaskets = found;
   const hold = [...(state.board || []), ...(state.storage || [])];
-  for (const chain of ["yarn", "sticks", "paint"]) {
-    if (!basketWanted(state, chain, generous)) continue;
+  for (const chain of found) {
     if (hold.some((cell) => cell && cell.kind === "basket" && cell.chain === chain)) continue;
     const piece = { kind: "basket", chain, level: 1 };
-    const spot = state.board.findIndex((cell) => !cell);
+    const spot = (state.board || []).findIndex((cell) => !cell);
     if (spot >= 0) {
       state.board[spot] = piece;
       hold.push(piece);
       continue;
     }
-    const slot = state.storage.findIndex((cell) => !cell);
+    const slot = (state.storage || []).findIndex((cell) => !cell);
     if (slot >= 0) {
       state.storage[slot] = piece;
       hold.push(piece);
@@ -115,39 +109,60 @@ function freeSpot(state, prefer) {
   return best;
 }
 
-export function rollDrop(state, chain, level) {
+export function rollDrop(chain, level) {
   const row = SETTINGS.drops;
   const lv = Math.max(0, Math.min(2, (level || 1) - 1));
+  const pair = SETTINGS.basketChains[chain] || [chain];
   const roll = Math.random();
   if (roll < row.sock[lv]) return { kind: "sock", tier: 1 };
-  const others = (SETTINGS.related[chain] || []).filter((id) => id === "paint" ? (state.stages.picture || 0) >= 1 : true);
-  if (others.length && roll < row.sock[lv] + row.other[lv]) {
-    const pick = others[Math.floor(Math.random() * others.length)];
-    return { chain: pick, tier: 1 };
-  }
+  const useMain = !pair[1] || Math.random() < (row.main || 0.6);
+  const picked = useMain ? pair[0] : pair[1];
   let tier = 1;
-  const after = row.sock[lv] + row.other[lv];
-  if (roll < after + row.tier3[lv]) tier = Math.min(3, chainMax(chain));
-  else if (roll < after + row.tier3[lv] + row.tier2[lv]) tier = Math.min(2, chainMax(chain));
-  return { chain, tier };
+  const tierRoll = Math.random();
+  if (tierRoll < row.tier3[lv]) tier = Math.min(3, chainMax(picked));
+  else if (tierRoll < row.tier3[lv] + row.tier2[lv]) tier = Math.min(2, chainMax(picked));
+  return { chain: picked, tier };
 }
 
-export function uncoverNear(state, index) {
-  const cols = SETTINGS.board.cols;
-  const gifts = [];
-  const neigh = [];
+export function nearestEmpty(cells, cols, from) {
+  const br = Math.floor(from / cols);
+  const bc = from % cols;
+  let best = -1;
+  let score = 1e9;
+  cells.forEach((cell, index) => {
+    if (cell) return;
+    const row = Math.floor(index / cols);
+    const col = index % cols;
+    const dist = (row - br) ** 2 + (col - bc) ** 2;
+    const tie = (br - row) * 0.02 + (bc - col) * 0.01;
+    const next = dist + tie;
+    if (next < score) {
+      score = next;
+      best = index;
+    }
+  });
+  return best;
+}
+
+export function uncoverNear(cells, index, cols, rows) {
+  const spots = [];
+  const baskets = [];
   const col = index % cols;
   const row = Math.floor(index / cols);
+  const neigh = [];
   if (col > 0) neigh.push(index - 1);
   if (col < cols - 1) neigh.push(index + 1);
   if (row > 0) neigh.push(index - cols);
-  if (row < SETTINGS.board.rows - 1) neigh.push(index + cols);
+  if (row < rows - 1) neigh.push(index + cols);
   for (const spot of neigh) {
-    if (!state.board[spot] || state.board[spot].kind !== "cover") continue;
-    state.board[spot] = { kind: "gift", tier: 1 };
-    gifts.push(spot);
+    const cover = cells[spot];
+    if (!cover || cover.kind !== "cover") continue;
+    const hidden = cover.hidden || { chain: "yarn", tier: 1 };
+    cells[spot] = hidden;
+    spots.push(spot);
+    if (hidden.kind === "basket" && hidden.chain) baskets.push(hidden.chain);
   }
-  return gifts;
+  return { spots, baskets };
 }
 
 export function uncoverOne(state) {
@@ -157,12 +172,14 @@ export function uncoverOne(state) {
   return spot;
 }
 
-export function maybeBubble(state, made) {
+export function maybeBubble(state, made, cells, cols) {
+  const board = cells || state.board;
+  const width = cols || SETTINGS.board.cols;
   if (!made || !made.chain || made.kind) return -1;
   if (Math.random() > SETTINGS.bubble.chance) return -1;
-  const spot = freeSpot(state, 2);
+  const spot = nearestEmpty(board, width, Math.floor(board.length / 2));
   if (spot < 0) return -1;
-  state.board[spot] = { kind: "bubble", chain: made.chain, tier: made.tier, until: Date.now() + SETTINGS.bubble.seconds * 1000 };
+  board[spot] = { kind: "bubble", chain: made.chain, tier: made.tier, until: Date.now() + SETTINGS.bubble.seconds * 1000 };
   return spot;
 }
 
@@ -241,6 +258,75 @@ export function grantLevel(state) {
   return { text: `${SETTINGS.level.coins} Coins`, coins: SETTINGS.level.coins };
 }
 
+function at(col, row, cols) {
+  return row * cols + col;
+}
+
+export function layBoard(mode) {
+  const daily = mode === "daily";
+  const cols = daily ? SETTINGS.daily.cols : SETTINGS.board.cols;
+  const rows = daily ? SETTINGS.daily.rows : SETTINGS.board.rows;
+  const board = Array(cols * rows).fill(null);
+  const covers = [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [1, 1]];
+  const guards = [[1, 2], [2, 1]];
+  const corners = daily
+    ? [
+      { fx: false, fy: false, chains: ["xmas", "ginger"], basket: null, need: null },
+      { fx: true, fy: false, chains: ["xmas"], basket: null, need: null },
+      { fx: false, fy: true, chains: ["snow"], basket: null, need: null },
+      { fx: true, fy: true, chains: ["ginger", "snow"], basket: null, need: null },
+    ]
+    : [
+      { fx: false, fy: false, chains: ["sticks", "fixings"], basket: "sticks", need: { chain: "yarn", tier: 4 } },
+      { fx: true, fy: false, chains: ["yarn", "buttons"], basket: null, need: null },
+      { fx: false, fy: true, chains: ["yarn", "buttons"], basket: null, need: null },
+      { fx: true, fy: true, chains: ["paint", "greenpaint"], basket: "paint", need: { chain: "sticks", tier: 5 } },
+    ];
+  corners.forEach((corner) => {
+    covers.forEach(([col, row], index) => {
+      const c = corner.fx ? cols - 1 - col : col;
+      const r = corner.fy ? rows - 1 - row : row;
+      let hidden;
+      if (corner.basket && col === 1 && row === 1) hidden = { kind: "basket", chain: corner.basket, level: 1 };
+      else if (index % 5 === 4) hidden = { kind: "gift", tier: 1 + (index % 2) };
+      else {
+        const chain = corner.chains[index % corner.chains.length];
+        hidden = { chain, tier: Math.min(1 + (index % 4), chainMax(chain)) };
+      }
+      board[at(c, r, cols)] = { kind: "cover", hidden };
+    });
+    guards.forEach(([col, row], index) => {
+      const c = corner.fx ? cols - 1 - col : col;
+      const r = corner.fy ? rows - 1 - row : row;
+      const chain = corner.chains[0];
+      const cell = { chain, tier: Math.min(1 + index, chainMax(chain)), cobweb: true };
+      if (corner.need) cell.need = corner.need;
+      board[at(c, r, cols)] = cell;
+    });
+  });
+  const scatter = [[3, 3], [4, 4], [2, 4], [5, 5]];
+  scatter.forEach(([col, row], index) => {
+    const spot = at(col, row, cols);
+    if (board[spot]) return;
+    const chain = daily ? ["xmas", "ginger", "snow"][index % 3] : "yarn";
+    board[spot] = { chain, tier: 1, cobweb: true };
+  });
+  if (daily) {
+    board[at(2, 5, cols)] = { kind: "basket", chain: "xmas", level: 1 };
+    board[at(3, 5, cols)] = { kind: "basket", chain: "ginger", level: 1 };
+    board[at(4, 5, cols)] = { kind: "basket", chain: "snow", level: 1 };
+    board[at(3, 4, cols)] = { chain: "xmas", tier: 1 };
+    board[at(3, 6, cols)] = { chain: "ginger", tier: 1 };
+  } else {
+    board[at(3, 7, cols)] = { kind: "basket", chain: "yarn", level: 1 };
+    board[at(2, 6, cols)] = { chain: "yarn", tier: 1 };
+    board[at(3, 6, cols)] = { chain: "yarn", tier: 1 };
+    board[at(4, 6, cols)] = { chain: "yarn", tier: 2 };
+    board[at(3, 5, cols)] = { chain: "yarn", tier: 1 };
+  }
+  return board;
+}
+
 export function bumpXp(state, amount) {
   state.xp = (state.xp || 0) + amount;
   const notes = [];
@@ -249,9 +335,7 @@ export function bumpXp(state, amount) {
     state.xp -= needXp(state.level || 1);
     state.level = (state.level || 1) + 1;
     const reward = grantLevel(state);
-    const opened = uncoverOne(state);
-    ensureBaskets(state, false);
-    notes.push({ level: state.level, reward, opened });
+    notes.push({ level: state.level, reward });
     guard += 1;
   }
   return notes;

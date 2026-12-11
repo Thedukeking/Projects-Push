@@ -54,7 +54,7 @@ function fitBoard() {
   const availW = Math.max(120, wrap.clientWidth - padX);
   const availH = Math.max(120, wrap.clientHeight - padY);
   const count = grid.querySelectorAll(":scope > .cell").length || 42;
-  const cols = 6;
+  const cols = count % 7 === 0 ? 7 : 6;
   const rows = Math.max(1, Math.round(count / cols));
   const cell = Math.max(28, Math.floor(Math.min(availW / cols, availH / rows)));
   grid.style.width = `${cell * cols}px`;
@@ -687,7 +687,7 @@ function clearDragChrome(current) {
 function beginLift(current, x, y) {
   if (!current.ghost) {
     const ghost = document.createElement("img");
-    ghost.className = "ghost";
+    ghost.className = current.node.classList.contains("basket-cell") ? "ghost basket-ghost" : "ghost";
     ghost.src = current.src;
     ghost.alt = "";
     document.body.appendChild(ghost);

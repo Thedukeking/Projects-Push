@@ -66,13 +66,18 @@ export const Assets = {
     return `img/icons/pet_${who}_back.webp`;
   },
   chain(id, tier) {
-    return `img/icons/${id}_${tier}.webp`;
+    const file = id === "paint" ? "bluepaint" : id;
+    return `img/icons/${file}_${tier}.webp`;
   },
   room(part, stage) {
     return `img/room/${part}_${stage}.webp`;
   },
-  basket(id) {
-    return `img/icons/basket_${id}.webp`;
+  basket(id, level = 1) {
+    const file = id === "xmas" ? "daily" : id;
+    if ((file === "yarn" || file === "sticks" || file === "paint") && level >= 2) {
+      return `img/icons/basket_${file}_${Math.min(3, level)}.webp`;
+    }
+    return `img/icons/basket_${file}.webp`;
   },
   boost(id) {
     return `img/icons/boost_${id}.webp`;

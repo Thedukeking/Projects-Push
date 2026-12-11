@@ -41,7 +41,7 @@ export const SETTINGS = {
   storageSlots: 4,
 
   board: {
-    cols: 6,
+    cols: 7,
     rows: 9,
     // Moving boxes are off for now. Flip this to bring them back.
     boxesEnabled: false,
@@ -150,8 +150,8 @@ export const SETTINGS = {
   weeklyEnabled: false,
 
   daily: {
-    cols: 6,
-    rows: 7,
+    cols: 7,
+    rows: 9,
     chains: ["xmas", "ginger", "snow"],
     streakDays: 5,
     weekLength: 7,
@@ -169,17 +169,20 @@ export const SETTINGS = {
     firstOrderHammers: 100,
   },
 
-  // Own chain, a related chain, a higher tier, or an Odd Sock. Chances rise with basket level.
+  // Each basket drops its own pair. About 60 percent main, 40 percent side, then a higher tier, plus an Odd Sock.
   drops: {
     sock: [0.05, 0.05, 0.06],
-    other: [0.08, 0.1, 0.1],
+    main: 0.6,
     tier3: [0.03, 0.07, 0.12],
     tier2: [0.12, 0.2, 0.26],
   },
-  related: {
-    yarn: ["sticks"],
-    sticks: ["yarn"],
-    paint: ["yarn"],
+  basketChains: {
+    yarn: ["yarn", "buttons"],
+    sticks: ["sticks", "fixings"],
+    paint: ["paint", "greenpaint"],
+    xmas: ["xmas"],
+    ginger: ["ginger"],
+    snow: ["snow"],
   },
   sockCoins: 4,
   bubble: { chance: 0.1, seconds: 60, coins: 5 },
@@ -189,11 +192,6 @@ export const SETTINGS = {
     2: { coins: 16 },
     3: { coins: 40, paws: 6 },
   },
-  backdrops: [
-    { id: "classic", name: "Classic", art: "img/ui/board_bg.webp", coins: 0 },
-    { id: "xmas", name: "Christmas", art: "img/ui/board_bg_xmas.webp", coins: 3000 },
-  ],
-
   rooms: {
     living: {
       name: "Living Room",
@@ -282,9 +280,12 @@ export const SETTINGS = {
   roomClear: { paws: 80, coins: 20 },
 
   chains: {
-    yarn: { name: "Yarn", names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Sewing Basket", "Cushion", "Blanket", "Patchwork Quilt", "Blanket Fort"] },
-    sticks: { name: "Sticks", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Toolbox", "Workbench", "Muffin's Kennel"] },
-    paint: { name: "Paint", names: ["Paint Drop", "Paint Splodge", "Paint Tube", "Spray Can", "Paint Palette", "Paint Pot", "Brush Jar", "Paint Bucket", "Rainbow Bucket", "Artist's Easel"] },
+    yarn: { name: "Yarn", names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Knitted Scarf", "Cushion", "Blanket", "Patchwork Quilt", "Blanket Fort"] },
+    buttons: { name: "Buttons", names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"] },
+    sticks: { name: "Timber", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Workbench", "Muffin's Kennel"] },
+    fixings: { name: "Fixings", names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"] },
+    paint: { name: "Blue Paint", names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Blue Paint Roller", "Paint Palette", "Artist's Easel"] },
+    greenpaint: { name: "Green Paint", names: ["Green Paint Drop", "Green Paint Splodge", "Green Paint Tube", "Green Spray Can", "Green Paint Pot", "Green Paint Roller"] },
     xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Candy Cane", "Christmas Stocking", "Small Present", "Wrapped Present", "Present Pile", "Santa's Sack", "Christmas Tree"] },
     ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Baking Tray", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House", "Gingerbread Village"] },
     snow: { name: "Snow", names: ["Snowflake", "Snowball", "Snowball Pile", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family", "Igloo"] },
@@ -324,7 +325,6 @@ export const SETTINGS = {
     { kind: "item", id: "wreath" },
     { kind: "item", id: "festive-rug" },
     { kind: "item", id: "xmas-bed" },
-    { kind: "board", id: "xmas", name: "Christmas Board" },
   ],
 
   rewards: [

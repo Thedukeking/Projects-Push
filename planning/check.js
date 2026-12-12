@@ -48,7 +48,7 @@
       var title = labelOf(level);
       if (!level.pieces || !level.pieces.length) {
         if (level.toPlan) warn(level.area, title + " - Level " + level.level + " is still to plan.");
-        return { label: title, area: level.area, fails: fails };
+        return { label: title, area: level.area, fails: fails, share: "", notes: [] };
       }
       var ids = {};
       level.pieces.forEach(function (piece) { ids[piece.id] = piece; });
@@ -83,6 +83,20 @@
         if (!seen[piece.id]) fails.push(piece.name + " is not opened by any build in " + title + ".");
       });
 
+      var notes = [];
+      var share = "";
+      var total = level.pieces.length;
+      if (level.threshold && total) {
+        var pct = (level.threshold / total) * 100;
+        share = level.threshold + " of " + total + " (" + Math.round(pct) + "%)";
+        if (pct < 70) {
+          warn(level.area, title + " opens at " + share + ", below the usual 70 to 90%.");
+        } else if (pct > 90 && pct < 100) {
+          warn(level.area, title + " opens at " + share + ", between 90% and 100%.");
+        } else if (pct === 100) {
+          notes.push("Opens at 100% of its pieces.");
+        }
+      }
       var ready = 0;
       level.pieces.forEach(function (piece) {
         var blocked = false;
@@ -94,12 +108,12 @@
             return;
           }
           var here = key(level.area, level.level);
-          var unlocked = chain.unlock && key(chain.unlock.area, chain.unlock.level) <= here;
-          if (!unlocked) {
+          var arrivesAfter = !chain.unlock || key(chain.unlock.area, chain.unlock.level) > here;
+          if (arrivesAfter) {
             blocked = true;
             var marked = callbacksFor(plan, piece.id, chain.id);
             if (!marked.length) {
-              fails.push(piece.name + " needs " + chain.name + ", which arrives at " + place(chain.unlock && chain.unlock.area, chain.unlock && chain.unlock.level) + ", and the piece is not marked as a callback.");
+              fails.push(piece.name + " needs " + chain.name + ", which arrives at " + place(chain.unlock && chain.unlock.area, chain.unlock && chain.unlock.level) + ", after this level, and the piece is not marked as a callback.");
             }
           }
           if (chain.toPlan) return;
@@ -110,9 +124,9 @@
         if (!blocked) ready += 1;
       });
       if (level.threshold && ready < level.threshold) {
-        fails.push(title + " has " + ready + " pieces that can be built without a callback, but the next level opens at " + level.threshold + " of 10.");
+        fails.push(title + " opens at " + (share || level.threshold) + ", but only " + ready + " pieces can be built without a callback.");
       }
-      return { label: title, area: level.area, fails: fails };
+      return { label: title, area: level.area, fails: fails, share: share, notes: notes };
     });
 
     plan.callbacks.forEach(function (item) {
@@ -130,16 +144,14 @@
       var title = labelOf(owner.level);
       var here = key(owner.level.area, owner.level.level);
       var named = key(item.area, item.level);
-      if (named <= here) {
-        ownerFail(levels, title, owner.piece.name + " is marked as a callback from " + place(item.area, item.level) + ", which is not a later level.");
-      }
       if (!chain || !chain.unlock) {
         ownerFail(levels, title, owner.piece.name + " callback has no arrival for its chain.");
         return;
       }
       var real = key(chain.unlock.area, chain.unlock.level);
-      if (real !== named) {
-        ownerFail(levels, title, owner.piece.name + " says " + chain.name + " comes from " + place(item.area, item.level) + ", but it arrives at " + place(chain.unlock.area, chain.unlock.level) + ".");
+      if (real <= here) return;
+      if (named !== real) {
+        ownerFail(levels, title, owner.piece.name + " needs " + chain.name + " at " + place(owner.level.area, owner.level.level) + ", but it arrives later at " + place(chain.unlock.area, chain.unlock.level) + ".");
       }
     });
 

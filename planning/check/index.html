@@ -52,9 +52,14 @@
     }
     result.levels.forEach(function (level) {
       var title = document.createElement("h2");
-      title.textContent = level.label;
+      title.textContent = level.label + (level.share ? ", " + level.share : "");
       out.appendChild(title);
       var list = document.createElement("ul");
+      (level.notes || []).forEach(function (text) {
+        var note = document.createElement("li");
+        note.textContent = text;
+        list.appendChild(note);
+      });
       if (!level.fails.length) {
         var ok = document.createElement("li");
         ok.className = "ok";

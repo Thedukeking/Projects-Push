@@ -136,12 +136,10 @@
     <div id="levels">
       <svg class="links" id="links" aria-hidden="true"></svg>
     </div>
-    <p class="key">Any 7 of 10 (Area 1 - Level 2 is 8 of 10) opens the next level, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier levels at any time. Gold dashed pieces need a material from a later level or Area, shown by the dotted line labelled with that material.</p>
+    <p class="key">The count on each banner opens the next level, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier levels at any time. Gold dashed pieces need a material from a later level or Area, shown by the dotted line labelled with that material.</p>
   </div>
   <script src="/planning/plan-data.js"></script>
   <script type="module">
-    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-
     const plan = window.PLAN;
     const chains = Object.fromEntries(plan.chains.map((chain) => [chain.id, chain]));
     const root = document.getElementById("levels");
@@ -218,12 +216,20 @@
       root.appendChild(section);
       const next = plan.levels[index + 1];
       if (!next) return;
+      const built = "Any " + level.threshold + " of " + level.pieces.length + " built: ";
       const banner = next.area !== level.area
-        ? "Area " + level.area + " complete: Area " + next.area + " opens"
-        : "Any " + level.threshold + " of 10 built: Area " + next.area + " - Level " + next.level + " opens";
+        ? built + "Area " + level.area + " complete: Area " + next.area + " opens"
+        : built + "Area " + next.area + " - Level " + next.level + " opens";
       root.appendChild(el("p", "banner", banner));
     });
 
+    let mermaid;
+    try {
+      mermaid = (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+    } catch (err) {
+      mermaid = null;
+    }
+    if (mermaid) {
     mermaid.initialize({
       startOnLoad: false,
       theme: "dark",
@@ -296,6 +302,7 @@
     phone.addEventListener("change", draw);
     window.addEventListener("resize", draw);
     if (window.ResizeObserver) new ResizeObserver(draw).observe(root);
+    }
   </script>
   <script src="/planning/tabs.js"></script>
 </body>

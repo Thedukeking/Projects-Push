@@ -11,13 +11,14 @@
     background: #0c0c14;
     color: #f0f0f5;
     min-height: 100dvh;
-    padding: 16px;
+    padding: 20px 16px 40px;
   }
+  .wrap { max-width: 1040px; margin: 0 auto; }
   .bar {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 28px;
   }
   a.back {
     color: #ccc;
@@ -25,103 +26,297 @@
     font-size: 0.85rem;
   }
   h1 {
-    font-size: 1.25rem;
+    font-size: 1.35rem;
     font-weight: 600;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
   }
-  .key {
+  #levels { position: relative; }
+  .links {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .level {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.7fr);
+    gap: 28px;
+    align-items: start;
+    margin: 8px 0 12px;
+  }
+  h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  h2 span {
+    display: block;
+    color: #aaa;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .chart {
+    background: #161622;
+    border-radius: 12px;
+    padding: 8px 8px 4px;
+    overflow-x: auto;
+  }
+  .chart svg { max-width: 100%; height: auto; }
+  .panel {
+    background: #161622;
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .panel h3 {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #aaa;
+    margin-bottom: 10px;
+  }
+  .panel p { font-size: 0.95rem; line-height: 1.4; }
+  .panel p + p { margin-top: 10px; }
+  .banner {
     color: #ccc;
     font-size: 0.85rem;
-    line-height: 1.35;
-    margin: 12px 0 0;
-    max-width: 40rem;
+    text-align: center;
+    padding: 10px 8px;
+    margin: 18px 0;
+    border-top: 1px solid #2c2c42;
+    border-bottom: 1px solid #2c2c42;
   }
-  .tools {
-    margin-left: auto;
-    display: flex;
-    gap: 8px;
-  }
-  button {
-    background: #2c2c42;
-    color: #eee;
-    border: 0;
-    border-radius: 9px;
-    padding: 6px 12px;
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  button:active { background: #3a3a55; }
-  .scroll {
-    overflow: auto;
-    width: 100%;
-    max-height: calc(100dvh - 210px);
-    -webkit-overflow-scrolling: touch;
-    background: #161622;
-    border-radius: 9px;
-    padding: 12px;
-  }
-  #diagram svg {
-    display: block;
-    max-width: none;
-    height: auto;
-  }
-  .status {
+  .cb { display: none; }
+  .key {
     color: #aaa;
-    font-size: 0.9rem;
-    padding: 8px 0;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    margin-top: 28px;
+    max-width: 42rem;
+  }
+  @media (max-width: 720px) {
+    .level { grid-template-columns: 1fr; gap: 14px; }
+    .links { display: none; }
+    .cb {
+      display: block;
+      color: #ccc;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      margin-top: 10px;
+    }
   }
 </style>
 </head>
 <body>
-  <div class="bar">
-    <a class="back" href="/flowchart/">Chains</a>
-    <h1>Room Unlocks</h1>
-    <div class="tools">
-      <button type="button" id="smaller">Smaller</button>
-      <button type="button" id="larger">Larger</button>
+  <div class="wrap">
+    <div class="bar">
+      <a class="back" href="/flowchart/recipes/">Recipes</a>
+      <h1>Room Unlocks</h1>
     </div>
+    <div id="levels">
+      <svg class="links" id="links" aria-hidden="true"></svg>
+
+      <section class="level">
+        <div>
+          <h2><span>Level 1</span>Living Room</h2>
+          <div class="chart" id="chart-liv"></div>
+          <p class="cb">Teapot: needs Kitchenware, from the Cupboard in the Kitchen. Vase of Flowers: needs Flowers, from the Seed Tray in the Garden.</p>
+        </div>
+        <aside class="panel">
+          <h3>Unlocks here</h3>
+          <p>Yarn Basket and Wood Crate, at the start.</p>
+          <p>Paint Pot, in the Level 3 moving box.</p>
+        </aside>
+      </section>
+      <p class="banner">Any 7 of 10 built: Kitchen opens</p>
+
+      <section class="level">
+        <div>
+          <h2><span>Level 2</span>Kitchen</h2>
+          <div class="chart" id="chart-kit"></div>
+          <p class="cb">Herb Box: needs Plants, from the Seed Tray in the Garden.</p>
+        </div>
+        <aside class="panel">
+          <h3>Unlocks here</h3>
+          <p id="cupboard">Cupboard, in a moving box when the Kitchen opens.</p>
+        </aside>
+      </section>
+      <p class="banner">Any 8 of 10 built: Bedroom opens</p>
+
+      <section class="level">
+        <div>
+          <h2><span>Level 3</span>Bedroom</h2>
+          <div class="chart" id="chart-bed"></div>
+          <p class="cb">Window Box: needs Flowers, from the Seed Tray in the Garden.</p>
+        </div>
+        <aside class="panel">
+          <h3>Unlocks here</h3>
+          <p>No new generator.</p>
+        </aside>
+      </section>
+      <p class="banner">Any 7 of 10 built: Garden opens</p>
+
+      <section class="level">
+        <div>
+          <h2><span>Level 4</span>Garden</h2>
+          <div class="chart" id="chart-gar"></div>
+          <p class="cb">Reading Hammock: needs Books, from House 2.</p>
+        </div>
+        <aside class="panel">
+          <h3>Unlocks here</h3>
+          <p id="seed">Seed Tray, from Seed Packets dropped by the Wood Crate.</p>
+        </aside>
+      </section>
+      <p class="banner">Any 7 of 10 built: House 2 opens</p>
+
+      <section class="level">
+        <div>
+          <h2><span>Level 5</span>House 2</h2>
+        </div>
+        <aside class="panel">
+          <h3>Unlocks here</h3>
+          <p id="books">Books.</p>
+        </aside>
+      </section>
+    </div>
+    <p class="key">Any 7 of 10 (Kitchen 8 of 10) opens the next room, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier rooms at any time. Gold dashed pieces need a material from a later room or house, shown by the dotted line labelled with that material.</p>
   </div>
-  <div class="scroll" id="scroll">
-    <p class="status" id="status">Loading chart...</p>
-    <div id="diagram"></div>
-  </div>
-  <p class="key">Any 7 of 10 (Kitchen 8 of 10) opens the next room, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier rooms at any time. Gold dashed pieces need a material from a later room or house, shown by the dotted line labelled with that material.</p>
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    const later = "classDef later stroke:#c9a227,stroke-width:2px,stroke-dasharray:5 5";
+    const charts = {
+      liv: `flowchart TD
+        ${later}
+        LIV_SOFA[Sofa] --> LIV_RUG[Rug]
+        LIV_SOFA --> LIV_WALL[Wall Paint]
+        LIV_RUG --> LIV_TABLE[Coffee Table]
+        LIV_RUG --> LIV_CUSH[Cushions]
+        LIV_WALL --> LIV_PAINTING[Painting]
+        LIV_WALL --> LIV_BOOK[Bookcase]
+        LIV_PAINTING --> LIV_LAMP[Lamp]
+        LIV_BOOK --> LIV_VASE[Vase of Flowers]
+        LIV_TABLE --> LIV_TEA[Teapot]
+        class LIV_TEA,LIV_VASE later`,
+      kit: `flowchart TD
+        ${later}
+        KIT_TABLE[Table] --> KIT_CHAIR[Chairs]
+        KIT_CHAIR --> KIT_CURT[Curtains]
+        KIT_CURT --> KIT_DRESS[Dresser]
+        KIT_WALL[Wall Paint] --> KIT_CUP[Cupboards]
+        KIT_CUP --> KIT_SHELF[Tea Shelf]
+        KIT_SHELF --> KIT_RANGE[Range Cooker]
+        KIT_RANGE --> KIT_BREAD[Fresh Bread]
+        KIT_TABLE --> KIT_HERB[Herb Box]
+        class KIT_HERB later`,
+      bed: `flowchart TD
+        ${later}
+        BED_BED[Bed] --> BED_QUILT[Quilt]
+        BED_QUILT --> BED_RUG[Rug]
+        BED_RUG --> BED_MUFFIN[Muffin's Bed]
+        BED_BED --> BED_SIDE[Bedside Table]
+        BED_SIDE --> BED_LAMP[Bedside Lamp]
+        BED_WALL[Wallpaper] --> BED_WARD[Wardrobe]
+        BED_WARD --> BED_MIRROR[Mirror]
+        BED_WALL --> BED_WINDOW[Window Box]
+        class BED_WINDOW later`,
+      gar: `flowchart TD
+        ${later}
+        GAR_PATH[Path] --> GAR_BENCH[Bench]
+        GAR_BENCH --> GAR_WASH[Washing Line]
+        GAR_PATH --> GAR_FLOWER[Flower Bed]
+        GAR_FLOWER --> GAR_VEG[Veg Patch]
+        GAR_VEG --> GAR_APPLE[Apple Tree]
+        GAR_APPLE --> GAR_HAM[Reading Hammock]
+        GAR_FENCE[Fence Paint] --> GAR_ROSE[Rose Arch]
+        GAR_FENCE --> GAR_BIRD[Bird House]
+        class GAR_HAM later`
+    };
 
     mermaid.initialize({
       startOnLoad: false,
       theme: "dark",
-      flowchart: { htmlLabels: true, useMaxWidth: false }
+      themeVariables: {
+        background: "#161622",
+        primaryColor: "#2c2c42",
+        primaryTextColor: "#f0f0f5",
+        primaryBorderColor: "#5c5c78",
+        lineColor: "#9a9ab0",
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+      },
+      flowchart: { htmlLabels: true, useMaxWidth: true, padding: 6 }
     });
 
-    const diagram = document.getElementById("diagram");
-    const status = document.getElementById("status");
-    const text = await (await fetch("rooms.mmd")).text();
-    const { svg } = await mermaid.render("flow", text);
-    status.hidden = true;
-    diagram.innerHTML = svg;
-
-    const node = diagram.querySelector("svg");
-    const box = node.viewBox.baseVal;
-    const base = Math.max(box.width || 1600, 1200);
-    let scale = 1;
-
-    function apply() {
-      node.style.maxWidth = "none";
-      node.style.width = (base * scale) + "px";
-      node.style.height = "auto";
+    for (const [id, src] of Object.entries(charts)) {
+      const { svg } = await mermaid.render("mmd-" + id, src);
+      document.getElementById("chart-" + id).innerHTML = svg;
     }
 
-    apply();
-    document.getElementById("smaller").addEventListener("click", () => {
-      scale = Math.max(0.4, Math.round((scale - 0.2) * 10) / 10);
-      apply();
-    });
-    document.getElementById("larger").addEventListener("click", () => {
-      scale = Math.min(3, Math.round((scale + 0.2) * 10) / 10);
-      apply();
-    });
+    const root = document.getElementById("levels");
+    const svg = document.getElementById("links");
+    const ns = "http://www.w3.org/2000/svg";
+    const phone = window.matchMedia("(max-width: 720px)");
+    const calls = [
+      ["cupboard", "LIV_TEA", "Kitchenware", 0.42],
+      ["seed", "LIV_VASE", "Flowers", 0.32],
+      ["seed", "KIT_HERB", "Plants", 0.58],
+      ["seed", "BED_WINDOW", "Flowers", 0.46],
+      ["books", "GAR_HAM", "Books", 0.5]
+    ];
+
+    function piece(id) {
+      return document.querySelector('g.node[id*="' + id + '"]');
+    }
+
+    function draw() {
+      svg.replaceChildren();
+      if (phone.matches) return;
+      const w = root.offsetWidth;
+      const h = root.offsetHeight;
+      svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+      svg.style.width = w + "px";
+      svg.style.height = h + "px";
+      const base = root.getBoundingClientRect();
+      for (const [fromId, toId, label, t] of calls) {
+        const from = document.getElementById(fromId);
+        const to = piece(toId);
+        if (!from || !to) continue;
+        const a = from.getBoundingClientRect();
+        const b = to.getBoundingClientRect();
+        const x1 = a.left + a.width / 2 - base.left;
+        const y1 = a.top + a.height / 2 - base.top;
+        const x2 = b.left + b.width / 2 - base.left;
+        const y2 = b.top + b.height / 2 - base.top;
+        const path = document.createElementNS(ns, "path");
+        const bend = Math.max(36, Math.abs(y1 - y2) * 0.15);
+        path.setAttribute("d", "M " + x1 + " " + y1 + " C " + (x1 - bend) + " " + y1 + ", " + (x2 + bend) + " " + y2 + ", " + x2 + " " + y2);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#c9a227");
+        path.setAttribute("stroke-width", "1.5");
+        path.setAttribute("stroke-dasharray", "4 4");
+        svg.appendChild(path);
+        const lx = x1 + (x2 - x1) * t;
+        const ly = y1 + (y2 - y1) * t;
+        const tag = document.createElementNS(ns, "text");
+        tag.setAttribute("x", lx);
+        tag.setAttribute("y", ly);
+        tag.setAttribute("fill", "#c9a227");
+        tag.setAttribute("font-size", "12");
+        tag.setAttribute("font-family", "system-ui, sans-serif");
+        tag.textContent = label;
+        svg.appendChild(tag);
+      }
+    }
+
+    draw();
+    phone.addEventListener("change", draw);
+    window.addEventListener("resize", draw);
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(root);
   </script>
 </body>
 </html>

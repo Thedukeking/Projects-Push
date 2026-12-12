@@ -1,5 +1,7 @@
 (function () {
   var tabs = [
+    { href: "/planning/process/", label: "Process" },
+    { href: "/planning/check/", label: "Check" },
     { href: "/planning/rooms/", label: "Room Unlocks" },
     { href: "/planning/recipes/", label: "Recipes" },
     { href: "/planning/archive/", label: "Archive" }

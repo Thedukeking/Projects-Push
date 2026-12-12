@@ -167,7 +167,8 @@
     var summary = Object.keys(byArea).sort().map(function (area) {
       var warnCount = warnings.filter(function (item) { return String(item.area) === String(area); }).length;
       var n = byArea[area].levels;
-      return "Area " + area + ": " + n + (n === 1 ? " level" : " levels") + ", " + warnCount + " warnings, " + byArea[area].fails + " fails";
+      var fails = byArea[area].fails;
+      return "Area " + area + ": " + n + (n === 1 ? " level" : " levels") + ", " + warnCount + (warnCount === 1 ? " warning" : " warnings") + ", " + fails + (fails === 1 ? " fail" : " fails");
     });
     return { summary: summary, levels: levels, warnings: warnings };
   }

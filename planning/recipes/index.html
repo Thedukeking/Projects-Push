@@ -44,7 +44,7 @@
     <div id="plan-tabs"></div>
     <h1>Recipes</h1>
     <p class="draft">Draft</p>
-    <p class="note">Yarn, Timber, Blue Paint, Buttons, and Fixings match the game. Wallpaper is the Paint Tin side chain from Area 1 - Level 3. Kitchenware, Baking, Plants, Flowers, and Books are still to plan. Room costs are on Room Unlocks.</p>
+    <p class="note">Yarn, Timber, Blue Paint, Buttons, and Fixings match the game. Wallpaper is the Paint Tin side chain from Area 1 - Level 3. Kitchenware, Baking, Plants, Flowers, and Books are proposed and waiting for review. Room costs are on Room Unlocks.</p>
 
     <div id="chains"></div>
   </div>
@@ -63,10 +63,10 @@
       }
       var title = document.createElement("h2");
       title.appendChild(document.createTextNode(chain.name));
-      if (chain.toPlan) {
+      if (chain.toPlan || chain.proposed) {
         var mark = document.createElement("span");
         mark.className = "plan";
-        mark.textContent = "To Plan";
+        mark.textContent = chain.proposed ? "Proposed" : "To Plan";
         title.appendChild(mark);
       }
       host.appendChild(title);

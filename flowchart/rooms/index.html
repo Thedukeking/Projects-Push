@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Room Unlocks</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    padding: 16px;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  a.back {
+    color: #ccc;
+    text-decoration: none;
+    font-size: 0.85rem;
+  }
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .key {
+    color: #ccc;
+    font-size: 0.85rem;
+    margin: -4px 0 12px;
+  }
+  .tools {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    background: #2c2c42;
+    color: #eee;
+    border: 0;
+    border-radius: 9px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 0.85rem;
+  }
+  button:active { background: #3a3a55; }
+  .scroll {
+    overflow: auto;
+    width: 100%;
+    max-height: calc(100dvh - 108px);
+    -webkit-overflow-scrolling: touch;
+    background: #161622;
+    border-radius: 9px;
+    padding: 12px;
+  }
+  #diagram svg {
+    display: block;
+    max-width: none;
+    height: auto;
+  }
+  .status {
+    color: #aaa;
+    font-size: 0.9rem;
+    padding: 8px 0;
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <a class="back" href="/flowchart/">Flow Chart</a>
+    <h1>Room Unlocks</h1>
+    <div class="tools">
+      <button type="button" id="smaller">Smaller</button>
+      <button type="button" id="larger">Larger</button>
+    </div>
+  </div>
+  <p class="key">Dashed gold = optional extras left to come back for. Green = unlock point.</p>
+  <div class="scroll" id="scroll">
+    <p class="status" id="status">Loading chart...</p>
+    <div id="diagram"></div>
+  </div>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: "dark",
+      flowchart: { htmlLabels: true, useMaxWidth: false }
+    });
+
+    const diagram = document.getElementById("diagram");
+    const status = document.getElementById("status");
+    const text = await (await fetch("rooms.mmd")).text();
+    const { svg } = await mermaid.render("flow", text);
+    status.hidden = true;
+    diagram.innerHTML = svg;
+
+    const node = diagram.querySelector("svg");
+    const box = node.viewBox.baseVal;
+    const base = Math.max(box.width || 1600, 1200);
+    let scale = 1;
+
+    function apply() {
+      node.style.maxWidth = "none";
+      node.style.width = (base * scale) + "px";
+      node.style.height = "auto";
+    }
+
+    apply();
+    document.getElementById("smaller").addEventListener("click", () => {
+      scale = Math.max(0.4, Math.round((scale - 0.2) * 10) / 10);
+      apply();
+    });
+    document.getElementById("larger").addEventListener("click", () => {
+      scale = Math.min(3, Math.round((scale + 0.2) * 10) / 10);
+      apply();
+    });
+  </script>
+</body>
+</html>

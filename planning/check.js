@@ -48,7 +48,7 @@
       var title = labelOf(level);
       if (!level.pieces || !level.pieces.length) {
         if (level.toPlan) warn(level.area, title + " - Level " + level.level + " is still to plan.");
-        return { label: title, area: level.area, fails: fails };
+        return { label: title, area: level.area, fails: fails, share: "", notes: [] };
       }
       var ids = {};
       level.pieces.forEach(function (piece) { ids[piece.id] = piece; });
@@ -83,6 +83,20 @@
         if (!seen[piece.id]) fails.push(piece.name + " is not opened by any build in " + title + ".");
       });
 
+      var notes = [];
+      var share = "";
+      var total = level.pieces.length;
+      if (level.threshold && total) {
+        var pct = (level.threshold / total) * 100;
+        share = level.threshold + " of " + total + " (" + Math.round(pct) + "%)";
+        if (pct < 70) {
+          warn(level.area, title + " opens at " + share + ", below the usual 70 to 90%.");
+        } else if (pct > 90 && pct < 100) {
+          warn(level.area, title + " opens at " + share + ", between 90% and 100%.");
+        } else if (pct === 100) {
+          notes.push("Opens at 100% of its pieces.");
+        }
+      }
       var ready = 0;
       level.pieces.forEach(function (piece) {
         var blocked = false;
@@ -110,9 +124,9 @@
         if (!blocked) ready += 1;
       });
       if (level.threshold && ready < level.threshold) {
-        fails.push(title + " has " + ready + " pieces that can be built without a callback, but the next level opens at " + level.threshold + " of 10.");
+        fails.push(title + " opens at " + (share || level.threshold) + ", but only " + ready + " pieces can be built without a callback.");
       }
-      return { label: title, area: level.area, fails: fails };
+      return { label: title, area: level.area, fails: fails, share: share, notes: notes };
     });
 
     plan.callbacks.forEach(function (item) {

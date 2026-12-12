@@ -44,7 +44,7 @@ var PLAN = {
         { id: "LIV_TABLE", name: "Coffee Table", needs: [{ chainId: "timber", tier: 4, count: 2 }, { chainId: "fixings", tier: 1, count: 1 }] },
         { id: "LIV_CUSH", name: "Cushions", needs: [{ chainId: "yarn", tier: 4, count: 2 }, { chainId: "buttons", tier: 1, count: 1 }] },
         { id: "LIV_PAINTING", name: "Painting", needs: [{ chainId: "bluepaint", tier: 4, count: 1 }, { chainId: "timber", tier: 4, count: 1 }] },
-        { id: "LIV_BOOK", name: "Bookcase", needs: [{ chainId: "timber", tier: 5, count: 2 }, { chainId: "fixings", tier: 2, count: 2 }] },
+        { id: "LIV_BOOK", name: "Bookcase", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "timber", tier: 5, count: 1 }, { chainId: "fixings", tier: 2, count: 2 }] },
         { id: "LIV_LAMP", name: "Lamp", needs: [{ chainId: "yarn", tier: 5, count: 1 }, { chainId: "bluepaint", tier: 4, count: 1 }] },
         { id: "LIV_VASE", name: "Vase of Flowers", needs: [{ chainId: "flowers", tier: 2, count: 1 }, { chainId: "bluepaint", tier: 4, count: 1 }] },
         { id: "LIV_TEA", name: "Teapot", needs: [{ chainId: "kitchenware", tier: 3, count: 1 }] }
@@ -61,15 +61,15 @@ var PLAN = {
         ["KIT_RANGE", "KIT_BREAD"], ["KIT_TABLE", "KIT_HERB"]
       ],
       pieces: [
-        { id: "KIT_TABLE", name: "Table", needs: [{ chainId: "timber", tier: 5, count: 2 }, { chainId: "fixings", tier: 2, count: 1 }] },
-        { id: "KIT_CHAIR", name: "Chairs", needs: [{ chainId: "timber", tier: 4, count: 1 }, { chainId: "yarn", tier: 4, count: 2 }] },
+        { id: "KIT_TABLE", name: "Table", needs: [{ chainId: "timber", tier: 5, count: 2 }, { chainId: "fixings", tier: 2, count: 1 }, { chainId: "baking", tier: 2, count: 1 }] },
+        { id: "KIT_CHAIR", name: "Chairs", needs: [{ chainId: "timber", tier: 4, count: 1 }, { chainId: "yarn", tier: 4, count: 1 }] },
         { id: "KIT_CURT", name: "Curtains", needs: [{ chainId: "yarn", tier: 5, count: 2 }, { chainId: "buttons", tier: 3, count: 1 }] },
         { id: "KIT_DRESS", name: "Dresser", needs: [{ chainId: "timber", tier: 5, count: 2 }, { chainId: "bluepaint", tier: 4, count: 1 }, { chainId: "fixings", tier: 3, count: 1 }] },
-        { id: "KIT_WALL", name: "Wall Paint", needs: [{ chainId: "bluepaint", tier: 6, count: 2 }] },
+        { id: "KIT_WALL", name: "Wall Paint", needs: [{ chainId: "bluepaint", tier: 5, count: 2 }] },
         { id: "KIT_CUP", name: "Cupboards", needs: [{ chainId: "kitchenware", tier: 5, count: 1 }, { chainId: "timber", tier: 5, count: 1 }, { chainId: "fixings", tier: 4, count: 1 }] },
         { id: "KIT_SHELF", name: "Tea Shelf", needs: [{ chainId: "kitchenware", tier: 2, count: 1 }, { chainId: "timber", tier: 5, count: 1 }, { chainId: "fixings", tier: 4, count: 1 }] },
         { id: "KIT_RANGE", name: "Kitchen Stove", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "baking", tier: 5, count: 1 }, { chainId: "bluepaint", tier: 5, count: 1 }] },
-        { id: "KIT_BREAD", name: "Fresh Bread", needs: [{ chainId: "baking", tier: 6, count: 2 }] },
+        { id: "KIT_BREAD", name: "Fresh Bread", needs: [{ chainId: "baking", tier: 6, count: 4 }] },
         { id: "KIT_HERB", name: "Herb Box", needs: [{ chainId: "plants", tier: 2, count: 2 }] }
       ]
     },
@@ -84,12 +84,12 @@ var PLAN = {
         ["BED_WALL", "BED_WARD"], ["BED_WARD", "BED_MIRROR"], ["BED_WALL", "BED_WINDOW"]
       ],
       pieces: [
-        { id: "BED_BED", name: "Bed", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "yarn", tier: 6, count: 2 }, { chainId: "fixings", tier: 4, count: 1 }] },
-        { id: "BED_QUILT", name: "Quilt", needs: [{ chainId: "yarn", tier: 6, count: 2 }, { chainId: "buttons", tier: 4, count: 1 }] },
+        { id: "BED_BED", name: "Bed", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }, { chainId: "fixings", tier: 4, count: 1 }] },
+        { id: "BED_QUILT", name: "Quilt", needs: [{ chainId: "yarn", tier: 6, count: 2 }, { chainId: "wallpaper", tier: 5, count: 1 }] },
         { id: "BED_CHEST", name: "Chest Of Drawers", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "fixings", tier: 3, count: 1 }] },
-        { id: "BED_MUFFIN", name: "Muffin's Bed", needs: [{ chainId: "yarn", tier: 6, count: 1 }, { chainId: "timber", tier: 6, count: 1 }] },
+        { id: "BED_MUFFIN", name: "Muffin's Bed", needs: [{ chainId: "yarn", tier: 6, count: 2 }, { chainId: "timber", tier: 6, count: 2 }] },
         { id: "BED_SIDE", name: "Bedside Table", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }] },
-        { id: "BED_LAUNDRY", name: "Laundry Basket", needs: [{ chainId: "yarn", tier: 5, count: 1 }, { chainId: "timber", tier: 5, count: 1 }] },
+        { id: "BED_LAUNDRY", name: "Laundry Basket", needs: [{ chainId: "yarn", tier: 4, count: 1 }, { chainId: "timber", tier: 4, count: 1 }] },
         { id: "BED_WALL", name: "Wallpaper", needs: [{ chainId: "wallpaper", tier: 3, count: 2 }] },
         { id: "BED_WARD", name: "Wardrobe", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }, { chainId: "wallpaper", tier: 4, count: 1 }] },
         { id: "BED_MIRROR", name: "Mirror", needs: [{ chainId: "bluepaint", tier: 6, count: 1 }, { chainId: "fixings", tier: 3, count: 1 }] },
@@ -109,13 +109,13 @@ var PLAN = {
       pieces: [
         { id: "GAR_PATH", name: "Path", needs: [{ chainId: "timber", tier: 5, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }] },
         { id: "GAR_BENCH", name: "Bench", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }, { chainId: "bluepaint", tier: 6, count: 1 }] },
-        { id: "GAR_WASH", name: "Washing Line", needs: [{ chainId: "yarn", tier: 5, count: 2 }] },
+        { id: "GAR_WASH", name: "Washing Line", needs: [{ chainId: "yarn", tier: 6, count: 1 }, { chainId: "yarn", tier: 5, count: 1 }, { chainId: "buttons", tier: 2, count: 1 }] },
         { id: "GAR_FLOWER", name: "Flower Bed", needs: [{ chainId: "plants", tier: 1, count: 2 }, { chainId: "flowers", tier: 1, count: 1 }] },
         { id: "GAR_VEG", name: "Veg Patch", needs: [{ chainId: "plants", tier: 5, count: 2 }] },
         { id: "GAR_FENCE", name: "Fence Paint", needs: [{ chainId: "bluepaint", tier: 5, count: 2 }] },
-        { id: "GAR_ROSE", name: "Rose Arch", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "flowers", tier: 4, count: 1 }] },
-        { id: "GAR_BIRD", name: "Bird House", needs: [{ chainId: "timber", tier: 5, count: 1 }, { chainId: "fixings", tier: 2, count: 1 }, { chainId: "bluepaint", tier: 4, count: 1 }] },
-        { id: "GAR_APPLE", name: "Apple Tree", needs: [{ chainId: "plants", tier: 5, count: 2 }] },
+        { id: "GAR_ROSE", name: "Rose Arch", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "flowers", tier: 4, count: 2 }] },
+        { id: "GAR_BIRD", name: "Bird House", needs: [{ chainId: "timber", tier: 3, count: 1 }, { chainId: "fixings", tier: 2, count: 1 }, { chainId: "bluepaint", tier: 3, count: 1 }] },
+        { id: "GAR_APPLE", name: "Apple Tree", needs: [{ chainId: "plants", tier: 5, count: 2 }, { chainId: "flowers", tier: 4, count: 1 }] },
         { id: "GAR_HAM", name: "Reading Hammock", needs: [{ chainId: "books", tier: 1, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }] }
       ]
     },

@@ -13,23 +13,23 @@ flowchart LR
     CB -.rare.-> BK[Baking]
     ST --> PL[Plants]
     ST -.rare.-> FL[Flowers]
-    LR[Living Room 7 of 10]
+    LIV[Living Room 7 of 10]
     KT[Kitchen 8 of 10]
     BR[Bedroom 7 of 10]
     GD[Garden 7 of 10]
     BA[Bathroom - fog only]
-    LR ==> KT ==> BR ==> GD
-    Y & W & BT & N & P --> LR
+    LIV ==> KT ==> BR ==> GD
+    Y & W & BT & N & P --> LIV
     K & BK & W & P & Y --> KT
     W & Y & P & WP --> BR
     PL & FL & W & P & Y & K --> GD
-    FL -.decor.-> LR
-    K -.decor.-> LR
+    FL -.decor.-> LIV
+    K -.decor.-> LIV
     PL -.decor.-> KT
     FL -.decor.-> BR
   end
   subgraph H2[House 2]
     BOOKS[Books chain]
   end
-  GD ==opens at 7 of 10==> H2
+  GD == opens at 7 of 10 ==> H2
   BOOKS -.callback Reading Hammock.-> GD

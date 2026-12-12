@@ -75,7 +75,8 @@
     </div>
   </div>
   <div class="scroll" id="scroll">
-    <div id="diagram"><p class="status">Loading chart...</p></div>
+    <p class="status" id="status">Loading chart...</p>
+    <div id="diagram"></div>
   </div>
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
@@ -87,8 +88,10 @@
     });
 
     const diagram = document.getElementById("diagram");
+    const status = document.getElementById("status");
     const text = await (await fetch("chart.mmd")).text();
     const { svg } = await mermaid.render("flow", text);
+    status.hidden = true;
     diagram.innerHTML = svg;
 
     const node = diagram.querySelector("svg");

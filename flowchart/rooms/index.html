@@ -32,7 +32,9 @@
   .key {
     color: #ccc;
     font-size: 0.85rem;
-    margin: -4px 0 12px;
+    line-height: 1.35;
+    margin: 12px 0 0;
+    max-width: 40rem;
   }
   .tools {
     margin-left: auto;
@@ -52,7 +54,7 @@
   .scroll {
     overflow: auto;
     width: 100%;
-    max-height: calc(100dvh - 108px);
+    max-height: calc(100dvh - 210px);
     -webkit-overflow-scrolling: touch;
     background: #161622;
     border-radius: 9px;
@@ -79,11 +81,11 @@
       <button type="button" id="larger">Larger</button>
     </div>
   </div>
-  <p class="key">Dashed gold = optional extras left to come back for. Green = unlock point.</p>
   <div class="scroll" id="scroll">
     <p class="status" id="status">Loading chart...</p>
     <div id="diagram"></div>
   </div>
+  <p class="key">Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier rooms at any time to finish extras. Dashed gold = optional extras. Green = the piece that opens the next room.</p>
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
 

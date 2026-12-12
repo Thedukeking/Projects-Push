@@ -1,62 +1,59 @@
 flowchart TD
   classDef extra stroke-dasharray: 5 5,stroke:#c9a227
   classDef gate fill:#2e5c3a,stroke:#7fd18f
-  subgraph LIVR[Living Room - starts with 1 job, 2 after Sofa, 3 after Wall Paint]
-    L1[Rug] --> L2[Sofa]
-    L2 --> L3[Cushions]
-    L2 --> L4[Wall Paint]
-    LV3((Level 3 box: Paint Pot)) -.-> L4
-    L4 --> L5[Painting]
-    L5 --> L7[Lamp]
-    L3 --> L6[Bookcase]
-    L6 --> L8[Coffee Table]
-    L9[Teapot]
-    L10[Vase of Flowers]
-    LG{{7 of 10 opens Kitchen}}
+  subgraph LIVR[Living Room - Opens next at 7/10]
+    LIV_SOFA[Sofa] --> LIV_RUG[Rug]
+    LIV_SOFA --> LIV_WALL[Wall Paint]
+    LIV_RUG --> LIV_TABLE[Coffee Table]
+    LIV_RUG --> LIV_CUSH[Cushions]
+    LIV_WALL --> LIV_PAINTING[Painting]
+    LIV_WALL --> LIV_BOOK[Bookcase]
+    LIV_PAINTING -.-> LIV_LAMP[Lamp]
+    LIV_BOOK -.-> LIV_VASE[Vase of Flowers]
+    LIV_TABLE -.-> LIV_TEA[Teapot]
   end
-  subgraph KITR[Kitchen - starts with 2 jobs, then 3]
-    KB((Moving box: Cupboard)) -.-> K1
-    K1[Wall Paint] --> K3[Cupboards]
-    K2[Table] --> K4[Chairs]
-    K3 --> K5[Tea Shelf]
-    K4 --> K6[Curtains]
-    K5 --> K7[Range Cooker]
-    K7 --> K8[Fresh Bread]
-    K6 --> K9[Dresser]
-    K10[Herb Box]
-    KG{{8 of 10 opens Bedroom}}
+  subgraph KITR[Kitchen - Opens next at 8/10]
+    KIT_TABLE[Table] --> KIT_CHAIR[Chairs]
+    KIT_CHAIR --> KIT_CURT[Curtains]
+    KIT_CURT --> KIT_DRESS[Dresser]
+    KIT_WALL[Wall Paint - Cupboard] --> KIT_CUP[Cupboards]
+    KIT_CUP --> KIT_SHELF[Tea Shelf]
+    KIT_SHELF --> KIT_RANGE[Range Cooker]
+    KIT_RANGE -.-> KIT_BREAD[Fresh Bread]
+    KIT_TABLE -.-> KIT_HERB[Herb Box]
   end
-  subgraph BEDR[Bedroom - 3 jobs]
-    B1[Wallpaper] --> B6[Wardrobe]
-    B2[Bed] --> B4[Quilt]
-    B3[Bedside Table] --> B5[Bedside Lamp]
-    B4 --> B7[Rug]
-    B6 --> B8[Mirror]
-    B7 --> B9[Muffin's Bed]
-    B10[Window Box]
-    BG{{7 of 10 opens Garden}}
+  subgraph BEDR[Bedroom - Opens next at 7/10]
+    BED_BED[Bed] --> BED_QUILT[Quilt]
+    BED_QUILT --> BED_RUG[Rug]
+    BED_RUG --> BED_MUFFIN[Muffin's Bed]
+    BED_BED --> BED_SIDE[Bedside Table]
+    BED_SIDE -.-> BED_LAMP[Bedside Lamp]
+    BED_WALL[Wallpaper] --> BED_WARD[Wardrobe]
+    BED_WARD -.-> BED_MIRROR[Mirror]
+    BED_WALL -.-> BED_WINDOW[Window Box]
   end
-  subgraph GARR[Garden - 3 jobs]
-    SP((Seed Packets drop, merge to Seed Tray)) -.-> G3
-    G1[Garden Path] --> G4[Bench]
-    G2[Fence Paint] --> G5[Bird House]
-    G3[Flower Bed] --> G7[Veg Patch]
-    G4 --> G6[Washing Line]
-    G2 --> G8[Rose Arch]
-    SP -.-> G8
-    G7 --> G9[Apple Tree]
-    G8 --> G9
-    G10[Reading Hammock - needs Books from House 2]
-    GG{{7 of 10 opens House 2}}
+  subgraph GARR[Garden - Opens next at 7/10]
+    GAR_PATH[Path] --> GAR_BENCH[Bench]
+    GAR_BENCH --> GAR_WASH[Washing Line]
+    GAR_PATH --> GAR_FLOWER[Flower Bed - Seed Tray]
+    GAR_FLOWER --> GAR_VEG[Veg Patch]
+    GAR_FENCE[Fence Paint] --> GAR_ROSE[Rose Arch - Seed Tray]
+    GAR_FENCE -.-> GAR_BIRD[Bird House]
+    GAR_VEG -.-> GAR_APPLE[Apple Tree]
+    GAR_APPLE -.-> GAR_HAM[Reading Hammock - needs Books]
   end
-  LG ==> KITR
-  KG ==> BEDR
-  BG ==> GARR
-  GG ==> H2[House 2]
-  KITR -. Kitchenware .-> L9
-  GARR -. Flowers .-> L10
-  GARR -. Plants .-> K10
-  GARR -. Flowers .-> B10
-  H2 -. Books callback .-> G10
-  class L7,L9,L10,K8,K10,B5,B8,B10,G5,G9,G10 extra
-  class LG,KG,BG,GG gate
+  H2[House 2]
+  LIV_BOOK ==>|"Living Room 7/10: Kitchen opens"| KIT_TABLE
+  LIV_BOOK ==>|"Living Room 7/10: Kitchen opens"| KIT_WALL
+  KIT_RANGE ==>|"Kitchen 8/10: Bedroom opens"| BED_BED
+  KIT_RANGE ==>|"Kitchen 8/10: Bedroom opens"| BED_WALL
+  BED_MUFFIN ==>|"Bedroom 7/10: Garden opens"| GAR_PATH
+  BED_MUFFIN ==>|"Bedroom 7/10: Garden opens"| GAR_FENCE
+  GAR_VEG ==>|"Garden 7/10: House 2 opens"| H2
+  KIT_CUP -. Kitchenware .-> LIV_TEA
+  GAR_FLOWER -. Flowers .-> LIV_VASE
+  GAR_VEG -. Plants .-> KIT_HERB
+  GAR_FLOWER -. Flowers .-> BED_WINDOW
+  H2 -. Books .-> GAR_HAM
+  class LIV_LAMP,LIV_VASE,LIV_TEA,KIT_BREAD,KIT_HERB,BED_LAMP,BED_MIRROR,BED_WINDOW,GAR_BIRD,GAR_APPLE,GAR_HAM extra
+  class LIV_BOOK,KIT_RANGE,BED_MUFFIN,GAR_VEG gate

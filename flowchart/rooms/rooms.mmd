@@ -1,0 +1,62 @@
+flowchart TD
+  classDef extra stroke-dasharray: 5 5,stroke:#c9a227
+  classDef gate fill:#2e5c3a,stroke:#7fd18f
+  subgraph LIVR[Living Room - starts with 1 job, 2 after Sofa, 3 after Wall Paint]
+    L1[Rug] --> L2[Sofa]
+    L2 --> L3[Cushions]
+    L2 --> L4[Wall Paint]
+    LV3((Level 3 box: Paint Pot)) -.-> L4
+    L4 --> L5[Painting]
+    L5 --> L7[Lamp]
+    L3 --> L6[Bookcase]
+    L6 --> L8[Coffee Table]
+    L9[Teapot]
+    L10[Vase of Flowers]
+    LG{{7 of 10 opens Kitchen}}
+  end
+  subgraph KITR[Kitchen - starts with 2 jobs, then 3]
+    KB((Moving box: Cupboard)) -.-> K1
+    K1[Wall Paint] --> K3[Cupboards]
+    K2[Table] --> K4[Chairs]
+    K3 --> K5[Tea Shelf]
+    K4 --> K6[Curtains]
+    K5 --> K7[Range Cooker]
+    K7 --> K8[Fresh Bread]
+    K6 --> K9[Dresser]
+    K10[Herb Box]
+    KG{{8 of 10 opens Bedroom}}
+  end
+  subgraph BEDR[Bedroom - 3 jobs]
+    B1[Wallpaper] --> B6[Wardrobe]
+    B2[Bed] --> B4[Quilt]
+    B3[Bedside Table] --> B5[Bedside Lamp]
+    B4 --> B7[Rug]
+    B6 --> B8[Mirror]
+    B7 --> B9[Muffin's Bed]
+    B10[Window Box]
+    BG{{7 of 10 opens Garden}}
+  end
+  subgraph GARR[Garden - 3 jobs]
+    SP((Seed Packets drop, merge to Seed Tray)) -.-> G3
+    G1[Garden Path] --> G4[Bench]
+    G2[Fence Paint] --> G5[Bird House]
+    G3[Flower Bed] --> G7[Veg Patch]
+    G4 --> G6[Washing Line]
+    G2 --> G8[Rose Arch]
+    SP -.-> G8
+    G7 --> G9[Apple Tree]
+    G8 --> G9
+    G10[Reading Hammock - needs Books from House 2]
+    GG{{7 of 10 opens House 2}}
+  end
+  LG ==> KITR
+  KG ==> BEDR
+  BG ==> GARR
+  GG ==> H2[House 2]
+  KITR -. Kitchenware .-> L9
+  GARR -. Flowers .-> L10
+  GARR -. Plants .-> K10
+  GARR -. Flowers .-> B10
+  H2 -. Books callback .-> G10
+  class L7,L9,L10,K8,K10,B5,B8,B10,G5,G9,G10 extra
+  class LG,KG,BG,GG gate

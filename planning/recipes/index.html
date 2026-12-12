@@ -18,12 +18,17 @@
   .draft { color: #c9a227; font-weight: 600; margin-bottom: 8px; }
   .note { color: #aaa; font-size: 0.85rem; line-height: 1.4; margin-bottom: 28px; }
   h2 { font-size: 1.15rem; font-weight: 600; margin: 28px 0 4px; }
-  .plan {
+  .plan, .gen {
+    display: inline-block;
     color: #c9a227;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.4px;
     margin-left: 8px;
+    background: #2c2c42;
+    padding: 2px 6px;
+    border-radius: 6px;
+    vertical-align: middle;
   }
   .src { color: #aaa; font-size: 0.85rem; margin-bottom: 8px; }
   .scroll { overflow-x: auto; }
@@ -44,7 +49,7 @@
     <div id="plan-tabs"></div>
     <h1>Recipes</h1>
     <p class="draft">Draft</p>
-    <p class="note">Yarn, Timber, Blue Paint, Buttons, and Fixings match the game. Wallpaper is the Paint Tin side chain from Area 1 - Level 3. Kitchenware, Baking, Plants, Flowers, and Books are approved. Room costs are on Room Unlocks.</p>
+    <p class="note">Yarn, Timber, Blue Paint, Buttons, and Fixings match the game, with generator tiers marked. Wallpaper is the Paint Tin side chain from Area 1 - Level 3. Kitchenware, Baking, Plants, Flowers, Books, and Writing are approved. Room costs are on Room Unlocks.</p>
 
     <div id="chains"></div>
   </div>
@@ -87,8 +92,15 @@
         table.innerHTML = "<tr><td>Tiers to plan together</td></tr>";
       } else {
         var rows = "<tr><th>Order</th><th>Name</th></tr>";
+        var genFrom = 0;
+        if (chain.kind === "main") {
+          if (chain.tiers.length >= 10) genFrom = 7;
+          else if (chain.tiers.length === 9) genFrom = 7;
+          else if (chain.tiers.length === 8) genFrom = 6;
+        }
         chain.tiers.forEach(function (name, index) {
-          rows += "<tr><td>" + (index + 1) + "</td><td>" + name + "</td></tr>";
+          var badge = genFrom && index + 1 >= genFrom ? " <span class=\"gen\">Generator</span>" : "";
+          rows += "<tr><td>" + (index + 1) + "</td><td>" + name + badge + "</td></tr>";
         });
         table.innerHTML = rows;
       }

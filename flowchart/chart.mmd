@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph H1[House 1 Willow Cottage]
+    YB[Yarn Basket - start] --> Y[Yarn chain]
+    YB -.rare.-> BT[Buttons]
+    WC[Wood Crate - start] --> W[Sticks chain]
+    WC -.rare.-> N[Nails]
+    WC -.rare after Bedroom opens.-> SP[Seed Packet] --> ST[Seed Tray]
+    L3((Level 3 box)) --> PP[Paint Pot]
+    PP --> P[Paint chain]
+    PP -.rare from Level 6.-> WP[Wallpaper]
+    KO((Kitchen opens box)) --> CB[Cupboard]
+    CB --> K[Kitchenware]
+    CB -.rare.-> BK[Baking]
+    ST --> PL[Plants]
+    ST -.rare.-> FL[Flowers]
+    LR[Living Room 7 of 10]
+    KT[Kitchen 8 of 10]
+    BR[Bedroom 7 of 10]
+    GD[Garden 7 of 10]
+    BA[Bathroom - fog only]
+    LR ==> KT ==> BR ==> GD
+    Y & W & BT & N & P --> LR
+    K & BK & W & P & Y --> KT
+    W & Y & P & WP --> BR
+    PL & FL & W & P & Y & K --> GD
+    FL -.decor.-> LR
+    K -.decor.-> LR
+    PL -.decor.-> KT
+    FL -.decor.-> BR
+  end
+  subgraph H2[House 2]
+    BOOKS[Books chain]
+  end
+  GD ==opens at 7 of 10==> H2
+  BOOKS -.callback Reading Hammock.-> GD

@@ -108,12 +108,12 @@
             return;
           }
           var here = key(level.area, level.level);
-          var unlocked = chain.unlock && key(chain.unlock.area, chain.unlock.level) <= here;
-          if (!unlocked) {
+          var arrivesAfter = !chain.unlock || key(chain.unlock.area, chain.unlock.level) > here;
+          if (arrivesAfter) {
             blocked = true;
             var marked = callbacksFor(plan, piece.id, chain.id);
             if (!marked.length) {
-              fails.push(piece.name + " needs " + chain.name + ", which arrives at " + place(chain.unlock && chain.unlock.area, chain.unlock && chain.unlock.level) + ", and the piece is not marked as a callback.");
+              fails.push(piece.name + " needs " + chain.name + ", which arrives at " + place(chain.unlock && chain.unlock.area, chain.unlock && chain.unlock.level) + ", after this level, and the piece is not marked as a callback.");
             }
           }
           if (chain.toPlan) return;
@@ -144,16 +144,14 @@
       var title = labelOf(owner.level);
       var here = key(owner.level.area, owner.level.level);
       var named = key(item.area, item.level);
-      if (named <= here) {
-        ownerFail(levels, title, owner.piece.name + " is marked as a callback from " + place(item.area, item.level) + ", which is not a later level.");
-      }
       if (!chain || !chain.unlock) {
         ownerFail(levels, title, owner.piece.name + " callback has no arrival for its chain.");
         return;
       }
       var real = key(chain.unlock.area, chain.unlock.level);
-      if (real !== named) {
-        ownerFail(levels, title, owner.piece.name + " says " + chain.name + " comes from " + place(item.area, item.level) + ", but it arrives at " + place(chain.unlock.area, chain.unlock.level) + ".");
+      if (real <= here) return;
+      if (named !== real) {
+        ownerFail(levels, title, owner.piece.name + " needs " + chain.name + " at " + place(owner.level.area, owner.level.level) + ", but it arrives later at " + place(chain.unlock.area, chain.unlock.level) + ".");
       }
     });
 

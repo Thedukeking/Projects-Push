@@ -11,7 +11,7 @@
     background: #0c0c14;
     color: #f0f0f5;
     min-height: 100dvh;
-    padding: 20px 16px 40px;
+    padding: 20px 16px 72px;
   }
   .wrap { max-width: 1180px; margin: 0 auto; }
   .bar {
@@ -51,14 +51,12 @@
     font-weight: 600;
     margin-bottom: 12px;
   }
-  h2 span {
+  h2 span.sub {
     display: block;
     color: #aaa;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 500;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    margin-bottom: 2px;
+    margin-top: 4px;
   }
   .chart {
     background: #161622;
@@ -137,193 +135,94 @@
     </div>
     <div id="levels">
       <svg class="links" id="links" aria-hidden="true"></svg>
-
-      <section class="level">
-        <div>
-          <h2><span>Level 1</span>Living Room</h2>
-          <div class="chart" id="chart-liv"></div>
-          <p class="cb">Teapot: needs Kitchenware, from the Cupboard in the Kitchen. Vase of Flowers: needs Flowers, from the Seed Tray in the Garden.</p>
-        </div>
-        <div class="side">
-          <div class="sheet">
-            <table>
-              <tr><th>Piece</th><th>Needs</th><th>Generator</th></tr>
-              <tr><td>Sofa</td><td>Stick Bundle (Timber 3) x2, Skein (Yarn 3) x1</td><td>Wood Crate, Yarn Basket</td></tr>
-              <tr><td>Rug</td><td>Skein (Yarn 3) x2</td><td>Yarn Basket</td></tr>
-              <tr><td>Wall Paint</td><td>Blue Paint Tube (Blue Paint 3) x2</td><td>Paint Tin</td></tr>
-              <tr><td>Coffee Table</td><td>Log (Timber 4) x2, Nail (Fixings 1) x1</td><td>Wood Crate</td></tr>
-              <tr><td>Cushions</td><td>Knitted Square (Yarn 4) x2, Button (Buttons 1) x1</td><td>Yarn Basket</td></tr>
-              <tr><td>Painting</td><td>Blue Spray Can (Blue Paint 4) x1, Log (Timber 4) x1</td><td>Paint Tin, Wood Crate</td></tr>
-              <tr><td>Bookcase</td><td>Plank (Timber 5) x2, Screw (Fixings 2) x2</td><td>Wood Crate</td></tr>
-              <tr><td>Lamp</td><td>Fabric Roll (Yarn 5) x1, Paint Palette (Blue Paint 8) x1</td><td>Yarn Basket, Paint Tin</td></tr>
-              <tr><td>Vase of Flowers</td><td>Flowers (tier TBC) x1, Paint Palette (Blue Paint 8) x1</td><td>Seed Tray (later), Paint Tin</td></tr>
-              <tr><td>Teapot</td><td>Kitchenware (tier TBC) x1</td><td>Cupboard (later)</td></tr>
-            </table>
-          </div>
-          <aside class="panel">
-            <h3>Unlocks here</h3>
-            <p>Yarn Basket and Wood Crate, at the start.</p>
-            <p>Paint Tin, in the Level 3 moving box.</p>
-          </aside>
-        </div>
-      </section>
-      <p class="banner">Any 7 of 10 built: Kitchen opens</p>
-
-      <section class="level">
-        <div>
-          <h2><span>Level 2</span>Kitchen</h2>
-          <div class="chart" id="chart-kit"></div>
-          <p class="cb">Herb Box: needs Plants, from the Seed Tray in the Garden.</p>
-        </div>
-        <div class="side">
-          <div class="sheet">
-            <table>
-              <tr><th>Piece</th><th>Needs</th><th>Generator</th></tr>
-              <tr><td>Table</td><td>Plank (Timber 5) x2, Screw (Fixings 2) x1</td><td>Wood Crate</td></tr>
-              <tr><td>Chairs</td><td>Log (Timber 4) x1, Knitted Square (Yarn 4) x2</td><td>Wood Crate, Yarn Basket</td></tr>
-              <tr><td>Curtains</td><td>Fabric Roll (Yarn 5) x2, Spool Of Thread (Buttons 3) x1</td><td>Yarn Basket</td></tr>
-              <tr><td>Dresser</td><td>Plank (Timber 5) x2, Blue Spray Can (Blue Paint 4) x1, Hinge (Fixings 3) x1</td><td>Wood Crate, Paint Tin</td></tr>
-              <tr><td>Wall Paint</td><td>Paint Palette (Blue Paint 8) x2</td><td>Paint Tin</td></tr>
-              <tr><td>Cupboards</td><td>Kitchenware (tier TBC) x2, Bracket (Fixings 4) x1</td><td>Cupboard, Wood Crate</td></tr>
-              <tr><td>Tea Shelf</td><td>Kitchenware (tier TBC) x1, Fabric Roll (Yarn 5) x1</td><td>Cupboard, Yarn Basket</td></tr>
-              <tr><td>Range Cooker</td><td>Kitchenware (tier TBC) x2, Blue Paint Pot (Blue Paint 5) x1</td><td>Cupboard, Paint Tin</td></tr>
-              <tr><td>Fresh Bread</td><td>Baking (tier TBC) x2</td><td>Cupboard</td></tr>
-              <tr><td>Herb Box</td><td>Plants (tier TBC) x2</td><td>Seed Tray (later)</td></tr>
-            </table>
-          </div>
-          <aside class="panel">
-            <h3>Unlocks here</h3>
-            <p id="cupboard">Cupboard, in a moving box when the Kitchen opens.</p>
-          </aside>
-        </div>
-      </section>
-      <p class="banner">Any 8 of 10 built: Bedroom opens</p>
-
-      <section class="level">
-        <div>
-          <h2><span>Level 3</span>Bedroom</h2>
-          <div class="chart" id="chart-bed"></div>
-          <p class="cb">Window Box: needs Flowers, from the Seed Tray in the Garden.</p>
-        </div>
-        <div class="side">
-          <div class="sheet">
-            <table>
-              <tr><th>Piece</th><th>Needs</th><th>Generator</th></tr>
-              <tr><td>Bed</td><td>Plank Stack (Timber 6) x2, Knitted Scarf (Yarn 6) x2, Bracket (Fixings 4) x1</td><td>Wood Crate, Yarn Basket</td></tr>
-              <tr><td>Quilt</td><td>Cushion (Yarn 7) x2, Button Jar (Buttons 4) x1</td><td>Yarn Basket</td></tr>
-              <tr><td>Rug</td><td>Cushion (Yarn 7) x2</td><td>Yarn Basket</td></tr>
-              <tr><td>Muffin's Bed</td><td>Knitted Scarf (Yarn 6) x1, Plank Stack (Timber 6) x1</td><td>Yarn Basket, Wood Crate</td></tr>
-              <tr><td>Bedside Table</td><td>Wooden Crate (Timber 7) x2, Jar Of Screws (Fixings 5) x1</td><td>Wood Crate</td></tr>
-              <tr><td>Bedside Lamp</td><td>Blue Paint Pot (Blue Paint 5) x1, Knitted Scarf (Yarn 6) x1</td><td>Paint Tin, Yarn Basket</td></tr>
-              <tr><td>Wallpaper</td><td>Wallpaper (tier TBC) x2</td><td>Paint Tin</td></tr>
-              <tr><td>Wardrobe</td><td>Wooden Crate (Timber 7) x2, Jar Of Screws (Fixings 5) x1, Blue Paint Roller (Blue Paint 7) x1</td><td>Wood Crate, Paint Tin</td></tr>
-              <tr><td>Mirror</td><td>Blue Paint Roller (Blue Paint 7) x1, Kitchenware (tier TBC) x1</td><td>Paint Tin, Cupboard</td></tr>
-              <tr><td>Window Box</td><td>Flowers (tier TBC) x1, Plank Stack (Timber 6) x1</td><td>Seed Tray (later), Wood Crate</td></tr>
-            </table>
-          </div>
-          <aside class="panel">
-            <h3>Unlocks here</h3>
-            <p>No new generator.</p>
-          </aside>
-        </div>
-      </section>
-      <p class="banner">Any 7 of 10 built: Garden opens</p>
-
-      <section class="level">
-        <div>
-          <h2><span>Level 4</span>Garden</h2>
-          <div class="chart" id="chart-gar"></div>
-          <p class="cb">Reading Hammock: needs Books, from House 2.</p>
-        </div>
-        <div class="side">
-          <div class="sheet">
-            <table>
-              <tr><th>Piece</th><th>Needs</th><th>Generator</th></tr>
-              <tr><td>Path</td><td>Wooden Crate (Timber 7) x2, Jar Of Screws (Fixings 5) x1</td><td>Wood Crate</td></tr>
-              <tr><td>Bench</td><td>Workbench (Timber 8) x1, Cushion (Yarn 7) x1, Blue Paint Roller (Blue Paint 7) x1</td><td>Wood Crate, Yarn Basket, Paint Tin</td></tr>
-              <tr><td>Washing Line</td><td>Blanket (Yarn 8) x2, Kitchenware (tier TBC) x1</td><td>Yarn Basket, Cupboard</td></tr>
-              <tr><td>Flower Bed</td><td>Plants (tier TBC) x2, Flowers (tier TBC) x1</td><td>Seed Tray</td></tr>
-              <tr><td>Veg Patch</td><td>Plants (tier TBC) x2</td><td>Seed Tray</td></tr>
-              <tr><td>Fence Paint</td><td>Blue Paint Bucket (Blue Paint 6) x2</td><td>Paint Tin</td></tr>
-              <tr><td>Rose Arch</td><td>Workbench (Timber 8) x2, Flowers (tier TBC) x1</td><td>Wood Crate, Seed Tray</td></tr>
-              <tr><td>Bird House</td><td>Toolbox (Fixings 6) x1, Blue Paint Bucket (Blue Paint 6) x1, Kitchenware (tier TBC) x1</td><td>Wood Crate, Paint Tin, Cupboard</td></tr>
-              <tr><td>Apple Tree</td><td>Plants (tier TBC) x2</td><td>Seed Tray</td></tr>
-              <tr><td>Reading Hammock</td><td>Books (tier TBC) x1, Blanket (Yarn 8) x1</td><td>House 2 (later), Yarn Basket</td></tr>
-            </table>
-          </div>
-          <aside class="panel">
-            <h3>Unlocks here</h3>
-            <p id="seed">Seed Tray, from Seed Packets dropped by the Wood Crate.</p>
-          </aside>
-        </div>
-      </section>
-      <p class="banner">Any 7 of 10 built: House 2 opens</p>
-
-      <section class="level">
-        <div>
-          <h2><span>Level 5</span>House 2</h2>
-        </div>
-        <div class="side">
-          <aside class="panel">
-            <h3>Unlocks here</h3>
-            <p id="books">Books.</p>
-          </aside>
-        </div>
-      </section>
     </div>
-    <p class="key">Any 7 of 10 (Kitchen 8 of 10) opens the next room, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier rooms at any time. Gold dashed pieces need a material from a later room or house, shown by the dotted line labelled with that material.</p>
+    <p class="key">Any 7 of 10 (Area 1 - Level 2 is 8 of 10) opens the next level, whichever pieces they are. Up to 3 builds open at once, extra builds wait their turn. When a box has no build to show it gets an XP order. A new build always takes the next free box ahead of an XP order. Players can go back to earlier levels at any time. Gold dashed pieces need a material from a later level or Area, shown by the dotted line labelled with that material.</p>
   </div>
+  <script src="/planning/plan-data.js"></script>
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
 
-    const later = "classDef later stroke:#c9a227,stroke-width:2px,stroke-dasharray:5 5";
-    const charts = {
-      liv: `flowchart TD
-        ${later}
-        LIV_SOFA[Sofa] --> LIV_RUG[Rug]
-        LIV_SOFA --> LIV_WALL[Wall Paint]
-        LIV_RUG --> LIV_TABLE[Coffee Table]
-        LIV_RUG --> LIV_CUSH[Cushions]
-        LIV_WALL --> LIV_PAINTING[Painting]
-        LIV_WALL --> LIV_BOOK[Bookcase]
-        LIV_PAINTING --> LIV_LAMP[Lamp]
-        LIV_BOOK --> LIV_VASE[Vase of Flowers]
-        LIV_TABLE --> LIV_TEA[Teapot]
-        class LIV_TEA,LIV_VASE later`,
-      kit: `flowchart TD
-        ${later}
-        KIT_TABLE[Table] --> KIT_CHAIR[Chairs]
-        KIT_CHAIR --> KIT_CURT[Curtains]
-        KIT_CURT --> KIT_DRESS[Dresser]
-        KIT_WALL[Wall Paint] --> KIT_CUP[Cupboards]
-        KIT_CUP --> KIT_SHELF[Tea Shelf]
-        KIT_SHELF --> KIT_RANGE[Range Cooker]
-        KIT_RANGE --> KIT_BREAD[Fresh Bread]
-        KIT_TABLE --> KIT_HERB[Herb Box]
-        class KIT_HERB later`,
-      bed: `flowchart TD
-        ${later}
-        BED_BED[Bed] --> BED_QUILT[Quilt]
-        BED_QUILT --> BED_RUG[Rug]
-        BED_RUG --> BED_MUFFIN[Muffin's Bed]
-        BED_BED --> BED_SIDE[Bedside Table]
-        BED_SIDE --> BED_LAMP[Bedside Lamp]
-        BED_WALL[Wallpaper] --> BED_WARD[Wardrobe]
-        BED_WARD --> BED_MIRROR[Mirror]
-        BED_WALL --> BED_WINDOW[Window Box]
-        class BED_WINDOW later`,
-      gar: `flowchart TD
-        ${later}
-        GAR_PATH[Path] --> GAR_BENCH[Bench]
-        GAR_BENCH --> GAR_WASH[Washing Line]
-        GAR_PATH --> GAR_FLOWER[Flower Bed]
-        GAR_FLOWER --> GAR_VEG[Veg Patch]
-        GAR_VEG --> GAR_APPLE[Apple Tree]
-        GAR_APPLE --> GAR_HAM[Reading Hammock]
-        GAR_FENCE[Fence Paint] --> GAR_ROSE[Rose Arch]
-        GAR_FENCE --> GAR_BIRD[Bird House]
-        class GAR_HAM later`
-    };
+    const plan = window.PLAN;
+    const chains = Object.fromEntries(plan.chains.map((chain) => [chain.id, chain]));
+    const root = document.getElementById("levels");
+
+    function keyOf(area, level) { return area * 100 + level; }
+    function levelTitle(level) {
+      return level.name ? "Area " + level.area + " - Level " + level.level + ": " + level.name : "Area " + level.area;
+    }
+    function laterThan(chain, level) {
+      if (!chain.unlock) return false;
+      return keyOf(chain.unlock.area, chain.unlock.level) > keyOf(level.area, level.level);
+    }
+    function needText(need) {
+      const chain = chains[need.chainId];
+      if (!chain || chain.toPlan || need.tier == null) return chain.name + " (tier TBC) x" + need.count;
+      return chain.tiers[need.tier - 1] + " (" + chain.name + " " + need.tier + ") x" + need.count;
+    }
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    const charts = {};
+    plan.levels.forEach((level, index) => {
+      const section = el("section", "level");
+      const left = document.createElement("div");
+      const title = el("h2", "", levelTitle(level));
+      if (level.subtitle) title.appendChild(el("span", "sub", level.subtitle));
+      left.appendChild(title);
+      if (level.pieces.length) {
+        const chart = el("div", "chart");
+        chart.id = "chart-" + level.chart;
+        left.appendChild(chart);
+        const notes = plan.callbacks.filter((item) => level.pieces.some((piece) => piece.id === item.pieceId));
+        if (notes.length) left.appendChild(el("p", "cb", notes.map((item) => item.note).join(" ")));
+        const names = Object.fromEntries(level.pieces.map((piece) => [piece.id, piece.name]));
+        const lines = level.links.map((link) => "        " + link[0] + "[" + names[link[0]] + "] --> " + link[1] + "[" + names[link[1]] + "]");
+        const marked = plan.callbacks.map((item) => item.pieceId).filter((id) => names[id]);
+        charts[level.chart] = "flowchart TD\n        classDef later stroke:#c9a227,stroke-width:2px,stroke-dasharray:5 5\n" + lines.join("\n") + (marked.length ? "\n        class " + marked.join(",") + " later" : "");
+      }
+      const side = el("div", "side");
+      if (level.pieces.length) {
+        const sheet = el("div", "sheet");
+        const table = document.createElement("table");
+        table.innerHTML = "<tr><th>Piece</th><th>Needs</th><th>Generator</th></tr>";
+        level.pieces.forEach((piece) => {
+          const gens = [];
+          piece.needs.forEach((need) => {
+            const chain = chains[need.chainId];
+            const label = chain.generator + (laterThan(chain, level) ? " (later)" : "");
+            if (!gens.includes(label)) gens.push(label);
+          });
+          const row = document.createElement("tr");
+          [piece.name, piece.needs.map(needText).join(", "), gens.join(", ")].forEach((text) => {
+            row.appendChild(el("td", "", text));
+          });
+          table.appendChild(row);
+        });
+        sheet.appendChild(table);
+        side.appendChild(sheet);
+      }
+      const panel = el("aside", "panel");
+      panel.appendChild(el("h3", "", "Unlocks here"));
+      level.unlocks.forEach((item) => {
+        const p = el("p", "", item.text);
+        if (item.id) p.id = item.id;
+        panel.appendChild(p);
+      });
+      side.appendChild(panel);
+      section.appendChild(left);
+      section.appendChild(side);
+      root.appendChild(section);
+      const next = plan.levels[index + 1];
+      if (!next) return;
+      const banner = next.area !== level.area
+        ? "Area " + level.area + " complete: Area " + next.area + " opens"
+        : "Any " + level.threshold + " of 10 built: Area " + next.area + " - Level " + next.level + " opens";
+      root.appendChild(el("p", "banner", banner));
+    });
 
     mermaid.initialize({
       startOnLoad: false,
@@ -340,21 +239,14 @@
     });
 
     for (const [id, src] of Object.entries(charts)) {
-      const { svg } = await mermaid.render("mmd-" + id, src);
-      document.getElementById("chart-" + id).innerHTML = svg;
+      const { svg: drawn } = await mermaid.render("mmd-" + id, src);
+      document.getElementById("chart-" + id).innerHTML = drawn;
     }
 
-    const root = document.getElementById("levels");
     const svg = document.getElementById("links");
     const ns = "http://www.w3.org/2000/svg";
     const phone = window.matchMedia("(max-width: 720px)");
-    const calls = [
-      ["cupboard", "LIV_TEA", "Kitchenware", 0.42],
-      ["seed", "LIV_VASE", "Flowers", 0.32],
-      ["seed", "KIT_HERB", "Plants", 0.58],
-      ["seed", "BED_WINDOW", "Flowers", 0.46],
-      ["books", "GAR_HAM", "Books", 0.5]
-    ];
+    const calls = plan.callbacks.map((item, index) => [item.fromId, item.pieceId, item.label, 0.34 + (index % 3) * 0.08]);
 
     function piece(id) {
       return document.querySelector('g.node[id*="' + id + '"]');

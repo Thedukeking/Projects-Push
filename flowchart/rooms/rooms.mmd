@@ -1,5 +1,5 @@
 flowchart TD
-  classDef extra stroke-dasharray: 5 5,stroke:#c9a227
+  classDef later stroke:#c9a227,stroke-width:2px,stroke-dasharray:5 5
   subgraph LIVR[Living Room - Opens next at 7/10]
     LIV_SOFA[Sofa] --> LIV_RUG[Rug]
     LIV_SOFA --> LIV_WALL[Wall Paint]
@@ -7,9 +7,9 @@ flowchart TD
     LIV_RUG --> LIV_CUSH[Cushions]
     LIV_WALL --> LIV_PAINTING[Painting]
     LIV_WALL --> LIV_BOOK[Bookcase]
-    LIV_PAINTING -.-> LIV_LAMP[Lamp]
-    LIV_BOOK -.-> LIV_VASE[Vase of Flowers]
-    LIV_TABLE -.-> LIV_TEA[Teapot]
+    LIV_PAINTING --> LIV_LAMP[Lamp]
+    LIV_BOOK --> LIV_VASE[Vase of Flowers]
+    LIV_TABLE --> LIV_TEA[Teapot]
   end
   subgraph KITR[Kitchen - Opens next at 8/10]
     KIT_TABLE[Table] --> KIT_CHAIR[Chairs]
@@ -18,18 +18,18 @@ flowchart TD
     KIT_WALL[Wall Paint - Cupboard] --> KIT_CUP[Cupboards]
     KIT_CUP --> KIT_SHELF[Tea Shelf]
     KIT_SHELF --> KIT_RANGE[Range Cooker]
-    KIT_RANGE -.-> KIT_BREAD[Fresh Bread]
-    KIT_TABLE -.-> KIT_HERB[Herb Box]
+    KIT_RANGE --> KIT_BREAD[Fresh Bread]
+    KIT_TABLE --> KIT_HERB[Herb Box]
   end
   subgraph BEDR[Bedroom - Opens next at 7/10]
     BED_BED[Bed] --> BED_QUILT[Quilt]
     BED_QUILT --> BED_RUG[Rug]
     BED_RUG --> BED_MUFFIN[Muffin's Bed]
     BED_BED --> BED_SIDE[Bedside Table]
-    BED_SIDE -.-> BED_LAMP[Bedside Lamp]
+    BED_SIDE --> BED_LAMP[Bedside Lamp]
     BED_WALL[Wallpaper] --> BED_WARD[Wardrobe]
-    BED_WARD -.-> BED_MIRROR[Mirror]
-    BED_WALL -.-> BED_WINDOW[Window Box]
+    BED_WARD --> BED_MIRROR[Mirror]
+    BED_WALL --> BED_WINDOW[Window Box]
   end
   subgraph GARR[Garden - Opens next at 7/10]
     GAR_PATH[Path] --> GAR_BENCH[Bench]
@@ -37,14 +37,16 @@ flowchart TD
     GAR_PATH --> GAR_FLOWER[Flower Bed - Seed Tray]
     GAR_FLOWER --> GAR_VEG[Veg Patch]
     GAR_FENCE[Fence Paint] --> GAR_ROSE[Rose Arch - Seed Tray]
-    GAR_FENCE -.-> GAR_BIRD[Bird House]
-    GAR_VEG -.-> GAR_APPLE[Apple Tree]
-    GAR_APPLE -.-> GAR_HAM[Reading Hammock - needs Books]
+    GAR_FENCE --> GAR_BIRD[Bird House]
+    GAR_VEG --> GAR_APPLE[Apple Tree]
+    GAR_APPLE --> GAR_HAM[Reading Hammock - needs Books]
   end
   H2[House 2]
   LIVR ==>|"Any 7 of 10 built: Kitchen opens"| KITR
   KITR ==>|"Any 8 of 10 built: Bedroom opens"| BEDR
   BEDR ==>|"Any 7 of 10 built: Garden opens"| GARR
   GARR ==>|"Any 7 of 10 built: House 2 opens"| H2
+  KITR -. Kitchenware .-> LIV_TEA
+  GARR -. Flowers .-> LIV_VASE
   H2 -. Books .-> GAR_HAM
-  class LIV_LAMP,LIV_VASE,LIV_TEA,KIT_BREAD,KIT_HERB,BED_LAMP,BED_MIRROR,BED_WINDOW,GAR_BIRD,GAR_APPLE,GAR_HAM extra
+  class LIV_TEA,LIV_VASE,GAR_HAM later

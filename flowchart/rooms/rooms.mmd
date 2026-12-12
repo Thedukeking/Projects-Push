@@ -1,6 +1,5 @@
 flowchart TD
   classDef extra stroke-dasharray: 5 5,stroke:#c9a227
-  classDef gate fill:#2e5c3a,stroke:#7fd18f
   subgraph LIVR[Living Room - Opens next at 7/10]
     LIV_SOFA[Sofa] --> LIV_RUG[Rug]
     LIV_SOFA --> LIV_WALL[Wall Paint]
@@ -43,17 +42,9 @@ flowchart TD
     GAR_APPLE -.-> GAR_HAM[Reading Hammock - needs Books]
   end
   H2[House 2]
-  LIV_BOOK ==>|"Living Room 7/10: Kitchen opens"| KIT_TABLE
-  LIV_BOOK ==>|"Living Room 7/10: Kitchen opens"| KIT_WALL
-  KIT_RANGE ==>|"Kitchen 8/10: Bedroom opens"| BED_BED
-  KIT_RANGE ==>|"Kitchen 8/10: Bedroom opens"| BED_WALL
-  BED_MUFFIN ==>|"Bedroom 7/10: Garden opens"| GAR_PATH
-  BED_MUFFIN ==>|"Bedroom 7/10: Garden opens"| GAR_FENCE
-  GAR_VEG ==>|"Garden 7/10: House 2 opens"| H2
-  KIT_CUP -. Kitchenware .-> LIV_TEA
-  GAR_FLOWER -. Flowers .-> LIV_VASE
-  GAR_VEG -. Plants .-> KIT_HERB
-  GAR_FLOWER -. Flowers .-> BED_WINDOW
+  LIVR ==>|"Any 7 of 10 built: Kitchen opens"| KITR
+  KITR ==>|"Any 8 of 10 built: Bedroom opens"| BEDR
+  BEDR ==>|"Any 7 of 10 built: Garden opens"| GARR
+  GARR ==>|"Any 7 of 10 built: House 2 opens"| H2
   H2 -. Books .-> GAR_HAM
   class LIV_LAMP,LIV_VASE,LIV_TEA,KIT_BREAD,KIT_HERB,BED_LAMP,BED_MIRROR,BED_WINDOW,GAR_BIRD,GAR_APPLE,GAR_HAM extra
-  class LIV_BOOK,KIT_RANGE,BED_MUFFIN,GAR_VEG gate

@@ -154,6 +154,8 @@ export const SETTINGS = {
 
   // Weekly Challenge is off for now. Flip this to bring the menu entry back.
   weeklyEnabled: false,
+  // Daily Build and its Christmas chains are switched off. Code and art stay in place.
+  dailyEnabled: false,
 
   daily: {
     cols: 7,
@@ -204,38 +206,38 @@ export const SETTINGS = {
     living: {
       name: "Living Room",
       wallFinish: "paint",
-      paintUnlockItem: "picture",
+      paintUnlockItem: "wall",
+      layered: true,
+      buildTarget: 7,
+      layers: {sofa: [52, 417, 505, 257], sofa_cushions_muffin: [52, 417, 505, 257], rug: [0, 618, 630, 406], rug_table: [0, 574, 630, 450], rug_table_teapot: [0, 547, 630, 477], bookcase: [461, 202, 167, 402], bookcase_vase: [461, 150, 167, 454], painting: [76, 209, 92, 100], lamp: [15, 300, 103, 296]},
       paintUnlockStage: 1,
       // Room 1 taster. Under Construction is free. Costs are Getting There, Almost Finished, Perfect.
       // Hammers only are tuned here. Board orders, paw return and coin chances stay as they are.
       // Sofa 45, Side Table 65, Bookshelf 90, Rug 85, Pet Bed 110, Picture 80, Curtains 95, Wall 125. Total 695.
+      // Area 1 Level 1. One painted look per piece, stacked over the backdrop.
+      // Build steps list the pieces each one needs. Callback pieces wait for later rooms.
       items: [
-        // Test for now, while the Living Room is being replanned: pieces marked hidden stay in the room
-        // but give no board orders. Remove the flag to bring their orders back.
-        { id: "sofa", name: "2 Seater Sofa", art: "sofa", chain: "yarn", pile: "build_pile_wood", anchor: "sofa", unlockAfter: "",
-          slot: { type: "sofa", size: "2 Seater" },
-          costs: [{ hammers: 10 }, { hammers: 15, tier: 3 }, { hammers: 20, tier: 4 }] },
-        { id: "sidetable", name: "Small Side Table", art: "sidetable", chain: "sticks", pile: "build_pile_wood", anchor: "sidetable", unlockAfter: "",
-          slot: { type: "table", size: "Small" },
-          costs: [{ hammers: 15 }, { hammers: 20, tier: 3 }, { hammers: 30, tier: 4 }] },
-        { id: "bookshelf", name: "Medium Bookcase", art: "bookshelf", chain: "sticks", pile: "build_pile_wood", anchor: "bookshelf", unlockAfter: "",
-          slot: { type: "bookcase", size: "Medium" },
-          costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 40, tier: 5 }] },
-        { id: "rug", hidden: true, name: "Small Round Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
-          slot: { type: "rug", size: "Small" },
-          costs: [{ hammers: 20 }, { hammers: 25, tier: 4 }, { hammers: 40, tier: 5 }] },
-        { id: "petbed", hidden: true, name: "Small Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
-          slot: { type: "petbed", size: "Small" },
-          costs: [{ hammers: 25 }, { hammers: 35, tier: 4 }, { hammers: 50, tier: 5 }] },
-        { id: "picture", hidden: true, name: "Small Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
-          slot: { type: "picture", size: "Small" },
-          costs: [{ hammers: 15 }, { hammers: 25, tier: 3 }, { hammers: 40, tier: 4 }] },
-        { id: "curtains", hidden: true, name: "Small Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
-          slot: { type: "curtains", size: "Small" },
-          costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 45, tier: 5 }] },
-        { id: "wall", hidden: true, name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
-          slot: { type: "wall", size: "Back" },
-          costs: [{ hammers: 25 }, { hammers: 40, tier: 4 }, { hammers: 60, tier: 5 }] },
+        { id: "sofa", name: "Sofa", art: "lr/sofa", chain: "sticks", pile: "build_pile_wood", anchor: "sofa", unlockAfter: "",
+          costs: [{ items: [{ chain: "sticks", tier: 3 }] }, { items: [{ chain: "sticks", tier: 3 }, { chain: "buttons", tier: 1 }] }, { items: [{ chain: "yarn", tier: 3 }] }] },
+        { id: "rug", name: "Rug", art: "lr/rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "sofa",
+          costs: [{ items: [] }, { items: [{ chain: "yarn", tier: 3 }] }, { items: [{ chain: "yarn", tier: 3 }] }] },
+        { id: "wall", name: "Wall Paint", art: "lr/bg_painted", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "sofa",
+          costs: [{ items: [] }, { items: [{ chain: "paint", tier: 3 }] }, { items: [{ chain: "paint", tier: 3 }] }] },
+        { id: "lamp", name: "Lamp", art: "lr/lamp", chain: "yarn", pile: "build_pile_fabric", anchor: "lamp", unlockAfter: "sofa",
+          costs: [{ items: [] }, { items: [{ chain: "paint", tier: 4 }] }, { items: [{ chain: "yarn", tier: 5 }] }] },
+        { id: "table", name: "Coffee Table", art: "lr/rug_table", chain: "sticks", pile: "build_pile_wood", anchor: "table", unlockAfter: "rug",
+          costs: [{ items: [{ chain: "fixings", tier: 1 }] }, { items: [{ chain: "sticks", tier: 4 }] }, { items: [{ chain: "sticks", tier: 4 }] }] },
+        { id: "cushions", name: "Cushions", art: "lr/sofa_cushions_muffin", chain: "yarn", pile: "build_pile_fabric", anchor: "cushions", unlockAfter: "rug",
+          costs: [{ items: [{ chain: "buttons", tier: 1 }] }, { items: [{ chain: "yarn", tier: 4 }] }, { items: [{ chain: "yarn", tier: 4 }] }] },
+        { id: "painting", name: "Painting", art: "lr/painting", chain: "paint", pile: "build_frame_empty", anchor: "painting", unlockAfter: "wall",
+          costs: [{ items: [] }, { items: [{ chain: "paint", tier: 4 }] }, { items: [{ chain: "sticks", tier: 4 }] }] },
+        { id: "bookcase", name: "Bookcase", art: "lr/bookcase", chain: "sticks", pile: "build_pile_wood", anchor: "bookcase", unlockAfter: "wall",
+          costs: [{ items: [{ chain: "fixings", tier: 2 }] }, { items: [{ chain: "fixings", tier: 2 }, { chain: "sticks", tier: 5 }] }, { items: [{ chain: "sticks", tier: 6 }] }] },
+        // Callbacks: these need pieces from later rooms, so they stay closed for now.
+        { id: "vase", name: "Vase of Flowers", art: "lr/bookcase_vase", chain: "paint", pile: "build_frame_empty", anchor: "vase", unlockAfter: "bookcase", callback: "Needs Flowers from the Seed Tray. That opens in a later room.",
+          costs: [] },
+        { id: "teapot", name: "Teapot", art: "lr/rug_table_teapot", chain: "sticks", pile: "build_pile_wood", anchor: "teapot", unlockAfter: "table", callback: "Needs Kitchenware from the Kitchen Cupboard. That opens in the Kitchen.",
+          costs: [] },
       ],
     },
   },
@@ -404,6 +406,16 @@ export const STAGE_KEYS = ["pile", "getting", "almost", "perfect"];
 
 export function roomItems() {
   return SETTINGS.rooms.living.items;
+}
+
+export function costItems(item, cost) {
+  if (!cost) return [];
+  if (Array.isArray(cost.items)) return cost.items;
+  return cost.tier && item ? [{ chain: item.chain, tier: cost.tier }] : [];
+}
+
+export function builtCount(stages) {
+  return roomItems().filter((item) => (stages[item.id] ?? 0) >= 3).length;
 }
 
 export function itemById(id) {

@@ -212,7 +212,7 @@ function askTier(state, chain, lo, hi) {
 export function makeTimedOrder(state, slot) {
   const who = (state.cast && state.cast[slot] && state.cast[slot].id) || (slot === 0 ? "ink" : "muffin");
   const chains = ["yarn", "sticks"];
-  if ((state.stages.picture || 0) >= 1) chains.push("paint");
+  if ((state.stages.wall || 0) >= 3) chains.push("paint");
   const big = Math.random() < SETTINGS.orders.bigChance;
   const chain = chains[Math.floor(Math.random() * chains.length)];
   const items = [];

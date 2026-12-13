@@ -51,7 +51,6 @@ export const Assets = {
   iconStyle: "img/ui/icon_style.webp",
   iconCamera: "img/ui/icon_camera.webp",
   iconMap: "img/ui/icon_map.webp",
-  giftBasket: "img/ui/gift_basket.webp",
   outline(kind) {
     return `img/ui/outline_${kind}.webp`;
   },
@@ -132,16 +131,6 @@ export function artAttrs(path) {
   return `src="${path}" data-fallback="${ph.src}"${filter} onerror="if(!this.dataset.fell&&this.dataset.fallback){this.dataset.fell='1';if(this.dataset.fallbackFilter)this.style.filter=this.dataset.fallbackFilter;this.src=this.dataset.fallback;}"`;
 }
 
-export function pilePath(item) {
-  return roomFile(item.pile);
-}
-
-export function stagePath(item, stage) {
-  if (stage === 1) return roomFile(`${item.art}_getting`);
-  if (stage === 2) return roomFile(`${item.art}_almost`);
-  return "";
-}
-
 export function stylePath(item, styleKey) {
   const raw = styleKey || "cosy";
   if (item.art === "wall" && raw.includes(":")) {
@@ -151,28 +140,6 @@ export function stylePath(item, styleKey) {
   }
   const name = raw.split(":").pop();
   return roomFile(`${item.art}_style_${name}`);
-}
-
-const FESTIVE = {
-  tree: "img/room/room_xmas_tree.webp",
-  wreath: "img/room/room_xmas_wreath.webp",
-  "festive-rug": "img/room/room_xmas_rug.webp",
-  "xmas-bed": "img/room/room_xmas_petbed.webp",
-};
-
-export function piecePath(item, stage, styleKey) {
-  if (stage == null) return "";
-  if (String(styleKey || "").startsWith("reward:")) {
-    const id = String(styleKey).slice(7);
-    return FESTIVE[id] || stylePath(item, "cosy");
-  }
-  if (stage === 0) return pilePath(item);
-  if (stage === 1 || stage === 2) return stagePath(item, stage);
-  return stylePath(item, styleKey || "cosy");
-}
-
-export function outlinePath(item) {
-  return stylePath(item, item.id === "wall" ? "paint:cosy" : "cosy");
 }
 
 export function applyAssetVars() {

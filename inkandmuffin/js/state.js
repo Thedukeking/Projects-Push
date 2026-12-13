@@ -1,5 +1,5 @@
 import {
-  SETTINGS, STAGE_NAMES, baseCount, builtCount, chainMax, chainName, costItems, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
+  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 import {
   migrateCell, migrateDiscovered, shiftTier, ensureBaskets, coverFreshRows,
@@ -37,38 +37,16 @@ function takeCoins(state, price) {
 const STEPS = [
   { id: "intro", screen: "room", say: "This is your Living Room. It's a little plain right now, so let's brighten it up!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
   { id: "sofa-tap", item: "sofa", screen: "room", say: "Let's start with a sofa! Tap the hammer on the Sofa.", hl: "disc-sofa", expect: "open:sofa" },
-  { id: "sofa-style", item: "sofa", screen: "room", say: "Here's the sofa we'll build. Tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan. Each step needs pieces from the board.", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
-  { id: "sofa-play", screen: "room", say: "You can earn those pieces on the board. Let's head there.", hl: "go-board", expect: "go:board" },
-  { id: "board-intro", screen: "board", say: "This is the play board.", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
-  { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket:yarn" },
+  { id: "sofa-order", item: "sofa", screen: "board", say: "This is what the Sofa needs. Tap Let's Go to add it to your orders.", hl: "piece-go", expect: "piece-order-go", lit: true },
+  { id: "board-intro", screen: "board", say: "This is the play board. The Sofa order is up top.", hl: "order-0", btn: "Next", expect: "tutor-next" },
+  { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket-tap" },
   { id: "paws", screen: "board", say: "Paws pay for pieces.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
-  { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "merge", screen: "board", say: "Drag one piece onto the other.", hls: ["pair-yarn-1"], expect: "merge:yarn" },
-  { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over to fill the order!", hls: ["order-0", "yarn-ball"], expect: "deliver:0" },
-  { id: "basket3", screen: "board", say: "Tap the Yarn Basket once more.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over to fill the order!", hls: ["order-1", "yarn-tuft"], expect: "deliver:1" },
+  { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket-tap" },
+  { id: "merge-tip", screen: "board", say: "Drag two matching pieces together to make a bigger one.", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
   { id: "free-web", screen: "board", say: "Drag this Yarn Tuft onto the Dust Bunny. That removes the Dust Bunny!", hls: ["tuft-web", "tuft-loose"], expect: "web" },
   { id: "store", screen: "board", say: "This is your Storage! Drag a piece into it to save for later.", hls: ["storage", "store-piece"], expect: "store" },
   { id: "recycle", screen: "board", say: "Recycle clears a spare. Drag a piece onto it.", hls: ["recycle", "recycle-piece"], expect: "recycle" },
-  { id: "back", screen: "board", say: "You've got the hang of the board! Let's go Back To Build!", hls: ["back-room"], expect: "go:room" },
-  { id: "sofa-gift", item: "sofa", screen: "room", say: "Here's a gift with everything the sofa needs!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
-  { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start!", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
-  { id: "sofa-done", screen: "room", say: "Lovely sofa! Next, let's give the walls a fresh coat of paint.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
-  { id: "wall-tap", item: "wall", screen: "room", say: "Tap the hammer on the Wall Paint.", hl: "disc-wall", expect: "open:wall" },
-  { id: "wall-style", item: "wall", screen: "room", say: "Here's the paint for the walls. Tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "wall-plan", item: "wall", screen: "room", say: "This is your Build Plan. Tap Build to start painting.", hl: "plan-top", planTop: true, expect: "ask-build-step", lit: true },
-  { id: "wg1y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "wall-cheer", screen: "room", say: "Well done! The walls are looking better already.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
-  { id: "wall-gift", item: "wall", screen: "room", say: "Let's finish the walls! Here's a gift with everything you need.", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
-  { id: "wg2", item: "wall", screen: "room", say: "Tap Build to keep going!", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "wg3", item: "wall", screen: "room", say: "One more step to finish! Tap Build.", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "walls-done", screen: "room", say: "The walls are painted! The Rug and the Lamp are ready to build too.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
-  { id: "free", screen: "room", say: "The house is now yours! Build it up as you like.", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
+  { id: "free", screen: "board", say: "Fill the Sofa order to build it. The house is yours!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
 ];
 
 const SHOP = [
@@ -149,32 +127,6 @@ function boxLootMap() {
   return loot;
 }
 
-function tutorialYarnOrder() {
-  return {
-    id: "tut-yarn",
-    who: "ink",
-    items: [{ chain: "yarn", tier: 2, got: false }],
-    hammers: SETTINGS.tutorial.firstOrderHammers,
-    paws: 0,
-    coins: 0,
-    tutorial: true,
-  };
-}
-
-function tutorialStickOrder() {
-  const tier = 2;
-  const base = baseCount(tier);
-  return {
-    id: "tut-stick",
-    who: "muffin",
-    items: [{ chain: "sticks", tier, got: false }],
-    hammers: SETTINGS.hammersPerBase * base,
-    paws: Math.floor(base / SETTINGS.orders.pawsBackPerBase),
-    coins: 0,
-    tutorial: true,
-  };
-}
-
 function starterBoard() {
   if (SETTINGS.tutorial.enabled) {
     const board = Array(SETTINGS.board.cols * SETTINGS.board.rows).fill(null);
@@ -202,7 +154,7 @@ function freshDaily(now = Date.now()) {
 export function freshState() {
   return {
     v: 4,
-    roomV: 2,
+    roomV: 3,
     paws: SETTINGS.paw.cap,
     jar: 0,
     hammers: 0,
@@ -227,11 +179,11 @@ export function freshState() {
     boxes: boxIndexes(),
     boxLoot: boxLootMap(),
     storage: Array(SETTINGS.storageSlots).fill(null),
-    orders: SETTINGS.tutorial.enabled ? [tutorialYarnOrder(), null] : [null, null],
+    orders: [],
     daily: freshDaily(),
     seen: { room: !SETTINGS.tutorial.enabled, board: !SETTINGS.tutorial.enabled, house: !SETTINGS.tutorial.enabled, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
-    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 9 },
+    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 10 },
     level: 1,
     xp: 0,
     boardSkin: "classic",
@@ -270,10 +222,17 @@ function sanitize(raw) {
   const state = { ...base, ...raw };
   state.stages = { ...base.stages, ...raw.stages };
   // The Living Room was rebuilt with new pieces. Older saves start the room again.
-  if (raw.roomV !== 2) {
-    state.stages = blankStages();
-    state.chosen = {};
-    state.roomV = 2;
+  // Build steps were taken out: a piece is either built or not. Old part-built pieces start again.
+  if (raw.roomV !== 3) {
+    if (raw.roomV !== 2) {
+      state.stages = blankStages();
+      state.chosen = {};
+    }
+    for (const id of Object.keys(state.stages)) {
+      if (state.stages[id] != null && state.stages[id] < 3) state.stages[id] = null;
+    }
+    state.orders = (Array.isArray(raw.orders) ? raw.orders : []).filter((order) => order && order.room);
+    state.roomV = 3;
   }
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
   state.ownedStyles = { ...base.ownedStyles, ...(raw.ownedStyles || {}) };
@@ -355,78 +314,18 @@ function sanitize(raw) {
   if (!state.introDone && state.screen !== "intro") {
     state.screen = "home";
   } else if (state.introDone && !state.tutorial.done) {
-    const script = state.tutorial.script || 0;
-    if (script < 5) {
+    // The tutorial was rewritten for room orders. An unfinished older one starts again.
+    if ((state.tutorial.script || 0) < 10) {
       state.tutorial.step = 0;
-      state.tutorial.script = 6;
-      state.screen = "room";
+      state.tutorial.script = 10;
       state.modal = null;
       state.repairId = null;
-      if ((state.stages.wall ?? 0) < 3) state.stages.wall = null;
-      if ((state.stages.sofa ?? 0) < 3) state.stages.sofa = null;
-    } else if (script === 5) {
-      let at = state.tutorial.step || 0;
-      if (at === 25 || at === 26) at = 25;
-      else if (at === 34 || at === 35) at = 32;
-      else if (at > 35) at = at - 1;
-      else if (at > 26) at = at - 2;
-      state.tutorial.step = at;
-      state.tutorial.script = 6;
-    }
-    if ((state.tutorial.script || 0) === 6) {
-      const at = state.tutorial.step || 0;
-      let next = at;
-      if (at <= 24) next = at;
-      else if (at <= 26) next = 25;
-      else if (at === 27) next = 27;
-      else if (at === 28) next = 28;
-      else if (at === 29) next = 30;
-      else if (at === 30) next = 31;
-      else if (at === 31) next = 32;
-      else if (at === 32 || at === 33) next = 33;
-      else if (at === 34) next = 35;
-      else next = 37;
-      state.tutorial.step = next;
-      state.tutorial.script = 7;
     }
     state.tutorial.step = Math.min(state.tutorial.step || 0, STEPS.length - 1);
     const step = STEPS[state.tutorial.step] || STEPS[0];
     state.screen = step.screen;
-    const resumed = STEPS[state.tutorial.step] || STEPS[0];
-    if (resumed.expect === "ask-build-step" || resumed.expect === "spend-yes" || resumed.expect === "ask-build" || resumed.expect === "choose-style") {
-      const id = resumed.item || "sofa";
-      state.repairId = id;
-      const item = itemById(id);
-      const stage = state.stages[id];
-      const cost = item && stage != null ? item.costs[stage] : null;
-      if (resumed.expect === "spend-yes" && cost) {
-        state.pending = { kind: "build" };
-        state.modal = { type: "spend", title: item.name, itemId: id, cost };
-      } else if (resumed.expect === "ask-build") {
-        state.modal = { type: "build-ask", itemId: id };
-      } else if (resumed.expect === "choose-style") {
-        state.modal = { type: "build-styles", itemId: id };
-      } else if (stage != null && stage < 3) {
-        state.modal = { type: "build", itemId: id };
-      }
-    }
+    if (step.expect === "piece-order-go") state.modal = { type: "piece-order", itemId: step.item || "sofa" };
     prepareStep(state);
-  }
-  // New sofa-first tutorial. An unfinished older tutorial starts again from the top.
-  if (state.tutorial && !state.tutorial.done && (state.tutorial.script || 0) < 9) {
-    state.tutorial.step = 0;
-    state.tutorial.script = 9;
-    state.screen = "room";
-    state.modal = null;
-    state.repairId = null;
-    state.stages.wall = null;
-    state.stages.sofa = null;
-  }
-  // The style lesson steps were taken out. Move older saves past them.
-  if (state.tutorial && !state.tutorial.done && (state.tutorial.script || 0) === 7) {
-    const at = state.tutorial.step || 0;
-    if (at >= 33) state.tutorial.step = at <= 36 ? 33 : at - 4;
-    state.tutorial.script = 8;
   }
   if (!SETTINGS.dailyEnabled && state.screen === "daybuild") state.screen = "home";
   rollDaily(state);
@@ -456,34 +355,14 @@ export function countItem(state, chain, tier) {
   return n;
 }
 
-export function canRepair(state, id) {
-  const item = itemById(id);
-  if (!item || !unlocked(state, id)) return false;
-  const stage = state.stages[id];
-  if (item.callback || stage == null || stage >= 3) return false;
-  const cost = item.costs[stage];
-  if (!cost) return false;
-  const want = {};
-  for (const need of costItems(item, cost)) {
-    const key = need.chain + ":" + need.tier;
-    want[key] = (want[key] || 0) + 1;
-    if (countItem(state, need.chain, need.tier) < want[key]) return false;
-  }
-  return true;
-}
-
 export function discKind(state, id) {
-  const stage = state.stages[id];
-  if (state.styleMode) return stage >= 3 ? "style" : "none";
-  if (stage >= 3) return "none";
-  if (!unlocked(state, id)) return "none";
-  if (itemById(id)?.callback) return "grey";
-  if (stage == null) return "gold";
-  return canRepair(state, id) ? "gold" : "grey";
+  const item = itemById(id);
+  if (!item || (state.stages[id] ?? 0) >= 3 || !unlocked(state, id)) return "none";
+  return item.callback ? "grey" : "gold";
 }
 
 export function progressCount(state) {
-  return roomItems().reduce((sum, item) => sum + (state.stages[item.id] || 0), 0);
+  return builtCount(state.stages);
 }
 
 export function recycleGain(item) {
@@ -574,19 +453,13 @@ function isAllowed(state, action) {
     if (state.weeklyTut === 4 && state.screen === "daily") return false;
     if (state.screen === "settings" || (state.modal && state.modal.type === "confirm")) return true;
     if (!exp || state.tutorial.done) return true;
-    if (exp === "sofa-done") return false;
-    if (exp === "style-close") return true;
-    if (["choose-style", "ask-build-step", "spend-yes", "claim-gift"].includes(exp)) return false;
+    if (exp === "piece-order-go") return false;
     return true;
   }
   if (state.screen === "settings" && action === "go:home") return true;
   if (!exp) return true;
   if (action === "drop" && ["merge:yarn", "merge:sticks", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
-  if (exp === "spend-yes" && (action === "ask-build-step" || action === "ask-repair")) return true;
-  if (exp === "choose-style" && (action === "choose-style" || action.startsWith("pick:"))) return true;
-  if (exp === "sofa-done" && (action === "ask-build-step" || action === "spend-yes")) return true;
-  if (exp === "style-close" && (action === "dismiss" || action.startsWith("apply-style:"))) return true;
-  if (exp === "apply-style" && action.startsWith("apply-style:")) return true;
+  if (exp === "basket-tap") return action.startsWith("cell-tap:");
   if (exp === "shop-skip") return action === "shop-skip" || action === "ask-buy:pawpack" || action === "spend-yes";
   if (exp === "shop-done") return action === "shop-done" || action === "tab:furniture";
   if (exp === "weekly-next") return action === "weekly-next";
@@ -600,9 +473,7 @@ function matchesExpect(exp, action, arg, effects) {
   if (!exp) return false;
   if (exp === action) return true;
   if (action === "drop" && dropTag(arg, effects) === exp) return true;
-  if (exp === "apply-style" && action.startsWith("apply-style:")) return true;
-  if (exp === "choose-style" && action === "choose-style") return true;
-  if (exp === "style-close" && action === "dismiss") return true;
+  if (exp === "basket-tap" && action.startsWith("cell-tap:")) return (effects || []).some((fx) => fx && fx.spawn != null);
   return false;
 }
 
@@ -856,44 +727,52 @@ function openOrderPieces(state) {
   return roomItems().filter((item) => !item.hidden && !item.callback && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
 }
 
-function pieceOrder(state, slot, piece) {
-  const order = makeOrder(state, slot);
-  if (piece) order.piece = piece;
-  else delete order.piece;
-  return order;
+function roomOrder(state, item, slot) {
+  const items = itemNeeds(item).map((need) => ({ chain: need.chain, tier: need.tier, got: false }));
+  const paws = items.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
+  return {
+    id: `${Date.now().toString(36)}-${item.id}`,
+    who: orderWho(state, slot),
+    items,
+    hammers: 0,
+    paws,
+    coins: SETTINGS.orders.pieceCoins,
+    piece: item.id,
+    room: true,
+  };
 }
 
-// Line the main board orders up with the open pieces, keeping each order with its own piece.
-// Orders from older saves have no piece yet, so they are handed to the open pieces in turn.
-// With no open pieces left, one plain random order stays so the board never empties.
+function basketFor(chain) {
+  return Object.keys(SETTINGS.basketChains).find((id) => !SETTINGS.daily.chains.includes(id) && (SETTINGS.basketChains[id] || []).includes(chain));
+}
+
+// One order per open piece, asking for exactly what the piece needs.
+// Any basket those orders need is handed over when the order appears, so every order can be filled.
 function syncRoomOrders(state) {
-  if (!state.tutorial.done) return false;
   const current = Array.isArray(state.orders) ? state.orders : [];
   const open = openOrderPieces(state);
-  let next;
-  if (!open.length) {
-    const keep = current.find((order) => order && !order.piece) || current.find(Boolean) || null;
-    const order = keep ? { ...keep } : pieceOrder(state, 0, null);
-    delete order.piece;
-    next = [order];
-  } else {
-    const ids = new Set(open.map((item) => item.id));
-    const byPiece = new Map();
-    const spare = [];
-    for (const order of current) {
-      if (!order) continue;
-      if (order.piece && ids.has(order.piece) && !byPiece.has(order.piece)) byPiece.set(order.piece, order);
-      else if (!order.piece) spare.push(order);
+  const found = Array.isArray(state.foundBaskets) && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
+  let grew = false;
+  for (const item of open) {
+    for (const need of itemNeeds(item)) {
+      const id = basketFor(need.chain);
+      if (!id || found.includes(id)) continue;
+      found.push(id);
+      grew = true;
+      const hidden = state.board.findIndex((cell) => cell && cell.kind === "cover" && cell.hidden && cell.hidden.kind === "basket" && cell.hidden.chain === id);
+      if (hidden >= 0) state.board[hidden] = state.board[hidden].hidden;
     }
-    next = open.map((item, slot) => {
-      if (byPiece.has(item.id)) return byPiece.get(item.id);
-      const reused = spare.shift();
-      return reused ? { ...reused, piece: item.id } : pieceOrder(state, slot, item.id);
-    });
   }
+  state.foundBaskets = found;
+  if (grew) ensureBaskets(state);
+  const ids = new Set(open.map((item) => item.id));
+  const kept = current.filter((order) => order && order.room && ids.has(order.piece));
+  const have = new Set(kept.map((order) => order.piece));
+  const added = open.filter((item) => !have.has(item.id)).map((item, index) => roomOrder(state, item, kept.length + index));
+  const next = kept.concat(added);
   const same = next.length === current.length && next.every((order, index) => order === current[index]);
   state.orders = next;
-  return !same;
+  return !same || grew;
 }
 
 function makeOrder(state, slot) {
@@ -932,46 +811,6 @@ function makeOrder(state, slot) {
   return order;
 }
 
-function grantBuild(state, id) {
-  const item = itemById(id);
-  if (!item) return;
-  grantCosts(state, item, 0);
-}
-
-function grantFrom(state, id) {
-  const item = itemById(id);
-  const stage = item ? state.stages[id] : null;
-  if (!item || stage == null) return;
-  grantCosts(state, item, stage);
-}
-
-function grantCosts(state, item, fromStage) {
-  let need = 0;
-  let maxTier = 0;
-  const top = {};
-  for (let i = fromStage; i < item.costs.length; i++) {
-    for (const need of costItems(item, item.costs[i])) {
-      if (SETTINGS.rooms.living.layered) ensureCopy(state, need.chain, need.tier);
-      else ensureMatch(state, need.chain, need.tier);
-      top[need.chain] = Math.max(top[need.chain] || 0, need.tier);
-    }
-  }
-  for (const chain of Object.keys(top)) state.discovered[chain] = Math.max(state.discovered[chain] || 0, top[chain]);
-  void need; void maxTier;
-}
-
-function earnOrder(who, chain, tier, hammers, paws) {
-  return {
-    id: `tut-${who}-${tier}`,
-    who,
-    items: [{ chain, tier, got: false }],
-    hammers,
-    paws,
-    coins: 0,
-    tutorial: true,
-  };
-}
-
 function readyWebLesson(state) {
   ensureWeb(state, "yarn", 1);
   const cols = SETTINGS.board.cols;
@@ -1006,68 +845,11 @@ function prepareStep(state) {
   state.tutorDrag = null;
   state.glow = null;
   state.webIndex = null;
-  if (step.id === "board-intro") state.orders = [null, null];
-  if (step.id === "deliver") {
-    state.orders[0] = earnOrder("ink", "yarn", 2, 14, 6);
-    state.discovered.yarn = Math.max(state.discovered.yarn || 0, 2);
-    let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 2);
-    if (index < 0) {
-      ensureMatch(state, "yarn", 2);
-      index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 2);
-    }
-    if (index >= 0) state.glow = [{ index, hl: "yarn-ball" }];
-  }
-  if (step.id === "basket3" || step.id === "deliver2") {
-    state.orders[1] = earnOrder("muffin", "yarn", 1, 12, 4);
-    state.discovered.yarn = Math.max(state.discovered.yarn || 0, 1);
-  }
-  if (step.id === "deliver2") {
-    let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
-    if (index < 0) {
-      ensureMatch(state, "yarn", 1);
-      index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
-    }
-    if (index >= 0) state.glow = [{ index, hl: "yarn-tuft" }];
-  }
   if (step.id === "free-web") readyWebLesson(state);
   if (step.id === "recycle") {
     if (!state.board.some((cell) => cell && !cell.cobweb)) ensureLoose(state, "yarn");
     const index = state.board.findIndex((cell) => cell && !cell.cobweb);
     if (index >= 0) state.glow = [{ index, hl: "recycle-piece" }];
-  }
-  if (step.id === "wall-plan" || step.id === "sofa-plan" || (step.expect === "ask-build-step" && step.item)) {
-    state.repairId = step.item;
-    state.modal = { type: "build", itemId: step.item };
-  }
-  if (step.expect === "choose-style" && step.item) {
-    state.repairId = step.item;
-    state.pendingStyle = null;
-    state.modal = { type: "build-styles", itemId: step.item };
-  }
-  if (step.expect === "spend-yes" && step.item) {
-    const item = itemById(step.item);
-    const stage = state.stages[step.item];
-    const cost = item && stage != null ? item.costs[stage] : null;
-    if (item && cost) {
-      state.repairId = step.item;
-      state.pending = { kind: "build" };
-      state.modal = { type: "spend", title: item.name, itemId: step.item, cost };
-    }
-  }
-  if (step.id === "sofa-self") {
-    state.repairId = "sofa";
-    if ((state.stages.sofa ?? 0) < 3) state.modal = { type: "build", itemId: "sofa" };
-  }
-  if (step.gift) state.modal = { type: "gift-basket", itemId: step.item, text: step.say };
-  if (step.id === "style-brush" || step.id === "style-swap" || step.id === "style-back") state.styleMode = true;
-  if (step.id === "style-go" || step.id === "walls-done") state.styleMode = false;
-  if (step.id === "style-back") state.modal = null;
-  if (step.id === "style-swap") {
-    if (!state.tutorial.sofaBuilt) state.tutorial.sofaBuilt = state.chosen.sofa;
-    const sofa = itemById("sofa");
-    for (const style of SETTINGS.styles) ownStyle(state, "sofa", styleKeyFor(sofa, style.id));
-    state.repairId = "sofa";
-    state.modal = { type: "style", itemId: "sofa" };
   }
   if (step.id === "store") {
     let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn");
@@ -1078,11 +860,6 @@ function prepareStep(state) {
     state.hintIndex = index;
     if (index >= 0) state.glow = [{ index, hl: "store-piece" }];
     state.discovered.yarn = Math.max(state.discovered.yarn || 0, 2);
-  }
-  if (step.expect === "ask-build-step") {
-    const id = step.item || "sofa";
-    state.repairId = id;
-    state.modal = { type: "build", itemId: id };
   }
 }
 
@@ -1105,16 +882,6 @@ function ensureMatch(state, chain, tier) {
 }
 
 // Tutorial gifts: add one copy for each piece the build needs, even if one is already there.
-function ensureCopy(state, chain, tier) {
-  const spot = mainNearest(state, chain);
-  if (spot >= 0) {
-    state.board[spot] = { chain, tier };
-    return;
-  }
-  const slot = state.storage.findIndex((cell) => !cell);
-  if (slot >= 0) state.storage[slot] = { chain, tier };
-}
-
 function finishTutorial(state) {
   state.tutorial.done = true;
   state.skipTreat = true;
@@ -1136,23 +903,22 @@ function advanceTutorial(state, effects) {
   prepareStep(state);
   const step = STEPS[state.tutorial.step];
   state.screen = step.screen;
-  const keep = ["wall-plan", "sofa-plan"].includes(step.id)
-    || ["choose-style", "ask-build-step", "spend-yes", "claim-gift", "sofa-done", "style-close"].includes(step.expect);
-  if (!keep) state.modal = null;
+  if (step.expect !== "piece-order-go") state.modal = null;
   effects.push({ advanced: step.id });
 }
 
 function onEnter(state, screen) {
+  if (screen === "board") syncRoomOrders(state);
   if (!state.tutorial.done) return;
   if (screen === "room" && !state.seen.room) {
     state.seen.room = true;
     enqueue(state, {
       type: "info",
       title: "Living Room",
-      text: "Tap a hammer to start building. A gold one means the next step is ready.",
+      text: "Tap a gold hammer to see what a piece needs. Fill its order on the board to build it.",
     });
   }
-  if (screen === "board" && state.tutorial.done) {
+  if (screen === "board") {
     syncRoomOrders(state);
     ensureBaskets(state);
   }
@@ -1747,8 +1513,11 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     line: state.tutorial.done ? cheerLine() : "",
     flies: rewardFlies(order, orderIndex, which),
   });
-  if (order.tutorial || !state.tutorial.done) ordersOf(state, which)[orderIndex] = null;
-  else if (which === "main" && order.piece) ordersOf(state, which)[orderIndex] = pieceOrder(state, orderIndex, order.piece);
+  if (which === "main" && order.piece) {
+    state.orders.splice(orderIndex, 1);
+    buildPiece(state, order.piece, effects);
+    syncRoomOrders(state);
+  } else if (order.tutorial) ordersOf(state, which)[orderIndex] = null;
   else if (which === "main") syncRoomOrders(state);
   else ordersOf(state, which)[orderIndex] = makeOrder(state, orderIndex);
   return ok();
@@ -1937,49 +1706,16 @@ function styleKeyFor(item, styleId) {
   return styleId;
 }
 
-function buildStep(state, effects) {
-  const id = state.repairId;
+// A filled room order builds its piece straight away.
+function buildPiece(state, id, effects) {
   const item = itemById(id);
-  if (!item) return fail();
-  const stage = state.stages[id];
-  if (stage == null || stage >= 3 || !canRepair(state, id)) {
-    effects.push({ toast: "Not ready just yet." });
-    return fail();
-  }
-  const cost = item.costs[stage];
-  for (const part of costItems(item, cost)) takeCraft(state, part.chain, part.tier);
-  state.stages[id] = stage + 1;
-  syncRoomOrders(state);
+  if (!item || (state.stages[id] ?? 0) >= 3) return;
+  state.stages[id] = 3;
+  state.repairId = id;
   state.reactUntil = Date.now() + 900;
-  effects.push({
-    sound: stage + 1 === 3 ? "perfect" : "repair",
-    repair: id,
-    cheer: true,
-    vibrate: stage + 1 === 3 ? [10, 40, 16] : 16,
-  });
-
-  if (state.stages[id] === 3) {
-    addPaws(state, SETTINGS.rewards.perfectPaws);
-    addCoins(state, SETTINGS.rewards.perfectCoins);
-    const owned = state.ownedStyles[id] || [];
-    if (owned.length > 1 && !state.seen.styleTip && state.tutorial.done) {
-      state.seen.styleTip = true;
-      enqueue(state, {
-        type: "info",
-        title: item.name,
-        text: "Styles you own can be used on this, in any room, once it is built. Tap the paintbrush.",
-      });
-    }
-  }
-
-  if (id === "wall" && state.stages[id] >= 1 && !state.seen.paint && state.tutorial.done) {
-    state.seen.paint = true;
-    enqueue(state, {
-      type: "info",
-      title: "Paint Tin",
-      text: "Blue Paint is on the board now. The Painting and the Lamp need it.",
-    });
-  }
+  addPaws(state, SETTINGS.rewards.perfectPaws);
+  addCoins(state, SETTINGS.rewards.perfectCoins);
+  effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
   const target = SETTINGS.rooms.living.buildTarget || roomItems().length;
   const done = builtCount(state.stages) >= target;
@@ -2002,35 +1738,21 @@ function buildStep(state, effects) {
     effects.push({ sound: "win" });
   }
 
-  state.modal = state.stages[id] >= 3 ? null : { type: "build", itemId: id };
-  if (cheerModal && !state.modal) {
-    state.queue = state.queue.filter((modal) => modal !== cheerModal);
-    state.modal = cheerModal;
-  }
-  if (id === "sofa" && state.stages.sofa >= 3 && !state.tutorial.done) {
-    const step = STEPS[state.tutorial.step];
-    if (step && step.expect === "sofa-done") advanceTutorial(state, effects);
-  }
-  flush(state);
-  return ok();
+  state.modal = cheerModal || { type: "built", itemId: id };
+  if (cheerModal) state.queue = state.queue.filter((modal) => modal !== cheerModal);
 }
 
-function openBuild(state, id, effects) {
+function openPiece(state, id, effects) {
   const item = itemById(id);
-  if (!item || !unlocked(state, id)) return fail();
+  if (!item || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
   if (item.callback) {
     state.modal = { type: "info", title: item.name, text: item.callback };
     effects.push({ sound: "tap" });
     return ok();
   }
-  state.repairId = id;
-  const stage = state.stages[id];
-  if (stage == null) {
-    state.pendingStyle = null;
-    state.modal = { type: "build-styles", itemId: id };
-  } else if (stage >= 3) state.modal = { type: "style", itemId: id };
-  else state.modal = { type: "build", itemId: id };
-  effects.push({ sound: "tap" });
+  go(state, "board", effects);
+  syncRoomOrders(state);
+  state.modal = { type: "piece-order", itemId: id };
   return ok();
 }
 
@@ -2131,87 +1853,12 @@ function apply(state, action, arg, effects) {
     return go(state, "room", effects);
   }
 
-  if (action === "dismiss" && currentExpect(state) === "style-close") {
-    if (state.chosen.sofa === state.tutorial.sofaBuilt) {
-      effects.push({ toast: "Pick another style first." });
-      return fail();
-    }
+  if (action === "piece-order-go") {
+    const modal = state.modal;
+    if (!modal || modal.type !== "piece-order") return fail();
     state.modal = null;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action.startsWith("pick:")) {
-    state.pendingStyle = action.slice(5);
-    return ok();
-  }
-
-  if (action === "choose-style") {
-    const item = itemById(state.repairId);
-    if (!item || state.stages[item.id] != null) return fail();
-    if (!state.pendingStyle) {
-      effects.push({ toast: "Pick a style first." });
-      return fail();
-    }
-    const key = styleKeyFor(item, state.pendingStyle);
-    ownStyle(state, item.id, key);
-    state.chosen[item.id] = key;
-    state.stages[item.id] = 0;
-    state.pendingStyle = null;
-    state.modal = SETTINGS.rooms.living.layered && state.tutorial.done ? { type: "build", itemId: item.id } : null;
-    if (state.tutorial.done) state.starterArmed = true;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "ask-build-step") {
-    const item = itemById(state.repairId);
-    const stage = item ? state.stages[item.id] : null;
-    const cost = item && stage != null ? item.costs[stage] : null;
-    if (!item || !cost) return fail();
-    if (!canRepair(state, item.id)) {
-      state.modal = { type: "need", title: item.name, itemId: item.id, cost };
-      return fail();
-    }
-    state.pending = { kind: "build" };
-    state.modal = { type: "spend", title: item.name, itemId: item.id, cost };
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "claim-gift") {
-    const step = STEPS[state.tutorial.step];
-    if (step && step.item) grantBuild(state, step.item);
-    state.modal = null;
-    state.admire = false;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "claim-styles") {
-    for (const style of SETTINGS.styles) ownStyle(state, "sofa", styleKeyFor(itemById("sofa"), style.id));
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "style-mode") {
-    state.styleMode = true;
-    state.modal = null;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "build-mode") {
-    state.styleMode = false;
-    state.modal = null;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "open-style") {
-    const step = !state.tutorial.done ? STEPS[state.tutorial.step] : null;
-    const preferred = step && step.item;
-    const ready = preferred && (state.stages[preferred] ?? 0) >= 3 ? preferred : "";
-    const id = ready || (roomItems().find((item) => (state.stages[item.id] ?? 0) >= 3) || {}).id;
-    if (!id) {
-      state.modal = { type: "info", title: "Style", label: "Close", text: "Finish a piece to Perfect, then you can change its style." };
-      return ok();
-    }
-    state.repairId = id;
-    state.modal = { type: "style", itemId: id };
+    const slot = state.orders.findIndex((order) => order && order.piece === modal.itemId);
+    effects.push({ landOrder: slot, sound: "tap" });
     return after(state, action, arg, effects, ok());
   }
 
@@ -2347,7 +1994,6 @@ function apply(state, action, arg, effects) {
     state.pending = null;
     state.modal = null;
     if (!pending) return fail();
-    if (pending.kind === "build" || pending.kind === "repair") return after(state, action, arg, effects, buildStep(state, effects));
     if (pending.kind === "style") {
       if (!takeCoins(state, pending.price)) {
         effects.push({ toast: "Not enough coins." });
@@ -2356,7 +2002,7 @@ function apply(state, action, arg, effects) {
       ownStyle(state, pending.id, pending.style);
       if ((state.stages[pending.id] ?? 0) >= 3) state.chosen[pending.id] = pending.style;
       effects.push({ sound: "buy" });
-      state.modal = (state.stages[pending.id] ?? 0) >= 3 ? { type: "style", itemId: pending.id } : null;
+      state.modal = null;
       return ok();
     }
     if (pending.kind === "buy") {
@@ -2428,7 +2074,7 @@ function apply(state, action, arg, effects) {
       result = ok();
     }
   } else if (action.startsWith("go:")) result = go(state, action.slice(3), effects);
-  else if (action.startsWith("open:")) result = openBuild(state, action.slice(5), effects);
+  else if (action.startsWith("open:")) result = openPiece(state, action.slice(5), effects);
   else if (action.startsWith("locked:")) {
     state.modal = { type: "info", title: "Locked", text: lockText(action.slice(7)) };
     result = ok();
@@ -2468,8 +2114,7 @@ function apply(state, action, arg, effects) {
   } else if (action.startsWith("furn:")) {
     state.furnTab = action.slice(5) === "pieces" ? "pieces" : "decor";
     result = ok();
-  } else if (action === "repair") result = buildStep(state, effects);
-  else if (action === "pour") result = pour(state, effects);
+  } else if (action === "pour") result = pour(state, effects);
   else if (action === "drop") {
     if (!state.tutorial.done) {
       const snap = JSON.parse(JSON.stringify(state));
@@ -2606,7 +2251,7 @@ export function createGame(storage = globalThis.localStorage) {
   function tick(now = Date.now()) {
     const caught = catchUp(state, now, state.screen === "board");
     let changed = expireTimed(state, now);
-    if (state.tutorial.done && state.screen === "board") {
+    if (state.screen === "board") {
       if (syncRoomOrders(state)) changed = true;
     }
     if (changed || caught) persist();
@@ -2620,28 +2265,10 @@ export function createGame(storage = globalThis.localStorage) {
     state.modal = null;
     state.queue = [];
     for (const item of roomItems()) {
-      if (state.stages[item.id] == null) {
-        const key = styleKeyFor(item, "cosy");
-        ownStyle(state, item.id, key);
-        state.chosen[item.id] = key;
-        state.stages[item.id] = 0;
-      }
-      let guard = 0;
-      while ((state.stages[item.id] ?? 0) < 3 && guard < 4) {
-        guard += 1;
-        const cost = item.costs[state.stages[item.id]];
-        state.hammers += (cost ? cost.hammers : 0) + 5;
-        if (cost && cost.tier && countItem(state, item.chain, cost.tier) < 1) {
-          const spot = mainNearest(state, item.chain);
-          if (spot >= 0) state.board[spot] = { chain: item.chain, tier: cost.tier };
-          state.discovered[item.chain] = Math.max(state.discovered[item.chain] || 0, cost.tier);
-        }
-        const before = state.stages[item.id];
-        state.repairId = item.id;
-        buildStep(state, []);
-        if (state.stages[item.id] === before) state.stages[item.id] = before + 1;
-      }
+      if (!item.callback) buildPiece(state, item.id, []);
     }
+    state.modal = null;
+    syncRoomOrders(state);
     if (!state.finished && roomItems().every((row) => (state.stages[row.id] ?? 0) >= 3)) {
       state.finished = true;
       const gift = SETTINGS.roomClear;
@@ -2668,4 +2295,4 @@ export function createGame(storage = globalThis.localStorage) {
   };
 }
 
-export { STEPS, SHOP, STAGE_NAMES, chainName, fmt };
+export { STEPS, SHOP, chainName, fmt };

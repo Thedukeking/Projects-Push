@@ -339,7 +339,9 @@ function orderCard(state, index, which = "main") {
 // Each order card is titled with the room piece it is working towards.
 function pieceName(state, order, index, which) {
   if (which === "main") {
-    const open = (SETTINGS.rooms.living.items || []).filter((item) => (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+    const own = order.piece && (SETTINGS.rooms.living.items || []).find((item) => item.id === order.piece);
+    if (own) return own.name;
+    const open = (SETTINGS.rooms.living.items || []).filter((item) => !item.hidden && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
     if (open.length) return open[index % open.length].name;
   }
   const ask = order.items && order.items[0];

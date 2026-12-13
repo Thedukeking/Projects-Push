@@ -410,6 +410,7 @@ function sanitize(raw) {
     prepareStep(state);
   }
   rollDaily(state);
+  syncRoomOrders(state);
   return state;
 }
 
@@ -815,8 +816,61 @@ function ownedChains(state) {
   return chains.length ? chains : ["yarn", "buttons"];
 }
 
+// The third order onwards has no pet spot of its own, so it borrows a pet in turn.
+function orderWho(state, slot) {
+  const cast = validCast(state.cast) ? state.cast : SETTINGS.defaultCast;
+  const spot = cast[slot] || SETTINGS.defaultCast[slot] || cast[slot % cast.length] || SETTINGS.defaultCast[0];
+  return spot.id;
+}
+
+// Main board orders follow the room: one order for each kept piece that is open and not yet Perfect.
+// Pieces marked hidden in settings stay in the room but give no orders.
+function openOrderPieces(state) {
+  return roomItems().filter((item) => !item.hidden && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+}
+
+function pieceOrder(state, slot, piece) {
+  const order = makeOrder(state, slot);
+  if (piece) order.piece = piece;
+  else delete order.piece;
+  return order;
+}
+
+// Line the main board orders up with the open pieces, keeping each order with its own piece.
+// Orders from older saves have no piece yet, so they are handed to the open pieces in turn.
+// With no open pieces left, one plain random order stays so the board never empties.
+function syncRoomOrders(state) {
+  if (!state.tutorial.done) return false;
+  const current = Array.isArray(state.orders) ? state.orders : [];
+  const open = openOrderPieces(state);
+  let next;
+  if (!open.length) {
+    const keep = current.find((order) => order && !order.piece) || current.find(Boolean) || null;
+    const order = keep ? { ...keep } : pieceOrder(state, 0, null);
+    delete order.piece;
+    next = [order];
+  } else {
+    const ids = new Set(open.map((item) => item.id));
+    const byPiece = new Map();
+    const spare = [];
+    for (const order of current) {
+      if (!order) continue;
+      if (order.piece && ids.has(order.piece) && !byPiece.has(order.piece)) byPiece.set(order.piece, order);
+      else if (!order.piece) spare.push(order);
+    }
+    next = open.map((item, slot) => {
+      if (byPiece.has(item.id)) return byPiece.get(item.id);
+      const reused = spare.shift();
+      return reused ? { ...reused, piece: item.id } : pieceOrder(state, slot, item.id);
+    });
+  }
+  const same = next.length === current.length && next.every((order, index) => order === current[index]);
+  state.orders = next;
+  return !same;
+}
+
 function makeOrder(state, slot) {
-  const who = castAt(state, slot).id;
+  const who = orderWho(state, slot);
   const done = progressCount(state);
   const total = roomItems().length * 3;
   const p = total ? done / total : 0;
@@ -1037,7 +1091,7 @@ function advanceTutorial(state, effects) {
   if (state.tutorial.step >= STEPS.length) {
     finishTutorial(state);
     state.tutorial.step = STEPS.length - 1;
-    state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
+    syncRoomOrders(state);
     return;
   }
   prepareStep(state);
@@ -1060,7 +1114,7 @@ function onEnter(state, screen) {
     });
   }
   if (screen === "board" && state.tutorial.done) {
-    if (!(state.orders || []).some(Boolean)) state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
+    syncRoomOrders(state);
     ensureBaskets(state);
   }
   if (screen === "board" && !state.seen.board) {
@@ -1653,6 +1707,8 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     flies: rewardFlies(order, orderIndex, which),
   });
   if (order.tutorial || !state.tutorial.done) ordersOf(state, which)[orderIndex] = null;
+  else if (which === "main" && order.piece) ordersOf(state, which)[orderIndex] = pieceOrder(state, orderIndex, order.piece);
+  else if (which === "main") syncRoomOrders(state);
   else ordersOf(state, which)[orderIndex] = makeOrder(state, orderIndex);
   return ok();
 }
@@ -1852,6 +1908,7 @@ function buildStep(state, effects) {
   const cost = item.costs[stage];
   if (cost.tier) takeCraft(state, item.chain, cost.tier);
   state.stages[id] = stage + 1;
+  syncRoomOrders(state);
   state.reactUntil = Date.now() + 900;
   effects.push({
     sound: stage + 1 === 3 ? "perfect" : "repair",
@@ -2275,7 +2332,7 @@ function apply(state, action, arg, effects) {
 
   if (action === "tutorial-done") {
     finishTutorial(state);
-    state.orders = [makeOrder(state, 0), makeOrder(state, 1)];
+    syncRoomOrders(state);
     state.modal = null;
     return ok();
   }
@@ -2498,7 +2555,7 @@ export function createGame(storage = globalThis.localStorage) {
     const caught = catchUp(state, now, state.screen === "board");
     let changed = expireTimed(state, now);
     if (state.tutorial.done && state.screen === "board") {
-      state.orders = (state.orders || []).map((order, index) => order || makeOrder(state, index));
+      if (syncRoomOrders(state)) changed = true;
     }
     if (changed || caught) persist();
     return changed || caught;

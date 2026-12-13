@@ -110,7 +110,8 @@ function packBoard(old, slots, storage) {
   const extra = [];
   if (Array.isArray(old)) {
     old.forEach((cell, index) => {
-      if (!cell || cell.present) return;
+      // Boost Wild pieces and Odd Socks are no longer in the game, so old saves drop them.
+      if (!cell || cell.present || cell.chain === "wild" || cell.kind === "sock") return;
       if (cell.need) {
         cell = { ...cell };
         delete cell.need;
@@ -258,7 +259,7 @@ export function freshState() {
     modal: null,
     queue: [],
     repairId: null,
-    shopTab: "boosts",
+    shopTab: "furniture",
     armed: null,
     excitedUntil: { ink: 0, muffin: 0 },
     pop: null,
@@ -275,7 +276,10 @@ function sanitize(raw) {
   state.ownedStyles = { ...base.ownedStyles, ...(raw.ownedStyles || {}) };
   state.boxLoot = { ...base.boxLoot, ...(raw.boxLoot || {}) };
   state.unlockedRooms = Array.isArray(raw.unlockedRooms) ? raw.unlockedRooms.slice() : base.unlockedRooms.slice();
-  state.boosts = { ...base.boosts, ...raw.boosts };
+  state.boosts = { pawpack: 0, split: 0, wild: 0 };
+  state.armed = null;
+  state.hammers = 0;
+  if (state.shopTab === "boosts") state.shopTab = "furniture";
   state.discovered = { ...base.discovered, ...raw.discovered };
   state.seen = { ...base.seen, ...raw.seen };
   state.told = raw.told || {};
@@ -287,14 +291,16 @@ function sanitize(raw) {
   state.owned = Array.isArray(raw.owned) ? raw.owned : [];
   state.queue = Array.isArray(raw.queue) ? raw.queue : [];
   const cells = SETTINGS.board.cols * SETTINGS.board.rows;
-  state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage : base.storage;
+  state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock") ? null : cell)) : base.storage;
   state.board = packBoard(raw.board, cells, state.storage);
-  state.orders = Array.isArray(raw.orders) ? [raw.orders[0] || null, raw.orders[1] || null] : base.orders;
+  state.orders = Array.isArray(raw.orders) && raw.orders.length >= 2 ? raw.orders.map((order) => order || null) : base.orders;
+  state.orders.forEach((order) => { if (order) order.hammers = 0; });
   state.daily = raw.daily && raw.daily.week ? { ...freshDaily(), ...raw.daily } : freshDaily();
   const slots = SETTINGS.daily.cols * SETTINGS.daily.rows;
   state.daily.board = packBoard(state.daily.board, slots);
   state.daybuild = raw.daybuild && raw.daybuild.day ? raw.daybuild : null;
   if (state.daybuild && state.daybuild.reward && state.daybuild.reward.kind === "item") state.daybuild.reward.kind = "xmas";
+  if (state.daybuild && state.daybuild.reward && state.daybuild.reward.kind === "boost") state.daybuild.reward = { kind: "paws", paws: 50 };
   if (state.daybuild) {
     state.daybuild.board = packBoard(state.daybuild.board, slots);
     if (state.daybuild.pickWaiting == null) {
@@ -436,7 +442,6 @@ export function canRepair(state, id) {
   if (stage == null || stage >= 3) return false;
   const cost = item.costs[stage];
   if (!cost) return false;
-  if (state.hammers < cost.hammers) return false;
   if (cost.tier && countItem(state, item.chain, cost.tier) < 1) return false;
   return true;
 }
@@ -816,7 +821,7 @@ function makeOrder(state, slot) {
   const total = roomItems().length * 3;
   const p = total ? done / total : 0;
   const band = SETTINGS.orders.bands.find((row) => p < row.until) || SETTINGS.orders.bands[SETTINGS.orders.bands.length - 1];
-  const nItems = SETTINGS.orderSpots[slot].items;
+  const nItems = (SETTINGS.orderSpots[slot] || SETTINGS.orderSpots[SETTINGS.orderSpots.length - 1]).items;
   const chains = ownedChains(state);
   const asks = [];
   for (let i = 0; i < nItems; i++) {
@@ -836,7 +841,7 @@ function makeOrder(state, slot) {
     asks.length = 0;
     asks.push({ chain, tier, got: false });
   }
-  const hammers = asks.reduce((sum, ask) => sum + SETTINGS.hammersPerBase * baseCount(ask.tier), 0);
+  const hammers = 0;
   const paws = big ? 0 : asks.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
   const coins = big ? SETTINGS.orders.bigCoins : (Math.random() < SETTINGS.orders.coinChance ? SETTINGS.orders.coinAmount : 0);
   const order = { id: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, who, items: asks, hammers, paws, coins, big };
@@ -865,13 +870,11 @@ function grantCosts(state, item, fromStage) {
   for (let i = fromStage; i < item.costs.length; i++) {
     const cost = item.costs[i];
     if (!cost) continue;
-    need += cost.hammers;
     if (cost.tier) {
       ensureMatch(state, item.chain, cost.tier);
       maxTier = Math.max(maxTier, cost.tier);
     }
   }
-  if (state.hammers < need) state.hammers = need;
   if (maxTier) state.discovered[item.chain] = Math.max(state.discovered[item.chain] || 0, maxTier);
 }
 
@@ -1065,7 +1068,7 @@ function onEnter(state, screen) {
     enqueue(state, {
       type: "info",
       title: "The Board",
-      text: "Tap a basket, then drag two matching pieces together. Fill an order to earn hammers.",
+      text: "Tap a basket, then drag two matching pieces together. Fill an order to earn XP.",
     });
   }
   if (screen === "house" && !state.seen.house) {
@@ -1137,7 +1140,7 @@ function go(state, screen, effects) {
   state.armed = null;
   state.screen = screen;
   if (screen === "shop" && state.shopTut === 0 && state.tutorial.done) state.shopTut = 1;
-  if (screen === "board" && state.tutorial.done && !state.seen.starterGift && (!SETTINGS.tutorial.enabled || state.starterArmed)) {
+  if (SETTINGS.boostsEnabled && screen === "board" && state.tutorial.done && !state.seen.starterGift && (!SETTINGS.tutorial.enabled || state.starterArmed)) {
     state.starterArmed = false;
     state.seen.starterGift = true;
     state.boosts.split = (state.boosts.split || 0) + 1;
@@ -1378,9 +1381,8 @@ const XMAS_ITEMS = ["wreath", "festive-rug", "xmas-bed"];
 function todayRewardId(now = Date.now()) {
   const n = Math.floor(Date.parse(`${dayKey(now)}T00:00:00Z`) / 86400000);
   const slot = ((n % 4) + 4) % 4;
-  if (slot === 0) return { kind: "boost", boosts: ["split"] };
-  if (slot === 1) return { kind: "boost", boosts: ["pawpack"] };
-  if (slot === 2) return { kind: "boost", boosts: ["split", "wild", "pawpack"] };
+  if (slot === 0 || slot === 1) return { kind: "paws", paws: 50 };
+  if (slot === 2) return { kind: "paws", paws: 100 };
   return { kind: "xmas", id: XMAS_ITEMS[Math.floor(n / 4) % XMAS_ITEMS.length] };
 }
 
@@ -1449,7 +1451,7 @@ function grantDayReward(state) {
   const reward = state.daybuild && state.daybuild.reward;
   if (!reward) return;
   if (reward.kind === "xmas" || reward.kind === "item") grantReward(state, reward.id);
-  else for (const id of reward.boosts || []) state.boosts[id] = (state.boosts[id] || 0) + 1;
+  else if (reward.kind === "paws") addPaws(state, reward.paws || 0, true);
 }
 
 function openPresents(state, cells, index, effects, which) {
@@ -1637,7 +1639,6 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     }
     return ok();
   }
-  state.hammers += order.hammers;
   addPaws(state, order.paws);
   addCoins(state, order.coins);
   if (order.basketUp) raiseBasket(state);
@@ -1807,7 +1808,7 @@ function takeCraft(state, chain, tier) {
 
 function rewardFlies(order, orderIndex, which) {
   const flies = [];
-  if (order.hammers) flies.push({ kind: "hammer", amount: order.hammers, order: orderIndex, which });
+  if (order.hammers && false) flies.push({ kind: "hammer", amount: order.hammers, order: orderIndex, which });
   if (order.paws) flies.push({ kind: "paw", amount: order.paws, order: orderIndex, which });
   if (order.coins) flies.push({ kind: "coin", amount: order.coins, order: orderIndex, which });
   return flies;
@@ -1850,7 +1851,6 @@ function buildStep(state, effects) {
   }
   const cost = item.costs[stage];
   if (cost.tier) takeCraft(state, item.chain, cost.tier);
-  state.hammers -= cost.hammers;
   state.stages[id] = stage + 1;
   state.reactUntil = Date.now() + 900;
   effects.push({
@@ -2403,9 +2403,9 @@ function apply(state, action, arg, effects) {
     }
   } else if (action.startsWith("buy:")) result = buy(state, action.slice(4), effects);
   else if (action.startsWith("cosmetic:")) result = buyCosmetic(state, action.slice(9), effects);
-  else if (action.startsWith("use:")) result = useBoost(state, action.slice(4), effects);
+  else if (action.startsWith("use:") && SETTINGS.boostsEnabled) result = useBoost(state, action.slice(4), effects);
   else if (action === "topup") result = topup(state, effects);
-  else if (action === "split-at") result = splitAt(state, arg, effects);
+  else if (action === "split-at" && SETTINGS.boostsEnabled) result = splitAt(state, arg, effects);
   else if (action === "dismiss") {
     state.modal = null;
     flush(state);

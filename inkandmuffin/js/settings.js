@@ -87,6 +87,9 @@ export const SETTINGS = {
     muffin: { id: "muffin", name: "Muffin" },
   },
   // Left spot always asks for 2 items. Right spot always asks for 1.
+  // Switched off: the watching pets in the room scene and the boosts feature. Code and art stay in place.
+  watchingPets: false,
+  boostsEnabled: false,
   orderSpots: [
     { items: 2 },
     { items: 1 },
@@ -176,7 +179,7 @@ export const SETTINGS = {
 
   // Each basket drops its own pair. About 60 percent main, 40 percent side, then a higher tier, plus an Odd Sock.
   drops: {
-    sock: [0.05, 0.05, 0.06],
+    sock: [0, 0, 0],
     main: 0.6,
     tier3: [0.03, 0.07, 0.12],
     tier2: [0.12, 0.2, 0.26],
@@ -321,11 +324,8 @@ export const SETTINGS = {
     floor: { Room: "Room Floor" },
   },
 
-  // Daily pick. Boosts stay first so they fill the top row. Swap the rows below to change the prizes.
+  // Daily pick. Swap the rows below to change the prizes.
   pickList: [
-    { kind: "boost", id: "pawpack", name: "Paw Pack" },
-    { kind: "boost", id: "split", name: "Split" },
-    { kind: "boost", id: "wild", name: "Wild Item" },
     { kind: "item", id: "tree" },
     { kind: "item", id: "wreath" },
     { kind: "item", id: "festive-rug" },
@@ -391,7 +391,6 @@ export const SETTINGS = {
   ],
 
   shopTabs: [
-    { id: "boosts", name: "Boosts", live: true },
     { id: "furniture", name: "Furniture", live: true },
     { id: "walls", name: "Walls", live: true },
     { id: "owned", name: "Owned", live: true },

@@ -57,6 +57,7 @@ function fitBoard() {
   const cols = count % 7 === 0 ? 7 : 6;
   const rows = Math.max(1, Math.round(count / cols));
   const cell = Math.max(28, Math.floor(Math.min(availW / cols, availH / rows)));
+  stage.style.setProperty("--gridw", `${cell * cols}px`);
   grid.style.width = `${cell * cols}px`;
   grid.style.height = `${cell * rows}px`;
   grid.style.transform = "none";
@@ -143,11 +144,69 @@ function playPetCheer() {
   });
 }
 
+// The order strip shows two cards at a time. With more orders it pages sideways, and the page survives re-renders.
+let stripPage = 0;
+let stripScreen = "";
+let stripNudge = 0;
+
+function stripStep(strip) {
+  const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+  return strip.clientWidth + gap;
+}
+
+function markDots(strip) {
+  const dots = strip.parentElement && strip.parentElement.querySelectorAll(".odots i");
+  if (!dots || !dots.length) return;
+  dots.forEach((dot, index) => dot.classList.toggle("on", index === stripPage));
+}
+
+function wireStrip() {
+  const strip = stage.querySelector(".ostrip");
+  if (stripScreen !== game.state.screen) {
+    stripScreen = game.state.screen;
+    stripPage = 0;
+  }
+  if (!strip) return;
+  const pages = Number(strip.dataset.pages) || 1;
+  stripPage = Math.min(stripPage, pages - 1);
+  strip.scrollLeft = stripPage * stripStep(strip);
+  markDots(strip);
+  strip.addEventListener("scroll", () => {
+    const page = Math.max(0, Math.min(pages - 1, Math.round(strip.scrollLeft / stripStep(strip))));
+    if (page !== stripPage) {
+      stripPage = page;
+      markDots(strip);
+    }
+  }, { passive: true });
+}
+
+function nudgeStrip(x, y) {
+  const strip = stage.querySelector(".ostrip");
+  if (!strip || (Number(strip.dataset.pages) || 1) < 2) return;
+  const box = strip.getBoundingClientRect();
+  if (y < box.top || y > box.bottom) return;
+  const edge = Math.min(36, box.width * 0.18);
+  let dir = 0;
+  if (x < box.left + edge) dir = -1;
+  else if (x > box.right - edge) dir = 1;
+  if (!dir) return;
+  const now = Date.now();
+  if (now - stripNudge < 650) return;
+  const pages = Number(strip.dataset.pages) || 1;
+  const next = Math.max(0, Math.min(pages - 1, stripPage + dir));
+  if (next === stripPage) return;
+  stripNudge = now;
+  stripPage = next;
+  strip.scrollTo({ left: next * stripStep(strip), behavior: "smooth" });
+  markDots(strip);
+}
+
 function show() {
   stage.innerHTML = render(game.state, layout, toasts, mapRooms);
   stage.dataset.screen = game.state.screen;
   fitScene();
   fitBoard();
+  wireStrip();
   placeRing();
   requestAnimationFrame(() => {
     if (stage.dataset.screen === game.state.screen) placeRing();
@@ -757,6 +816,7 @@ function onMove(event) {
   const hit = document.elementFromPoint(event.clientX, event.clientY);
   const drop = hit && hit.closest("[data-drop]");
   if (drop) drop.classList.add("over");
+  nudgeStrip(event.clientX, event.clientY);
 }
 
 function onCancel(event) {
@@ -820,7 +880,7 @@ function tick() {
   const moved = game.tick(now);
   const state = game.state;
   const paws = stage.querySelector("[data-bind='paws']");
-  if (paws) paws.textContent = `${fmt(state.paws)}/${fmt(SETTINGS.paw.cap)}`;
+  if (paws) paws.textContent = fmt(state.paws);
   const hammers = stage.querySelector("[data-bind='hammers']");
   if (hammers) hammers.textContent = fmt(state.hammers);
   const coins = stage.querySelector("[data-bind='coins']");

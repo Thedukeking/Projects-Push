@@ -5,20 +5,20 @@ var PLAN = {
     { id: "timber", name: "Timber", kind: "main", toPlan: false, generator: "Wood Crate", source: "Wood Crate", note: "Current game art is mismatched. The tier 8 file shows the Toolbox art, the Workbench art sits in the tier 9 file, and the Kennel art is unused. This needs fixing in the build.", unlock: { area: 1, level: 1 }, tiers: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"] },
     { id: "fixings", name: "Fixings", kind: "side", toPlan: false, generator: "Wood Crate", source: "Wood Crate, rare", unlock: { area: 1, level: 1 }, tiers: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"] },
     { id: "bluepaint", name: "Blue Paint", kind: "main", toPlan: false, generator: "Brush Set", source: "Brush Set", unlock: { area: 1, level: 1 }, tiers: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"] },
-    { id: "wallpaper", name: "Wallpaper", kind: "side", toPlan: false, generator: "Brush Set", source: "Brush Set, side chain. Unlocks when Area 1 - Level 3 opens.", unlock: { area: 1, level: 3 }, tiers: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"] },
+    { id: "wallpaper", name: "Wallpaper", kind: "side", toPlan: false, generator: "Brush Set", source: "Brush Set, side chain. Unlocks when Zone 1 - Level 3 opens.", unlock: { area: 1, level: 3 }, tiers: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"] },
     { id: "kitchenware", name: "Kitchenware", kind: "main", toPlan: false, colour: "Terracotta", generator: "Kitchen Cupboard", source: "Kitchen Cupboard. Colour: Terracotta.", unlock: { area: 1, level: 2 }, tiers: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"] },
     { id: "baking", name: "Baking", kind: "side", toPlan: false, colour: "Warm Gold", generator: "Kitchen Cupboard", source: "Kitchen Cupboard, rare. Colour: Warm Gold.", unlock: { area: 1, level: 2 }, tiers: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"] },
     { id: "plants", name: "Plants", kind: "main", toPlan: false, colour: "Leaf Green", generator: "Seed Tray", source: "Seed Tray, merged from Tier 4 Plants drops of the Wood Crate. Colour: Leaf Green.", unlock: { area: 1, level: 4 }, tiers: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"] },
     { id: "flowers", name: "Flowers", kind: "side", toPlan: false, colour: "Lilac", generator: "Seed Tray", source: "Seed Tray, rare. Colour: Lilac.", unlock: { area: 1, level: 4 }, tiers: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"] },
-    { id: "books", name: "Books", kind: "main", toPlan: false, colour: "Deep Red", generator: "Shelf Of Books", source: "Shelf Of Books. Colour: Deep Red. Unlocks when Area 2 opens.", unlock: { area: 2, level: 1 }, tiers: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"] },
+    { id: "books", name: "Books", kind: "main", toPlan: false, colour: "Deep Red", generator: "Shelf Of Books", source: "Shelf Of Books. Colour: Deep Red. Unlocks when Zone 2 opens.", unlock: { area: 2, level: 1 }, tiers: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"] },
     { id: "writing", name: "Writing", kind: "side", toPlan: false, colour: "Charcoal", generator: "Shelf Of Books", source: "Shelf Of Books, rare. Colour: Charcoal.", unlock: { area: 2, level: 1 }, tiers: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"] },
   ],
   callbacks: [
-    { pieceId: "LIV_TEA", chainId: "kitchenware", area: 1, level: 2, label: "Kitchenware", fromId: "cupboard", note: "Teapot: needs Kitchenware, from the Kitchen Cupboard in Area 1 - Level 2." },
-    { pieceId: "LIV_VASE", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Vase of Flowers: needs Flowers, from the Seed Tray in Area 1 - Level 4." },
-    { pieceId: "KIT_HERB", chainId: "plants", area: 1, level: 4, label: "Plants", fromId: "seed", note: "Herb Box: needs Plants, from the Seed Tray in Area 1 - Level 4." },
-    { pieceId: "BED_WINDOW", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Window Box: needs Flowers, from the Seed Tray in Area 1 - Level 4." },
-    { pieceId: "GAR_HAM", chainId: "books", area: 2, level: 1, label: "Books", fromId: "books", note: "Reading Hammock: needs Books, from the Shelf Of Books in Area 2." }
+    { pieceId: "LIV_TEA", chainId: "kitchenware", area: 1, level: 2, label: "Kitchenware", fromId: "cupboard", note: "Teapot: needs Kitchenware, from the Kitchen Cupboard in Zone 1 - Level 2." },
+    { pieceId: "LIV_VASE", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Vase of Flowers: needs Flowers, from the Seed Tray in Zone 1 - Level 4." },
+    { pieceId: "KIT_HERB", chainId: "plants", area: 1, level: 4, label: "Plants", fromId: "seed", note: "Herb Box: needs Plants, from the Seed Tray in Zone 1 - Level 4." },
+    { pieceId: "BED_WINDOW", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Window Box: needs Flowers, from the Seed Tray in Zone 1 - Level 4." },
+    { pieceId: "GAR_HAM", chainId: "books", area: 2, level: 1, label: "Books", fromId: "books", note: "Reading Hammock: needs Books, from the Shelf Of Books in Zone 2." }
   ],
   levels: [
     {
@@ -48,9 +48,9 @@ var PLAN = {
       ]
     },
     {
-      area: 1, level: 2, name: "Kitchen", chart: "a1l2", threshold: 8, startOpen: 3,
+      area: 1, level: 2, name: "Kitchen", chart: "a1l2", threshold: 8, startOpen: 2,
       unlocks: [
-        { id: "cupboard", text: "Kitchen Cupboard, in a moving box when Area 1 - Level 2 opens." }
+        { id: "cupboard", text: "Kitchen Cupboard, in a moving box when Zone 1 - Level 2 opens." }
       ],
       links: [
         ["KIT_TABLE", "KIT_CHAIR"], ["KIT_CHAIR", "KIT_CURT"], ["KIT_CURT", "KIT_DRESS"],
@@ -71,9 +71,9 @@ var PLAN = {
       ]
     },
     {
-      area: 1, level: 3, name: "Bedroom", chart: "a1l3", threshold: 7, startOpen: 3,
+      area: 1, level: 3, name: "Bedroom", chart: "a1l3", threshold: 7, startOpen: 2,
       unlocks: [
-        { text: "Wallpaper joins the Brush Set drops when Area 1 - Level 3 opens." }
+        { text: "Wallpaper joins the Brush Set drops when Zone 1 - Level 3 opens." }
       ],
       links: [
         ["BED_BED", "BED_QUILT"], ["BED_QUILT", "BED_CHEST"], ["BED_CHEST", "BED_MUFFIN"],
@@ -81,11 +81,11 @@ var PLAN = {
         ["BED_WALL", "BED_WARD"], ["BED_WARD", "BED_MIRROR"], ["BED_WALL", "BED_WINDOW"]
       ],
       pieces: [
-        { id: "BED_BED", name: "Bed", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }, { chainId: "fixings", tier: 4, count: 1 }] },
+        { id: "BED_BED", name: "Bed", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }, { chainId: "fixings", tier: 4, count: 1 }, { chainId: "bluepaint", tier: 5, count: 1 }] },
         { id: "BED_QUILT", name: "Quilt", needs: [{ chainId: "yarn", tier: 6, count: 2 }, { chainId: "wallpaper", tier: 5, count: 1 }] },
         { id: "BED_CHEST", name: "Chest Of Drawers", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "fixings", tier: 3, count: 1 }] },
         { id: "BED_MUFFIN", name: "Muffin's Bed", needs: [{ chainId: "yarn", tier: 6, count: 2 }, { chainId: "timber", tier: 6, count: 2 }] },
-        { id: "BED_SIDE", name: "Bedside Table", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }] },
+        { id: "BED_SIDE", name: "Bedside Table", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }, { chainId: "bluepaint", tier: 3, count: 1 }] },
         { id: "BED_LAUNDRY", name: "Laundry Basket", needs: [{ chainId: "yarn", tier: 4, count: 1 }, { chainId: "timber", tier: 4, count: 1 }] },
         { id: "BED_WALL", name: "Wallpaper", needs: [{ chainId: "wallpaper", tier: 3, count: 2 }] },
         { id: "BED_WARD", name: "Wardrobe", needs: [{ chainId: "timber", tier: 6, count: 2 }, { chainId: "fixings", tier: 5, count: 1 }, { chainId: "wallpaper", tier: 4, count: 1 }] },
@@ -94,9 +94,9 @@ var PLAN = {
       ]
     },
     {
-      area: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 7, startOpen: 3,
+      area: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 7, startOpen: 2,
       unlocks: [
-        { id: "seed", text: "Seed Tray, merged from Tier 4 Plants drops of the Wood Crate. Four of those make the Seed Tray. Arrives with Area 1 - Level 4." }
+        { id: "seed", text: "Seed Tray, merged from Tier 4 Plants drops of the Wood Crate. Four of those make the Seed Tray. Arrives with Zone 1 - Level 4." }
       ],
       links: [
         ["GAR_PATH", "GAR_BENCH"], ["GAR_BENCH", "GAR_WASH"],
@@ -119,7 +119,7 @@ var PLAN = {
     {
       area: 2, level: 1, name: "", chart: "", toPlan: true, subtitle: "Level 1 to plan.",
       unlocks: [
-        { id: "books", text: "Shelf Of Books, when Area 2 opens. Level 1 to plan." }
+        { id: "books", text: "Shelf Of Books, when Zone 2 opens. Level 1 to plan." }
       ],
       links: [],
       pieces: []

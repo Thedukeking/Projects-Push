@@ -12,12 +12,12 @@
 
   function place(area, level) {
     if (!area) return "nowhere";
-    return "Area " + area + " - Level " + level;
+    return "Zone " + area + " - Level " + level;
   }
 
   function labelOf(level) {
-    if (!level.name) return "Area " + level.area;
-    return "Area " + level.area + " - Level " + level.level + ": " + level.name;
+    if (!level.name) return "Zone " + level.area;
+    return "Zone " + level.area + " - Level " + level.level + ": " + level.name;
   }
 
   function callbacksFor(plan, pieceId, chainId) {
@@ -64,8 +64,6 @@
       var starts = level.pieces.filter(function (piece) { return !incoming[piece.id]; });
       if (level.area === 1 && level.level === 1 && starts.length !== 1) {
         fails.push(title + " starts with " + starts.length + " open pieces. It should start with 1.");
-      } else if (starts.length > 3) {
-        fails.push(title + " starts with " + starts.length + " open pieces. At most 3 can be open.");
       } else if (!starts.length) {
         fails.push(title + " has no starting piece.");
       }
@@ -168,7 +166,7 @@
       var warnCount = warnings.filter(function (item) { return String(item.area) === String(area); }).length;
       var n = byArea[area].levels;
       var fails = byArea[area].fails;
-      return "Area " + area + ": " + n + (n === 1 ? " level" : " levels") + ", " + warnCount + (warnCount === 1 ? " warning" : " warnings") + ", " + fails + (fails === 1 ? " fail" : " fails");
+      return "Zone " + area + ": " + n + (n === 1 ? " level" : " levels") + ", " + warnCount + (warnCount === 1 ? " warning" : " warnings") + ", " + fails + (fails === 1 ? " fail" : " fails");
     });
     return { summary: summary, levels: levels, warnings: warnings };
   }

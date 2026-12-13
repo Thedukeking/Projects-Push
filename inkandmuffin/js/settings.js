@@ -210,6 +210,8 @@ export const SETTINGS = {
       // Hammers only are tuned here. Board orders, paw return and coin chances stay as they are.
       // Sofa 45, Side Table 65, Bookshelf 90, Rug 85, Pet Bed 110, Picture 80, Curtains 95, Wall 125. Total 695.
       items: [
+        // Test for now, while the Living Room is being replanned: pieces marked hidden stay in the room
+        // but give no board orders. Remove the flag to bring their orders back.
         { id: "sofa", name: "2 Seater Sofa", art: "sofa", chain: "yarn", pile: "build_pile_wood", anchor: "sofa", unlockAfter: "",
           slot: { type: "sofa", size: "2 Seater" },
           costs: [{ hammers: 10 }, { hammers: 15, tier: 3 }, { hammers: 20, tier: 4 }] },
@@ -219,19 +221,19 @@ export const SETTINGS = {
         { id: "bookshelf", name: "Medium Bookcase", art: "bookshelf", chain: "sticks", pile: "build_pile_wood", anchor: "bookshelf", unlockAfter: "",
           slot: { type: "bookcase", size: "Medium" },
           costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 40, tier: 5 }] },
-        { id: "rug", name: "Small Round Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
+        { id: "rug", hidden: true, name: "Small Round Rug", art: "rug", chain: "yarn", pile: "build_pile_fabric", anchor: "rug", unlockAfter: "",
           slot: { type: "rug", size: "Small" },
           costs: [{ hammers: 20 }, { hammers: 25, tier: 4 }, { hammers: 40, tier: 5 }] },
-        { id: "petbed", name: "Small Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
+        { id: "petbed", hidden: true, name: "Small Pet Bed", art: "petbed", chain: "yarn", pile: "build_pile_fabric", anchor: "petbed", unlockAfter: "",
           slot: { type: "petbed", size: "Small" },
           costs: [{ hammers: 25 }, { hammers: 35, tier: 4 }, { hammers: 50, tier: 5 }] },
-        { id: "picture", name: "Small Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
+        { id: "picture", hidden: true, name: "Small Picture", art: "picture", chain: "paint", pile: "build_frame_empty", anchor: "picture", unlockAfter: "",
           slot: { type: "picture", size: "Small" },
           costs: [{ hammers: 15 }, { hammers: 25, tier: 3 }, { hammers: 40, tier: 4 }] },
-        { id: "curtains", name: "Small Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
+        { id: "curtains", hidden: true, name: "Small Curtains", art: "curtains", chain: "yarn", pile: "build_curtain_pole", anchor: "window", unlockAfter: "",
           slot: { type: "curtains", size: "Small" },
           costs: [{ hammers: 20 }, { hammers: 30, tier: 4 }, { hammers: 45, tier: 5 }] },
-        { id: "wall", name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
+        { id: "wall", hidden: true, name: "Back Wall", art: "wall", chain: "paint", pile: "wall_construct", anchor: "wall", unlockAfter: "",
           slot: { type: "wall", size: "Back" },
           costs: [{ hammers: 25 }, { hammers: 40, tier: 4 }, { hammers: 60, tier: 5 }] },
       ],

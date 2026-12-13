@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { applyRecolour, fitVisibleIcons, render } from "./render.js";
+import { applyRecolour, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
 
@@ -72,26 +72,105 @@ function fitBoard() {
 
 let idleTimer = 0;
 
+// Idle prompts take turns: a merge wobble, then (when orders sit off screen) a nudge of the order strip.
+let idleTurn = 0;
+let stripSwiped = false;
+let fillableHidden = new Set();
+
+function hiddenOrders() {
+  const strip = stage.querySelector(".ostrip");
+  if (!strip) return null;
+  const pages = Number(strip.dataset.pages) || 1;
+  if (pages < 2) return null;
+  const which = game.state.screen === "daily" || game.state.screen === "daybuild" ? game.state.screen : "main";
+  const orders = which === "daily" ? (game.state.daily && game.state.daily.orders) || [] : which === "daybuild" ? (game.state.daybuild && game.state.daybuild.orders) || [] : game.state.orders || [];
+  const board = which === "daily" ? game.state.daily.board || [] : which === "daybuild" ? game.state.daybuild.board || [] : game.state.board || [];
+  const list = [];
+  orders.forEach((order, index) => {
+    if (!order || Math.floor(index / 2) === stripPage) return;
+    const want = order.items.filter((ask) => !ask.got);
+    const used = new Set();
+    const fillable = want.length > 0 && want.every((ask) => {
+      const at = board.findIndex((cell, spot) => !used.has(spot) && cell && !cell.kind && !cell.cobweb && cell.chain === ask.chain && cell.tier === ask.tier);
+      if (at < 0) return false;
+      used.add(at);
+      return true;
+    });
+    list.push({ index, fillable, key: `${order.piece || order.id || index}:${want.map((ask) => ask.chain + ask.tier).join(",")}` });
+  });
+  return { strip, list };
+}
+
+function nudgeOrders(info) {
+  const target = info.list.find((row) => row.fillable) || info.list[0];
+  if (!target) return false;
+  const right = Math.floor(target.index / 2) > stripPage;
+  const shift = right ? -14 : 14;
+  if (info.strip.animate) {
+    info.strip.animate(
+      [{ transform: "translateX(0)" }, { transform: `translateX(${shift}px)`, offset: 0.4 }, { transform: "translateX(0)" }],
+      { duration: 720, easing: "cubic-bezier(.3,1.35,.5,1)" },
+    );
+  }
+  const dots = info.strip.parentElement && info.strip.parentElement.querySelector(".odots");
+  if (dots) {
+    dots.classList.remove("pulse");
+    void dots.offsetWidth;
+    dots.classList.add("pulse");
+    setTimeout(() => dots.classList.remove("pulse"), 950);
+  }
+  return true;
+}
+
+// Called on each redraw: an off-screen order that has just become fillable gets a nudge straight away.
+function checkFillable() {
+  const info = hiddenOrders();
+  const now = new Set(info ? info.list.filter((row) => row.fillable).map((row) => row.key) : []);
+  const fresh = [...now].some((key) => !fillableHidden.has(key));
+  fillableHidden = now;
+  if (fresh && info && !game.state.modal) setTimeout(() => {
+    const again = hiddenOrders();
+    if (again && again.list.some((row) => row.fillable)) nudgeOrders(again);
+  }, 350);
+}
+
+function wobblePair() {
+  const groups = new Map();
+  stage.querySelectorAll(".grid .cell[data-drag]").forEach((cell) => {
+    const key = cell.dataset.hl || "";
+    if (!key.startsWith("pair-")) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(cell);
+  });
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list[0].classList.add("wiggle");
+    list[1].classList.add("wiggle");
+    return true;
+  }
+  return false;
+}
+
 function armIdle() {
   clearTimeout(idleTimer);
   stage.querySelectorAll(".cell.wiggle").forEach((node) => node.classList.remove("wiggle"));
   const screen = game.state.screen;
   if (!game.state.tutorial.done || (screen !== "board" && screen !== "daily" && screen !== "daybuild")) return;
-  idleTimer = setTimeout(() => {
-    const groups = new Map();
-    stage.querySelectorAll(".grid .cell[data-drag]").forEach((cell) => {
-      const key = cell.dataset.hl || "";
-      if (!key.startsWith("pair-")) return;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(cell);
-    });
-    for (const list of groups.values()) {
-      if (list.length < 2) continue;
-      list[0].classList.add("wiggle");
-      list[1].classList.add("wiggle");
+  const step = () => {
+    if (game.state.modal || drag) {
+      idleTimer = setTimeout(step, 5000);
       return;
     }
-  }, 5000);
+    stage.querySelectorAll(".cell.wiggle").forEach((node) => node.classList.remove("wiggle"));
+    const info = hiddenOrders();
+    const canNudge = info && info.list.length && (!stripSwiped || info.list.some((row) => row.fillable));
+    const nudgeTurn = idleTurn % 2 === 1;
+    idleTurn += 1;
+    if (canNudge && (nudgeTurn || !wobblePair())) nudgeOrders(info);
+    else if (!nudgeTurn || !canNudge) wobblePair();
+    idleTimer = setTimeout(step, 5000);
+  };
+  idleTimer = setTimeout(step, 5000);
 }
 
 function playFanfare(who, line) {
@@ -172,6 +251,10 @@ function wireStrip() {
   stripPage = Math.min(stripPage, pages - 1);
   strip.scrollLeft = stripPage * stripStep(strip);
   markDots(strip);
+  const swiped = () => { stripSwiped = true; };
+  strip.addEventListener("touchstart", swiped, { passive: true });
+  strip.addEventListener("wheel", swiped, { passive: true });
+  strip.addEventListener("pointerdown", swiped, { passive: true });
   strip.addEventListener("scroll", () => {
     const page = Math.max(0, Math.min(pages - 1, Math.round(strip.scrollLeft / stripStep(strip))));
     if (page !== stripPage) {
@@ -202,7 +285,41 @@ function nudgeStrip(x, y) {
   markDots(strip);
 }
 
+// A fresh piece plays a pop on its image. If that image was still decoding when the pop started,
+// some browsers keep the finished frame blank until the next repaint. Clearing the pop class once
+// it has run forces that repaint, and a timer covers a pop whose end event never arrives.
+function settlePops() {
+  stage.querySelectorAll(".cell.pop").forEach((cell) => {
+    const done = () => {
+      if (!cell.isConnected) return;
+      cell.classList.remove("pop", "pop-hi");
+      const image = cell.querySelector(".icon-fit img");
+      if (image) image.style.animation = "none";
+    };
+    const image = cell.querySelector(".icon-fit img");
+    if (image) image.addEventListener("animationend", done, { once: true });
+    setTimeout(done, 650);
+  });
+}
+
+// Every piece and generator image is fetched and decoded up front, so a new drop never waits on its art.
+function warmArt() {
+  const seen = new Set();
+  for (const id of Object.keys(SETTINGS.chains)) {
+    const def = SETTINGS.chains[id];
+    for (let tier = 1; tier <= def.names.length; tier++) {
+      const src = Assets.chain(id, tier);
+      if (src.startsWith("data:") || seen.has(src)) continue;
+      seen.add(src);
+      const image = new Image();
+      image.src = src;
+      if (image.decode) image.decode().catch(() => {});
+    }
+  }
+}
+
 function show() {
+  setStripPage(stripPage);
   stage.innerHTML = render(game.state, layout, toasts, mapRooms);
   stage.dataset.screen = game.state.screen;
   fitScene();
@@ -215,9 +332,11 @@ function show() {
   placeHint();
   applyRecolour(stage);
   fitVisibleIcons(stage);
+  settlePops();
   paintOutlines();
   movePets();
   armIdle();
+  checkFillable();
   armPieceOrder();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
@@ -1049,6 +1168,7 @@ if (SETTINGS.dailyEnabled && params.has("tree")) {
 
 fit();
 show();
+warmArt();
 setInterval(tick, 1000);
 window.__ink = game;
 window.__ink.refresh = show;

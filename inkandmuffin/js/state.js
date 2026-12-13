@@ -4,8 +4,7 @@ import {
 import {
   migrateCell, migrateDiscovered, shiftTier, ensureBaskets, coverFreshRows,
   samePlay, playMerge, rollDrop, uncoverNear, maybeBubble, bumpXp, seedLevel, expireTimed,
-  layBoard, nearestEmpty,
-} from "./boardplay.js";
+  layBoard, nearestEmpty, migrateChains } from "./boardplay.js";
 
 const KEY = "inkandmuffin.merge.v4";
 
@@ -166,7 +165,7 @@ export function freshState() {
     owned: [],
     pawPackDay: "",
     pawPackBought: 0,
-    discovered: { yarn: 0, sticks: 0, paint: 0, xmas: 0, ginger: 0, snow: 0 },
+    discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0, xmas: 0, ginger: 0, snow: 0 },
     stages: blankStages(),
     chosen: {},
     ownedStyles: {},
@@ -282,6 +281,10 @@ function sanitize(raw) {
   }
   if (!SETTINGS.weeklyEnabled && state.screen === "daily") state.screen = "home";
   state.pawJarStep = Number(raw.pawJarStep) || 0;
+  // A Paw Jar lesson closed early must not keep holding the board.
+  if (state.pawJarStep === 1 && !(raw.modal && raw.modal.type === "pawjar")) state.pawJarStep = 0;
+  state.roomId = typeof raw.roomId === "string" ? raw.roomId : "living";
+  state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
   state.pawJarReturn = raw.pawJarReturn || "board";
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
   state.tutorial = { ...base.tutorial, ...(raw.tutorial || {}) };
@@ -309,6 +312,8 @@ function sanitize(raw) {
     if (!raw.level) seedLevel(state);
   }
   state.shifted = 11;
+  if (raw.chainPlan !== 1) migrateChains(state);
+  state.chainPlan = 1;
   state.level = state.level || 1;
   state.xp = state.xp || 0;
   if (!SETTINGS.tutorial.enabled) {
@@ -449,7 +454,7 @@ function currentExpect(state) {
 }
 
 function isAllowed(state, action) {
-  if (state.pawJarStep === 1) return ["pawjar-go", "go:settings", "dismiss"].includes(action);
+  if (state.pawJarStep === 1 && state.modal && state.modal.type === "pawjar") return ["pawjar-go", "go:settings", "dismiss"].includes(action);
   if (state.pawJarStep === 2) return action === "pour" || action === "go:settings";
   if (state.pawJarStep === 3) return action === "pawjar-done" || action === "go:settings";
   const exp = currentExpect(state);
@@ -467,7 +472,7 @@ function isAllowed(state, action) {
   }
   if (state.screen === "settings" && action === "go:home") return true;
   if (!exp) return true;
-  if (action === "drop" && ["merge:yarn", "merge:sticks", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
+  if (action === "drop" && ["merge:yarn", "merge:sticks", "merge:timber", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
   if (exp === "basket-tap") return action.startsWith("cell-tap:");
   if (exp === "shop-skip") return action === "shop-skip" || action === "ask-buy:pawpack" || action === "spend-yes";
   if (exp === "shop-done") return action === "shop-done" || action === "tab:furniture";
@@ -678,7 +683,7 @@ function nearest(cells, cols, openRowsCount, preferCol) {
 }
 
 function mainNearest(state, chain) {
-  const prefer = { yarn: 1, sticks: 3, paint: 5, xmas: 2, wild: 3 }[chain] ?? 3;
+  const prefer = { yarn: 1, timber: 3, bluepaint: 5, xmas: 2, wild: 3 }[chain] ?? 3;
   return nearestOpen(state.board, SETTINGS.board.cols, state.boxes, prefer);
 }
 
@@ -751,6 +756,7 @@ function roomOrder(state, item, slot) {
     coins: SETTINGS.orders.pieceCoins,
     piece: item.id,
     room: true,
+    home: state.roomId || "living",
   };
 }
 
@@ -792,7 +798,22 @@ function addPieceOrder(state, id) {
 
 // Orders reach the board only from a room hammer tap. This just drops orders that no longer apply.
 function syncRoomOrders(state) {
-  const current = Array.isArray(state.orders) ? state.orders : [];
+  // Unfinished orders belong to their room. Orders from another room wait in parkedOrders until the player returns.
+  const here = state.roomId || "living";
+  const parked = state.parkedOrders || (state.parkedOrders = {});
+  const keep = [];
+  for (const order of Array.isArray(state.orders) ? state.orders : []) {
+    if (!order) continue;
+    const home = order.home || here;
+    if (home === here) keep.push(order);
+    else (parked[home] = parked[home] || []).push(order);
+  }
+  if (parked[here] && parked[here].length) {
+    keep.push(...parked[here]);
+    delete parked[here];
+  }
+  state.orders = keep;
+  const current = state.orders;
   const ids = new Set(openOrderPieces(state).map((item) => item.id));
   const next = current.filter((order) => order && order.room && ids.has(order.piece));
   let grew = false;
@@ -916,7 +937,7 @@ function finishTutorial(state) {
   state.tutorial.done = true;
   state.skipTreat = true;
   state.discovered.yarn = Math.max(state.discovered.yarn || 0, 3);
-  state.discovered.sticks = Math.max(state.discovered.sticks || 0, 3);
+  state.discovered.timber = Math.max(state.discovered.timber || 0, 3);
   state.seen.board = true;
   state.seen.room = true;
   state.seen.styleTip = true;
@@ -1173,8 +1194,8 @@ function tapBasket(state, chain, effects) {
     const dropChain = allowed.includes(chain) ? chain : allowed[0];
     return dailyBasket(state, effects, dropChain, whichFrom(state.screen));
   }
-  if (chain === "paint" && !paintOpen(state)) {
-    effects.push({ toast: "The Paint Tin opens once the Picture is Getting There." });
+  if (chain === "bluepaint" && !paintOpen(state)) {
+    effects.push({ toast: "The Brush Set opens once the Picture is Getting There." });
     return fail();
   }
   if (state.paws < 1) {
@@ -2203,7 +2224,7 @@ function apply(state, action, arg, effects) {
   } else if (action.startsWith("unstash:")) {
     const slot = Number(action.slice(8));
     const item = state.storage[slot];
-    const spot = item && mainNearest(state, item.chain);
+    const spot = item ? state.board.findIndex((cell, at) => !cell && cellOpen(state, at)) : -1;
     if (!item || spot < 0) {
       effects.push({ toast: spot < 0 ? "The board is full." : "That slot is empty." });
       result = fail();

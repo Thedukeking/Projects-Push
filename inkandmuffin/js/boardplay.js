@@ -1,4 +1,4 @@
-import { SETTINGS, chainMax } from "./settings.js";
+import { SETTINGS, chainMax, dropChains, genLevels } from "./settings.js";
 
 // Old tier -> new tier, by the piece you already had. Removed paint pots land on the nearest pot that stayed.
 const CHAIN_SHIFT = {
@@ -73,7 +73,7 @@ export function coverFreshRows(board, fromIndex) {
 
 export function samePlay(a, b) {
   if (!a || !b || a.kind === "cover" || b.kind === "cover" || a.kind === "bubble" || b.kind === "bubble") return false;
-  if (a.kind === "basket" && b.kind === "basket") return a.chain === b.chain && a.level === b.level && a.level < 3;
+  if (a.kind === "basket" && b.kind === "basket") return a.chain === b.chain && (a.level || 1) === (b.level || 1) && (a.level || 1) < genLevels(a.chain);
   if (a.kind === "sock" && b.kind === "sock") return a.tier === 1 && b.tier === 1;
   if (a.kind === "gift" && b.kind === "gift") return a.tier === b.tier && a.tier < 3;
   if (a.kind || b.kind || !a.chain || !b.chain) return false;
@@ -89,6 +89,9 @@ export function playMerge(a, b) {
   if (a.kind === "gift") return { kind: "gift", tier: a.tier + 1 };
   if (a.chain === "wild") return { chain: b.chain, tier: b.tier + 1 };
   if (b.chain === "wild") return { chain: a.chain, tier: a.tier + 1 };
+  const def = SETTINGS.chains[a.chain];
+  // Merging up to a main chain's first generator tier makes the generator itself.
+  if (def && def.gen && a.tier + 1 >= def.gen) return { kind: "basket", chain: a.chain, level: 1 };
   return { chain: a.chain, tier: a.tier + 1 };
 }
 
@@ -112,15 +115,18 @@ function freeSpot(state, prefer) {
 export function rollDrop(chain, level) {
   const row = SETTINGS.drops;
   const lv = Math.max(0, Math.min(2, (level || 1) - 1));
-  const pair = SETTINGS.basketChains[chain] || [chain];
+  const pair = dropChains(chain);
   const roll = Math.random();
   if (roll < row.sock[lv]) return { kind: "sock", tier: 1 };
   const useMain = !pair[1] || Math.random() < (row.main || 0.6);
   const picked = useMain ? pair[0] : pair[1];
+  // Guidelines: every generator drops from Tier 1 upward and higher tiers widen the range.
+  // A Tier 7 generator (level 1) drops tiers 1 and 2; each level above adds one more tier.
   let tier = 1;
   const tierRoll = Math.random();
-  if (tierRoll < row.tier3[lv]) tier = Math.min(3, chainMax(picked));
-  else if (tierRoll < row.tier3[lv] + row.tier2[lv]) tier = Math.min(2, chainMax(picked));
+  const top = Math.min(chainMax(picked), (level || 1) + 1);
+  if (top >= 3 && tierRoll < row.tier3[lv]) tier = 3;
+  else if (top >= 2 && tierRoll < row.tier3[lv] + row.tier2[lv]) tier = 2;
   return { chain: picked, tier };
 }
 
@@ -211,8 +217,8 @@ function askTier(state, chain, lo, hi) {
 
 export function makeTimedOrder(state, slot) {
   const who = (state.cast && state.cast[slot] && state.cast[slot].id) || (slot === 0 ? "ink" : "muffin");
-  const chains = ["yarn", "sticks"];
-  if ((state.stages.wall || 0) >= 3) chains.push("paint");
+  const chains = ["yarn", "timber"];
+  if ((state.stages.wall || 0) >= 3) chains.push("bluepaint");
   const big = Math.random() < SETTINGS.orders.bigChance;
   const chain = chains[Math.floor(Math.random() * chains.length)];
   const items = [];
@@ -290,10 +296,10 @@ export function layBoard(mode) {
       { fx: true, fy: true, chains: ["ginger", "snow"], basket: null },
     ]
     : [
-      { fx: false, fy: false, chains: ["sticks", "fixings"], basket: "sticks" },
+      { fx: false, fy: false, chains: ["timber", "fixings"], basket: "timber" },
       { fx: true, fy: false, chains: ["yarn", "buttons"], basket: null },
       { fx: false, fy: true, chains: ["yarn", "buttons"], basket: null },
-      { fx: true, fy: true, chains: ["paint", "greenpaint"], basket: "paint" },
+      { fx: true, fy: true, chains: ["bluepaint"], basket: "bluepaint" },
     ];
   corners.forEach((corner, cornerIndex) => {
     covers.forEach(([col, row], index) => {
@@ -350,4 +356,58 @@ export function bumpXp(state, amount) {
     guard += 1;
   }
   return notes;
+}
+
+// Save migration to the planned chains. Old ids are renamed; tiers that no longer exist land on the nearest one.
+const RENAME = { sticks: "timber", paint: "bluepaint", greenpaint: "bluepaint" };
+
+function remapPiece(cell) {
+  if (!cell || typeof cell !== "object") return cell;
+  if (cell.kind === "cover") return cell.hidden ? { ...cell, hidden: remapPiece(cell.hidden) } : cell;
+  if (cell.kind === "basket") {
+    const chain = cell.chain === "sticks" ? "timber" : cell.chain === "paint" ? "bluepaint" : cell.chain;
+    const most = Math.max(1, genLevels(chain));
+    return { ...cell, chain, level: Math.min(cell.level || 1, most) };
+  }
+  if (cell.kind || !cell.chain || cell.chain === "wild") return cell;
+  const old = cell.chain;
+  const chain = RENAME[old] || old;
+  const def = SETTINGS.chains[chain];
+  if (!def) return null;
+  // An old Wooden Crate or Workbench becomes a Wood Crate generator.
+  if (old === "sticks" && cell.tier >= 7 && !cell.cobweb) return { kind: "basket", chain: "timber", level: Math.min(cell.tier - 6, Math.max(1, genLevels("timber"))) };
+  const top = def.gen ? def.gen - 1 : chainMax(chain);
+  return { ...cell, chain, tier: Math.max(1, Math.min(cell.tier || 1, top)) };
+}
+
+function remapOrder(order) {
+  if (!order || !Array.isArray(order.items)) return order;
+  return { ...order, items: order.items.map((ask) => {
+    const chain = RENAME[ask.chain] || ask.chain;
+    const def = SETTINGS.chains[chain];
+    const top = def ? (def.gen ? def.gen - 1 : chainMax(chain)) : ask.tier;
+    return { ...ask, chain, tier: Math.max(1, Math.min(ask.tier, top)) };
+  }) };
+}
+
+export function migrateChains(state) {
+  const cells = (list) => (Array.isArray(list) ? list.map(remapPiece) : list);
+  state.board = cells(state.board);
+  state.storage = cells(state.storage);
+  if (state.daily) state.daily.board = cells(state.daily.board);
+  if (state.daybuild) state.daybuild.board = cells(state.daybuild.board);
+  state.orders = (state.orders || []).map(remapOrder);
+  if (state.daily && state.daily.orders) state.daily.orders = state.daily.orders.map(remapOrder);
+  for (const room of Object.keys(state.parkedOrders || {})) state.parkedOrders[room] = state.parkedOrders[room].map(remapOrder);
+  const seen = { ...(state.discovered || {}) };
+  const timber = seen.sticks || 0;
+  const paint = Math.max(seen.paint || 0, seen.greenpaint || 0);
+  delete seen.sticks;
+  delete seen.paint;
+  delete seen.greenpaint;
+  seen.yarn = Math.min(seen.yarn || 0, 6);
+  seen.timber = Math.max(seen.timber || 0, Math.min(timber, 6 + genLevels("timber")));
+  seen.bluepaint = Math.max(seen.bluepaint || 0, Math.min(paint, 6));
+  state.discovered = seen;
+  state.foundBaskets = (state.foundBaskets || ["yarn"]).map((id) => (id === "sticks" ? "timber" : id === "paint" ? "bluepaint" : id)).filter((id, i, all) => all.indexOf(id) === i);
 }

@@ -27,7 +27,7 @@ export const SETTINGS = {
   reveal: {
     minTier: 6,
     // Chains whose early tiers are noted in Recipes without a pop-up.
-    quietBelow: { yarn: 4, sticks: 4, paint: 4, buttons: 3, fixings: 3 },
+    quietBelow: { yarn: 4, timber: 4, bluepaint: 4, buttons: 3, fixings: 3 },
     paws: 10,
   },
 
@@ -55,30 +55,30 @@ export const SETTINGS = {
     boxes: [
       { index: 0, chain: "yarn", tier: 1 },
       { index: 3, chain: "yarn", tier: 3 },
-      { index: 6, chain: "sticks", tier: 1 },
+      { index: 6, chain: "timber", tier: 1 },
       { index: 21, chain: "yarn", tier: 1 },
-      { index: 27, chain: "sticks", tier: 1 },
-      { index: 35, chain: "sticks", tier: 3 },
+      { index: 27, chain: "timber", tier: 1 },
+      { index: 35, chain: "timber", tier: 3 },
       { index: 41, chain: "yarn", tier: 1 },
       { index: 49, chain: "yarn", tier: 1 },
-      { index: 52, chain: "sticks", tier: 1 },
-      { index: 55, chain: "sticks", tier: 3 },
+      { index: 52, chain: "timber", tier: 1 },
+      { index: 55, chain: "timber", tier: 3 },
     ],
     webs: [
       { index: 8, chain: "yarn", tier: 1 },
       { index: 10, chain: "yarn", tier: 3 },
-      { index: 14, chain: "sticks", tier: 1 },
+      { index: 14, chain: "timber", tier: 1 },
       { index: 16, chain: "yarn", tier: 1 },
-      { index: 20, chain: "sticks", tier: 3 },
+      { index: 20, chain: "timber", tier: 3 },
       { index: 26, chain: "yarn", tier: 1 },
-      { index: 32, chain: "sticks", tier: 1 },
+      { index: 32, chain: "timber", tier: 1 },
     ],
   },
 
   baskets: {
     yarn: "Yarn Basket",
-    sticks: "Wood Crate",
-    paint: "Paint Tin",
+    timber: "Wood Crate",
+    bluepaint: "Brush Set",
   },
 
   orderSlots: 2,
@@ -191,8 +191,8 @@ export const SETTINGS = {
   },
   basketChains: {
     yarn: ["yarn", "buttons"],
-    sticks: ["sticks", "fixings"],
-    paint: ["paint", "greenpaint"],
+    timber: ["timber", "fixings"],
+    bluepaint: ["bluepaint"],
     xmas: ["xmas"],
     ginger: ["ginger"],
     snow: ["snow"],
@@ -216,17 +216,17 @@ export const SETTINGS = {
       // Area 1 Level 1. One painted look per piece, stacked over the backdrop.
       // Each piece is one order on the main board. needs is the full order, as planned.
       items: [
-        { id: "sofa", name: "Sofa", art: "lr/sofa", unlockAfter: "", needs: [{ chain: "sticks", tier: 3 }, { chain: "sticks", tier: 3 }, { chain: "yarn", tier: 3 }, { chain: "buttons", tier: 1 }] },
+        { id: "sofa", name: "Sofa", art: "lr/sofa", unlockAfter: "", needs: [{ chain: "timber", tier: 3 }, { chain: "timber", tier: 3 }, { chain: "yarn", tier: 3 }, { chain: "buttons", tier: 1 }] },
         { id: "rug", name: "Rug", art: "lr/rug", unlockAfter: "sofa", needs: [{ chain: "yarn", tier: 3 }, { chain: "yarn", tier: 3 }] },
-        { id: "wall", name: "Wall Paint", art: "lr/bg_painted", unlockAfter: "sofa", needs: [{ chain: "paint", tier: 3 }, { chain: "paint", tier: 3 }] },
-        { id: "lamp", name: "Lamp", art: "lr/lamp", unlockAfter: "sofa", needs: [{ chain: "yarn", tier: 5 }, { chain: "paint", tier: 4 }] },
-        { id: "table", name: "Coffee Table", art: "lr/rug_table", unlockAfter: "rug", needs: [{ chain: "sticks", tier: 4 }, { chain: "sticks", tier: 4 }, { chain: "fixings", tier: 1 }] },
+        { id: "wall", name: "Wall Paint", art: "lr/bg_painted", unlockAfter: "sofa", needs: [{ chain: "bluepaint", tier: 3 }, { chain: "bluepaint", tier: 3 }] },
+        { id: "lamp", name: "Lamp", art: "lr/lamp", unlockAfter: "sofa", needs: [{ chain: "yarn", tier: 5 }, { chain: "bluepaint", tier: 4 }] },
+        { id: "table", name: "Coffee Table", art: "lr/rug_table", unlockAfter: "rug", needs: [{ chain: "timber", tier: 4 }, { chain: "timber", tier: 4 }, { chain: "fixings", tier: 1 }] },
         { id: "cushions", name: "Cushions", art: "lr/sofa_cushions_muffin", unlockAfter: "rug", needs: [{ chain: "yarn", tier: 4 }, { chain: "yarn", tier: 4 }, { chain: "buttons", tier: 1 }] },
-        { id: "painting", name: "Painting", art: "lr/painting", unlockAfter: "wall", needs: [{ chain: "paint", tier: 4 }, { chain: "sticks", tier: 4 }] },
-        { id: "bookcase", name: "Bookcase", art: "lr/bookcase", unlockAfter: "wall", needs: [{ chain: "sticks", tier: 6 }, { chain: "sticks", tier: 5 }, { chain: "fixings", tier: 2 }, { chain: "fixings", tier: 2 }] },
+        { id: "painting", name: "Painting", art: "lr/painting", unlockAfter: "wall", needs: [{ chain: "bluepaint", tier: 4 }, { chain: "timber", tier: 4 }] },
+        { id: "bookcase", name: "Bookcase", art: "lr/bookcase", unlockAfter: "wall", needs: [{ chain: "timber", tier: 6 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }, { chain: "fixings", tier: 2 }] },
         // Callbacks: these need pieces from later rooms, so they stay closed for now.
-        { id: "vase", name: "Vase of Flowers", art: "lr/bookcase_vase", unlockAfter: "bookcase", needs: [], callback: "Needs Flowers from the Seed Tray. That opens in a later room." },
-        { id: "teapot", name: "Teapot", art: "lr/rug_table_teapot", unlockAfter: "table", needs: [], callback: "Needs Kitchenware from the Kitchen Cupboard. That opens in the Kitchen." },
+        { id: "vase", name: "Vase of Flowers", art: "lr/bookcase_vase", unlockAfter: "bookcase", needs: [{ chain: "flowers", tier: 2 }, { chain: "bluepaint", tier: 4 }] },
+        { id: "teapot", name: "Teapot", art: "lr/rug_table_teapot", unlockAfter: "table", needs: [{ chain: "kitchenware", tier: 3 }] },
       ],
     },
   },
@@ -281,12 +281,20 @@ export const SETTINGS = {
   roomClear: { paws: 80, coins: 20 },
 
   chains: {
-    yarn: { name: "Yarn", names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Knitted Scarf", "Cushion", "Blanket", "Patchwork Quilt", "Blanket Fort"] },
-    buttons: { name: "Buttons", names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"] },
-    sticks: { name: "Timber", names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wooden Crate", "Workbench", "Muffin's Kennel"] },
-    fixings: { name: "Fixings", names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"] },
-    paint: { name: "Blue Paint", names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Blue Paint Roller", "Paint Palette", "Artist's Easel"] },
-    greenpaint: { name: "Green Paint", names: ["Green Paint Drop", "Green Paint Splodge", "Green Paint Tube", "Green Spray Can", "Green Paint Pot", "Green Paint Roller"] },
+    // Chains follow planning/plan-data.js. art holds the icon file per tier; null means no art yet, so that tier is held back.
+    // A main chain's tiers from gen upward are its generators: merging up the tier below makes one.
+    yarn: { name: "Yarn", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Fabric Bundle", "Yarn Basket", "Knitting Bag", "Spinning Wheel", "Sewing Machine"], art: ["yarn_1", "yarn_2", "yarn_3", "yarn_4", "yarn_5", "yarn_8", "basket_yarn", null, null, null] },
+    buttons: { name: "Buttons", kind: "side", of: "yarn", unlock: { area: 1, level: 1 }, names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"], art: ["buttons_1", "buttons_2", "buttons_3", "buttons_4", "buttons_5", "buttons_6"] },
+    timber: { name: "Timber", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"], art: ["sticks_1", "sticks_2", "sticks_3", "sticks_4", "sticks_5", "sticks_6", "basket_sticks", "sticks_9", null] },
+    fixings: { name: "Fixings", kind: "side", of: "timber", unlock: { area: 1, level: 1 }, names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"], art: ["fixings_1", "fixings_2", "fixings_3", "fixings_4", "fixings_5", "fixings_6"] },
+    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "basket_paint", null, null] },
+    wallpaper: { name: "Wallpaper", kind: "side", of: "bluepaint", unlock: { area: 1, level: 3 }, names: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"], art: [null, null, null, null, null, null] },
+    kitchenware: { name: "Kitchenware", kind: "main", gen: 6, unlock: { area: 1, level: 2 }, names: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"], art: [null, null, null, null, null, null, null, null] },
+    baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: [null, null, null, null, null, null] },
+    plants: { name: "Plants", kind: "main", gen: 6, unlock: { area: 1, level: 4 }, names: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"], art: [null, null, null, null, null, null, null, null] },
+    flowers: { name: "Flowers", kind: "side", of: "plants", unlock: { area: 1, level: 4 }, names: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"], art: [null, null, null, null, null, null] },
+    books: { name: "Books", kind: "main", gen: 6, unlock: { area: 2, level: 1 }, names: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"], art: [null, null, null, null, null, null, null, null] },
+    writing: { name: "Writing", kind: "side", of: "books", unlock: { area: 2, level: 1 }, names: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"], art: [null, null, null, null, null] },
     xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Candy Cane", "Christmas Stocking", "Small Present", "Wrapped Present", "Present Pile", "Santa's Sack", "Christmas Tree"] },
     ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Baking Tray", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House", "Gingerbread Village"] },
     snow: { name: "Snow", names: ["Snowflake", "Snowball", "Snowball Pile", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family", "Igloo"] },
@@ -417,8 +425,54 @@ export function coverTintFor(which) {
   return tint ? String(tint) : "";
 }
 
+// The furthest area and level the game has opened. Chains from later levels stay out of the drops until then.
+export const REACHED = { area: 1, level: 1 };
+
+export function chainOpen(id) {
+  const chain = SETTINGS.chains[id];
+  if (!chain || !chain.unlock) return true;
+  return chain.unlock.area < REACHED.area || (chain.unlock.area === REACHED.area && chain.unlock.level <= REACHED.level);
+}
+
+export function chainArt(id, tier) {
+  const chain = SETTINGS.chains[id];
+  if (!chain) return null;
+  if (!chain.art) return `${id}_${tier}`;
+  return chain.art[tier - 1] || null;
+}
+
+// Highest tier reachable by merging. For a main chain that is its first generator tier.
 export function chainMax(chain) {
-  return SETTINGS.chains[chain].names.length;
+  const def = SETTINGS.chains[chain];
+  if (!def) return 1;
+  if (!def.art) return def.names.length;
+  let top = 0;
+  while (top < def.names.length && def.art[top]) top += 1;
+  return def.gen ? Math.min(top, def.gen) : top;
+}
+
+// How many generator tiers of a chain have art, so can be reached.
+export function genLevels(chain) {
+  const def = SETTINGS.chains[chain];
+  if (!def || !def.gen || !def.art) return 0;
+  let n = 0;
+  while (def.gen - 1 + n < def.names.length && def.art[def.gen - 1 + n]) n += 1;
+  return n;
+}
+
+export function genTier(chain, level = 1) {
+  const def = SETTINGS.chains[chain];
+  return def && def.gen ? def.gen + Math.max(1, level) - 1 : 0;
+}
+
+export function genName(chain, level = 1) {
+  const tier = genTier(chain, level);
+  if (tier) return chainName(chain, tier);
+  return SETTINGS.baskets[chain] || (chain === "xmas" ? "Christmas Basket" : chain === "ginger" ? "Cookie Tin" : chain === "snow" ? "Snow Bucket" : "Basket");
+}
+
+export function dropChains(gen) {
+  return (SETTINGS.basketChains[gen] || [gen]).filter(chainOpen);
 }
 
 export function chainName(chain, tier) {

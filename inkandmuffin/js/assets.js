@@ -1,3 +1,8 @@
+import { chainArt, genTier } from "./settings.js";
+
+// A clear pixel for tiers that have no art yet. Those tiers are never reachable in play.
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 // Every image the game draws is named here. Swap files, not call sites.
 // Final art keeps these filenames. Missing files fall back through Placeholders
 // until the painted files are dropped in beside them.
@@ -70,17 +75,16 @@ export const Assets = {
     return `img/icons/pet_${who}_back.webp`;
   },
   chain(id, tier) {
-    const file = id === "paint" ? "bluepaint" : id;
-    return `img/icons/${file}_${tier}.webp`;
+    const file = chainArt(id, tier);
+    return file ? `img/icons/${file}.webp` : BLANK;
   },
   room(part, stage) {
     return `img/room/${part}_${stage}.webp`;
   },
   basket(id, level = 1) {
+    const tier = genTier(id, level);
+    if (tier && chainArt(id, tier)) return `img/icons/${chainArt(id, tier)}.webp`;
     const file = id === "xmas" ? "daily" : id;
-    if ((file === "yarn" || file === "sticks" || file === "paint") && level >= 2) {
-      return `img/icons/basket_${file}_${Math.min(3, level)}.webp`;
-    }
     return `img/icons/basket_${file}.webp`;
   },
   boost(id) {

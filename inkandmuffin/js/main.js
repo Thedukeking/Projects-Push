@@ -218,6 +218,7 @@ function show() {
   paintOutlines();
   movePets();
   armIdle();
+  armPieceOrder();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
 }
@@ -321,12 +322,6 @@ function pushToast(text) {
 }
 
 function spotlightNodes(tut) {
-  const done = stage.querySelector("[data-hl='style-done']");
-  if (done) return [done];
-  if (tut.planTop) {
-    const top = stage.querySelector(".plan-top");
-    return top ? [top] : [];
-  }
   if (tut.lit) {
     const card = stage.querySelector(".scrim .card");
     return card ? [card] : [];
@@ -473,23 +468,6 @@ function movePets() {
   lastPets = next;
 }
 
-function dust(id, big) {
-  const piece = stage.querySelector(`[data-piece="${id}"]`);
-  if (!piece) return;
-  const outer = stage.getBoundingClientRect();
-  const box = piece.getBoundingClientRect();
-  const scale = outer.width / (stage.offsetWidth || 390) || 1;
-  const count = big ? 16 : 8;
-  for (let i = 0; i < count; i++) {
-    const bit = document.createElement("i");
-    bit.className = "dust";
-    bit.style.left = `${(box.left + box.width / 2 - outer.left) / scale + (Math.random() * 36 - 18)}px`;
-    bit.style.top = `${(box.bottom - 8 - outer.top) / scale}px`;
-    stage.appendChild(bit);
-    setTimeout(() => bit.remove(), 700);
-  }
-}
-
 function buzz(pattern) {
   try { navigator.vibrate?.(pattern); } catch { /* this browser has no vibration */ }
 }
@@ -578,6 +556,71 @@ function showFind(reveal) {
   setTimeout(() => card.remove(), 2200);
 }
 
+// The hammer pop-up turns itself into an order after a short look, unless the player taps first.
+let pieceTimer = 0;
+let pieceShown = "";
+
+function armPieceOrder() {
+  const modal = game.state.modal;
+  const key = modal && modal.type === "piece-order" ? modal.itemId : "";
+  if (key === pieceShown) return;
+  pieceShown = key;
+  clearTimeout(pieceTimer);
+  if (!key || tutorialView(game.state)) return;
+  pieceTimer = setTimeout(() => {
+    const now = game.state.modal;
+    if (now && now.type === "piece-order" && now.itemId === key) handle(game.perform("piece-order-go"));
+  }, 2600);
+}
+
+// Slides the pop-up card into its order slot, scrolling the order bar first if the slot is off screen.
+function landOrder(slot, from, ghost) {
+  const strip = stage.querySelector(".ostrip");
+  const target = strip && strip.children[slot];
+  if (!target) return;
+  const pages = Number(strip.dataset.pages) || 1;
+  const page = Math.min(pages - 1, Math.floor(slot / 2));
+  const moving = page !== stripPage || Math.abs(strip.scrollLeft - page * stripStep(strip)) > 2;
+  stripPage = page;
+  markDots(strip);
+  if (moving) strip.scrollTo({ left: page * stripStep(strip), behavior: "smooth" });
+  if (!from || !ghost) {
+    target.classList.add("landed");
+    setTimeout(() => target.classList.remove("landed"), 900);
+    return;
+  }
+  target.classList.add("landing");
+  ghost.classList.add("order-ghost");
+  ghost.removeAttribute("data-act");
+  ghost.querySelectorAll("[data-act],[data-hl]").forEach((node) => {
+    node.removeAttribute("data-act");
+    node.removeAttribute("data-hl");
+  });
+  ghost.style.left = `${from.left}px`;
+  ghost.style.top = `${from.top}px`;
+  ghost.style.width = `${from.logicalW}px`;
+  ghost.style.transform = `scale(${from.scale})`;
+  document.body.appendChild(ghost);
+  setTimeout(() => {
+    const live = stage.querySelector(`.ostrip [data-hl="order-${slot}"]`) || target;
+    const to = live.getBoundingClientRect();
+    const sx = to.width / from.logicalW;
+    const sy = to.height / (from.height / from.scale);
+    const anim = ghost.animate([
+      { transform: `translate(0px, 0px) scale(${from.scale})`, opacity: 1 },
+      { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${sx}, ${sy})`, opacity: 0.2 },
+    ], { duration: 700, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" });
+    anim.onfinish = () => {
+      ghost.remove();
+      const node = stage.querySelector(`.ostrip [data-hl="order-${slot}"]`);
+      if (!node) return;
+      node.classList.remove("landing");
+      node.classList.add("landed");
+      setTimeout(() => node.classList.remove("landed"), 900);
+    };
+  }, moving ? 560 : 80);
+}
+
 function handle(res) {
   if (!res) return;
   if (res.blocked) {
@@ -611,7 +654,20 @@ function handle(res) {
     for (const fly of list) flights.push({ ...fly, at: flyFrom(fly) });
   }
   if (res.ok && !played) audio.play("tap");
+  const landing = (res.effects || []).find((effect) => effect.landOrder != null && effect.landOrder >= 0);
+  let fromBox = null;
+  let ghost = null;
+  if (landing) {
+    const card = stage.querySelector(".card.piece-order");
+    if (card) {
+      const box = card.getBoundingClientRect();
+      const scale = box.width / (card.offsetWidth || box.width);
+      fromBox = { left: box.left, top: box.top, height: box.height, logicalW: card.offsetWidth || box.width, scale };
+      ghost = card.cloneNode(true);
+    }
+  }
   show();
+  if (landing) landOrder(landing.landOrder, fromBox, ghost);
   for (const wipe of wipes) spawnWipe(wipe);
   for (const at of opened) spawnGift(at);
   launchFlights(flights);
@@ -619,7 +675,6 @@ function handle(res) {
     if (effect.reveal) showFind(effect.reveal);
     if (effect.fanfare) playFanfare(effect.fanfare, effect.line);
     if (effect.pets) playPetCheer();
-    if (effect.repair) dust(effect.repair, effect.cheer);
     if (effect.cheer) {
       stage.classList.add("cheer");
       setTimeout(() => stage.classList.remove("cheer"), 700);

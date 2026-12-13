@@ -99,9 +99,6 @@ export const Assets = {
   },
   oddSock: "img/icons/odd_sock.webp",
   sockPair: "img/icons/sock_pair.webp",
-  cover(name) {
-    return `img/ui/${name}.webp`;
-  },
   level: "img/ui/icon_level.webp",
   boardXmas: "img/ui/board_bg_xmas.webp",
   homeBg: "img/ui/home_bg.webp",

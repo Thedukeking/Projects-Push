@@ -45,9 +45,6 @@ export const SETTINGS = {
   board: {
     cols: 7,
     rows: 9,
-    // One cover file per board. coverTint is a hue in degrees for a later board. Empty keeps the file's own colours.
-    cover: "cover_heart_mustard",
-    coverTint: "",
     // Moving boxes are off for now. Flip this to bring them back.
     boxesEnabled: false,
     // Boxes sit on corners and edges. Each hides a webbed piece.
@@ -163,8 +160,6 @@ export const SETTINGS = {
   daily: {
     cols: 7,
     rows: 9,
-    cover: "cover_heart_mustard",
-    coverTint: "",
     chains: ["xmas", "ginger", "snow"],
     streakDays: 5,
     weekLength: 7,
@@ -291,7 +286,7 @@ export const SETTINGS = {
     buttons: { name: "Buttons", kind: "side", of: "yarn", unlock: { area: 1, level: 1 }, names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"], art: ["buttons_1", "buttons_2", "buttons_3", "buttons_4", "buttons_5", "buttons_6"] },
     timber: { name: "Timber", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"], art: ["sticks_1", "sticks_2", "sticks_3", "sticks_4", "sticks_5", "sticks_6", "basket_sticks", "sticks_9", "gen_log_store"] },
     fixings: { name: "Fixings", kind: "side", of: "timber", unlock: { area: 1, level: 1 }, names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"], art: ["fixings_1", "fixings_2", "fixings_3", "fixings_4", "fixings_5", "fixings_6"] },
-    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "basket_paint", "gen_painters_trolley", "gen_paint_mixer"] },
+    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "gen_brush_set", "gen_painters_trolley", "gen_paint_mixer"] },
     wallpaper: { name: "Wallpaper", kind: "side", of: "bluepaint", unlock: { area: 1, level: 3 }, names: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"], art: ["wallpaper_scrap", "wallpaper_pattern_swatch", "wallpaper_roll", "wallpaper_roll_bundle", "wallpaper_paste_brush", "wallpaper_pasting_table"] },
     kitchenware: { name: "Kitchenware", kind: "main", gen: 6, unlock: { area: 1, level: 2 }, names: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"], art: ["kitchenware_teacup", "kitchenware_mug", "kitchenware_teapot", "kitchenware_mixing_bowl", "kitchenware_dinner_plate", "gen_kitchen_cupboard", "gen_pots_and_pans", "gen_range_cooker"] },
     baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: ["baking_butter_dish", "baking_flour_bag", "baking_dough", "baking_cake_tin", "baking_loaf_tin", "baking_bread_loaf"] },
@@ -417,16 +412,6 @@ export function builtCount(stages) {
 
 export function itemById(id) {
   return roomItems().find((item) => item.id === id);
-}
-
-export function coverFor(which) {
-  if (which === "daily" || which === "daybuild") return SETTINGS.daily.cover;
-  return SETTINGS.board.cover;
-}
-
-export function coverTintFor(which) {
-  const tint = which === "daily" || which === "daybuild" ? SETTINGS.daily.coverTint : SETTINGS.board.coverTint;
-  return tint ? String(tint) : "";
 }
 
 // The furthest area and level the game has opened. Chains from later levels stay out of the drops until then.

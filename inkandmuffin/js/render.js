@@ -1,7 +1,7 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, coverFor, coverTintFor, fitLabels, fmt, itemNeeds, rewardById, slotFits, chainArt, chainOpen, genName } from "./settings.js";
+  SETTINGS, builtCount, chainName, fitLabels, fmt, itemNeeds, rewardById, slotFits, chainArt, chainOpen, genName } from "./settings.js";
 import {
   countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, tutorialView, unlocked, weekCountdown,
 } from "./state.js";
@@ -199,7 +199,7 @@ function known(state, chain, tier) {
 function askIcon(state, ask, longest = 0.7) {
   const src = Assets.chain(ask.chain, ask.tier);
   const name = chainName(ask.chain, ask.tier);
-  // Items the player has not found yet show as a soft shape with a question mark.
+  // Items the player has not found yet show as their dark silhouette with a plain question mark, as in the Recipe Book.
   if (!ask.got && !known(state, ask.chain, ask.tier)) {
     const shape = chainArt(ask.chain, ask.tier) ? boundsIcon(src, "", longest) : "";
     return `<span class="unknown" aria-label="Not Found Yet">${shape}<i aria-hidden="true">?</i></span>`;
@@ -268,37 +268,7 @@ function giftLongest(tier) {
   return 0.55;
 }
 
-const COVER_LONG = 0.84;
-
-function coveredPiece(hidden) {
-  if (!hidden) return "";
-  if (hidden.kind === "basket") {
-    const name = genName(hidden.chain, hidden.level || 1);
-    return img(Assets.basket(hidden.chain, hidden.level || 1), name, 'class="blanket-item"');
-  }
-  if (hidden.kind === "gift") {
-    const tier = hidden.tier || 1;
-    const key = tier >= 3 ? "gift_3" : tier === 2 ? "gift_2" : "gift_closed";
-    return fittedIcon(Assets.giftAt(tier), "Gift Box", key, giftLongest(tier));
-  }
-  if (hidden.kind === "sock") {
-    const pair = hidden.tier >= 2;
-    return boundsIcon(pair ? Assets.sockPair : Assets.oddSock, pair ? "Pair Of Socks" : "Odd Sock", 0.7);
-  }
-  if (!hidden.chain) return "";
-  const wild = hidden.chain === "wild";
-  const src = wild ? Assets.boost("wild") : Assets.chain(hidden.chain, Math.max(1, hidden.tier));
-  const label = wild ? "Wild Item" : chainName(hidden.chain, hidden.tier);
-  return fittedIcon(src, label, wild ? "boost_wild" : `${hidden.chain}_${Math.max(1, hidden.tier)}`);
-}
-
 function cellFace(cell, index, which) {
-  if (cell.kind === "cover") {
-    const name = coverFor(which);
-    const tint = coverTintFor(which);
-    const hue = tint ? ` data-hue="${tint}" style="--cover-hue:${tint}deg"` : "";
-    return `<div class="cell cover">${coveredPiece(cell.hidden)}<span class="cover-top"${hue}>${fittedIcon(Assets.cover(name), "Blanket", name, COVER_LONG)}</span></div>`;
-  }
   if (cell.kind === "basket") {
     const name = genName(cell.chain, cell.level || 1);
     return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}" data-hl="basket-${cell.chain}">

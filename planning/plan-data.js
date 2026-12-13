@@ -31,10 +31,10 @@ var PLAN = {
         { text: "Brush Set, in a moving box when Wall Paint opens, right after the Sofa. Drops Blue Paint only." }
       ],
       links: [
-        ["LIV_SOFA", "LIV_RUG"], ["LIV_SOFA", "LIV_WALL"],
+        ["LIV_SOFA", "LIV_RUG"], ["LIV_SOFA", "LIV_WALL"], ["LIV_SOFA", "LIV_LAMP"],
         ["LIV_RUG", "LIV_TABLE"], ["LIV_RUG", "LIV_CUSH"],
         ["LIV_WALL", "LIV_PAINTING"], ["LIV_WALL", "LIV_BOOK"],
-        ["LIV_PAINTING", "LIV_LAMP"], ["LIV_BOOK", "LIV_VASE"],
+        ["LIV_BOOK", "LIV_VASE"],
         ["LIV_TABLE", "LIV_TEA"]
       ],
       pieces: [

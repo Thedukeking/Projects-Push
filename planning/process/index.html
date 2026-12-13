@@ -17,6 +17,8 @@
   h1 { font-size: 1.35rem; font-weight: 600; margin-bottom: 8px; }
   .lead { color: #aaa; font-size: 0.9rem; line-height: 1.4; margin-bottom: 20px; }
   ol { padding-left: 1.2rem; }
+  li ol { margin-top: 8px; }
+  li li { margin: 0 0 6px; }
   li { margin: 0 0 16px; line-height: 1.45; }
   h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
   a { color: #b9b9e6; }
@@ -29,28 +31,34 @@
   <div class="wrap">
     <div id="plan-tabs"></div>
     <h1>Process</h1>
-    <section class="venue">
-      <h2>Venue Template</h2>
-      <ol>
-        <li><strong>1. Brainstorm.</strong> Before opening the planning pages, write a list of candidate new venues or area types.</li>
-        <li><strong>2. Decide.</strong> Choose which venue to build next (e.g. a workshop, only an example to show the idea, not a planned venue).</li>
-        <li><strong>3. Plan.</strong> Follow the Process steps below in order to design that area. Each step points to the planning tab that holds its rules for this venue's style:
-          <a href="/planning/guidelines/">Guidelines</a> for layout, art direction, characters, orders and pacing,
-          <a href="/planning/recipes/">Recipes</a> for chains,
-          <a href="/planning/rooms/">Room Unlocks</a> for levels and the build tree,
-          <a href="/planning/archive/">Archive</a> for shelved assets that can be reused, and
-          <a href="/planning/check/">Check</a> to cross-check the plan.</li>
-      </ol>
-      <p class="lead">The venue type is decided first. The planning pages then provide everything needed to build it.</p>
-    </section>
-    <p class="lead">Use these steps for any Area.</p>
+    <p class="lead">These planning pages must be readable by both of us. The Room Unlocks tree format stays as it is: when editing, do not restructure or replace it.</p>
+    <p class="lead">Follow these steps to build a new zone.</p>
     <ol>
-      <li><strong>Step 1. Levels.</strong> List the Area's levels in order, and how many builds open the next. A level can have any number of pieces. The open point is about 70 to 90% of those pieces. 100% is fine now and then, when the level should be finished first. Leaving a gap leaves room for an odd piece finished later, such as a callback. See <a href="/planning/rooms/">Room Unlocks</a> and <a href="/planning/guidelines/">Guidelines</a>.</li>
-      <li><strong>Step 2. Pieces.</strong> List that level's pieces and their build tree. Small spaces have fewer pieces, bigger spaces have more. Building a piece opens the next builds. Every unlocked build is offered as an order, in unlock order, in a side-scrolling list. Unlock trees follow the design, with no limit on builds; a chain of four or more is fine. A box with nothing to build gives an XP order. The first level starts with 1 piece. See <a href="/planning/rooms/">Room Unlocks</a>, <a href="/planning/guidelines/">Guidelines</a> and <a href="/planning/archive/">Archive</a>.</li>
-      <li><strong>Step 3. Generators and chains.</strong> List the generators, and when and how each arrives: at the start, in a moving box, under a blanket, or as a dropped item. Say when each side chain unlocks. A generator or chain unlocks by the level that first needs it (at the latest), never by a player XP level. It can arrive earlier if that suits the Area. See <a href="/planning/recipes/">Recipes</a> and <a href="/planning/guidelines/">Guidelines</a>.</li>
-      <li><strong>Step 4. Recipes.</strong> Write each piece's needs as a chain tier and a count. See <a href="/planning/recipes/">Recipes</a> and <a href="/planning/guidelines/">Guidelines</a>.</li>
-      <li><strong>Step 5. Callbacks.</strong> Mark pieces that need a chain from a later level or Area, and say where that chain comes from. See <a href="/planning/recipes/">Recipes</a> and <a href="/planning/rooms/">Room Unlocks</a>.</li>
-      <li><strong>Step 6. Cross-check.</strong> Open the Check tab and fix every fail.</li>
+      <li><strong>Plan Together.</strong> Discuss the new zone together, in this order, with each step considering the later ones:
+        <ol>
+          <li>Upcoming zones.</li>
+          <li>Town map (connected fog reveal).</li>
+          <li>Floor plan.</li>
+          <li>Furniture and items.</li>
+          <li>Chains.</li>
+        </ol>
+        See <a href="/planning/guidelines/">Guidelines</a>.</li>
+      <li><strong>Each Room.</strong>
+        <ol>
+          <li>Confirm the room's archetype first: its core function, focal item and supporting pieces. Create one if none exists.</li>
+          <li>Decide the item count before picking items.</li>
+          <li>List every build item, including swap-state items further down the chain.</li>
+        </ol>
+        See <a href="/planning/rooms/">Room Unlocks</a> and <a href="/planning/guidelines/">Guidelines</a>.</li>
+      <li><strong>Chains (Bot's Job).</strong> For each chain, check:
+        <ol>
+          <li>Whether it is useful later. Prefer generic, general-purpose items.</li>
+          <li>Whether it dead-ends.</li>
+          <li>Whether its generator can be retired, used in an order or sold.</li>
+        </ol>
+        See <a href="/planning/recipes/">Recipes</a> and <a href="/planning/guidelines/">Guidelines</a>.</li>
+      <li><strong>Final Check.</strong> The Check tab verifies that the finished level, zone and build match the full plan and meet every process and guideline. Nothing is exempt. See <a href="/planning/check/">Check</a>.</li>
+      <li><strong>After Zone 1.</strong> A test playthrough measures pacing and chain lengths. Use the results to estimate later zones.</li>
     </ol>
   </div>
   <script src="/planning/tabs.js"></script>

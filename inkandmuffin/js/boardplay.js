@@ -65,14 +65,30 @@ export function ensureBaskets(state) {
   }
 }
 
-export function coverFreshRows(board, fromIndex) {
-  for (let i = fromIndex; i < board.length; i += 1) {
-    if (!board[i]) board[i] = { kind: "cover" };
-  }
+// Blanket covers are gone. A cover left in an old save becomes a dust bunny on a piece from a chain the player can use.
+// A generator that was hidden underneath is simply uncovered.
+export function convertCovers(cells, usable) {
+  if (!Array.isArray(cells)) return 0;
+  let changed = 0;
+  cells.forEach((cell, index) => {
+    if (!cell || cell.kind !== "cover") return;
+    changed += 1;
+    const hidden = cell.hidden;
+    if (hidden && hidden.kind === "basket") {
+      cells[index] = hidden;
+      return;
+    }
+    const fallback = usable[0] || "yarn";
+    const own = hidden && hidden.chain && !hidden.kind && usable.includes(hidden.chain);
+    const chain = own ? hidden.chain : fallback;
+    const tier = own ? hidden.tier || 1 : Math.min(hidden && hidden.tier ? hidden.tier : 1, 3);
+    cells[index] = { chain, tier: Math.max(1, Math.min(tier, chainMax(chain))), cobweb: true };
+  });
+  return changed;
 }
 
 export function samePlay(a, b) {
-  if (!a || !b || a.kind === "cover" || b.kind === "cover" || a.kind === "bubble" || b.kind === "bubble") return false;
+  if (!a || !b || a.kind === "bubble" || b.kind === "bubble") return false;
   if (a.kind === "basket" && b.kind === "basket") return a.chain === b.chain && (a.level || 1) === (b.level || 1) && (a.level || 1) < genLevels(a.chain);
   if (a.kind === "sock" && b.kind === "sock") return a.tier === 1 && b.tier === 1;
   if (a.kind === "gift" && b.kind === "gift") return a.tier === b.tier && a.tier < 3;
@@ -150,34 +166,6 @@ export function nearestEmpty(cells, cols, from) {
   return best;
 }
 
-export function uncoverNear(cells, index, cols, rows) {
-  const spots = [];
-  const baskets = [];
-  const col = index % cols;
-  const row = Math.floor(index / cols);
-  const neigh = [];
-  if (col > 0) neigh.push(index - 1);
-  if (col < cols - 1) neigh.push(index + 1);
-  if (row > 0) neigh.push(index - cols);
-  if (row < rows - 1) neigh.push(index + cols);
-  for (const spot of neigh) {
-    const cover = cells[spot];
-    if (!cover || cover.kind !== "cover") continue;
-    const hidden = cover.hidden || { chain: "yarn", tier: 1 };
-    cells[spot] = hidden;
-    spots.push(spot);
-    if (hidden.kind === "basket" && hidden.chain) baskets.push(hidden.chain);
-  }
-  return { spots, baskets };
-}
-
-export function uncoverOne(state) {
-  const spot = state.board.findIndex((cell) => cell && cell.kind === "cover");
-  if (spot < 0) return -1;
-  state.board[spot] = { kind: "gift", tier: 1 };
-  return spot;
-}
-
 export function maybeBubble(state, made, cells, cols) {
   const board = cells || state.board;
   const width = cols || SETTINGS.board.cols;
@@ -245,15 +233,26 @@ export function makeTimedOrder(state, slot) {
   };
   if (!big && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
   if (!big && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
-  if (big && Math.random() < 0.5) order.giftTier = 3;
+  if (big && Math.random() < 0.5) order.giftTier = rollBigGiftTier();
   return order;
+}
+
+// A big order's gift is rolled when the order is made, so its card shows the right box.
+export function rollBigGiftTier() {
+  const roll = Math.random();
+  return roll < 0.7 ? 1 : roll < 0.95 ? 2 : 3;
+}
+
+// Level-up gifts are mostly tier 1, sometimes tier 2.
+export function rollLevelGiftTier() {
+  return Math.random() < 0.15 ? 2 : 1;
 }
 
 export function grantLevel(state) {
   const kind = (state.level || 1) % 3;
   if (kind === 0) {
     const spot = freeSpot(state, 1);
-    if (spot >= 0) state.board[spot] = { kind: "gift", tier: state.level >= 6 ? 2 : 1 };
+    if (spot >= 0) state.board[spot] = { kind: "gift", tier: rollLevelGiftTier() };
     return { text: "A Gift Box is on the board.", gift: true };
   }
   if (kind === 1) {
@@ -285,48 +284,20 @@ export function layBoard(mode) {
   const cols = daily ? SETTINGS.daily.cols : SETTINGS.board.cols;
   const rows = daily ? SETTINGS.daily.rows : SETTINGS.board.rows;
   const board = Array(cols * rows).fill(null);
-  const covers = [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [1, 1]];
-  const guards = [[1, 2], [2, 1]];
   const bunnies = bunnyChains(daily);
-  const corners = daily
-    ? [
-      { fx: false, fy: false, chains: ["xmas", "ginger"], basket: null },
-      { fx: true, fy: false, chains: ["xmas"], basket: null },
-      { fx: false, fy: true, chains: ["snow"], basket: null },
-      { fx: true, fy: true, chains: ["ginger", "snow"], basket: null },
-    ]
-    : [
-      { fx: false, fy: false, chains: ["timber", "fixings"], basket: "timber" },
-      { fx: true, fy: false, chains: ["yarn", "buttons"], basket: null },
-      { fx: false, fy: true, chains: ["yarn", "buttons"], basket: null },
-      { fx: true, fy: true, chains: ["bluepaint"], basket: "bluepaint" },
-    ];
-  corners.forEach((corner, cornerIndex) => {
-    covers.forEach(([col, row], index) => {
-      const c = corner.fx ? cols - 1 - col : col;
-      const r = corner.fy ? rows - 1 - row : row;
-      let hidden;
-      if (corner.basket && col === 1 && row === 1) hidden = { kind: "basket", chain: corner.basket, level: 1 };
-      else if (index % 5 === 4) hidden = { kind: "gift", tier: 1 + (index % 2) };
-      else {
-        const chain = corner.chains[index % corner.chains.length];
-        hidden = { chain, tier: Math.min(1 + (index % 4), chainMax(chain)) };
-      }
-      board[at(c, r, cols)] = { kind: "cover", hidden };
+  // Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
+  const corner = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
+  const corners = [{ fx: false, fy: false }, { fx: true, fy: false }, { fx: false, fy: true }, { fx: true, fy: true }];
+  corners.forEach((where, cornerIndex) => {
+    corner.forEach(([col, row], index) => {
+      const c = where.fx ? cols - 1 - col : col;
+      const r = where.fy ? rows - 1 - row : row;
+      // The two spots that always held bunnies keep alternating chains. The rest are the first chain, so every bunny can be freed early.
+      const guard = (col === 2 && row === 1) || (col === 1 && row === 2);
+      const chain = guard ? bunnies[(cornerIndex + (col === 2 ? 0 : 1)) % bunnies.length] : bunnies[0];
+      const tier = guard ? (col === 2 ? 1 : 2) : 1 + (index % 3);
+      board[at(c, r, cols)] = { chain, tier: Math.min(tier, chainMax(chain)), cobweb: true };
     });
-    guards.forEach(([col, row], index) => {
-      const c = corner.fx ? cols - 1 - col : col;
-      const r = corner.fy ? rows - 1 - row : row;
-      const chain = bunnies[(cornerIndex + index) % bunnies.length];
-      board[at(c, r, cols)] = { chain, tier: Math.min(1 + index, chainMax(chain)), cobweb: true };
-    });
-  });
-  const scatter = [[3, 3], [4, 4], [2, 4], [5, 5]];
-  scatter.forEach(([col, row], index) => {
-    const spot = at(col, row, cols);
-    if (board[spot]) return;
-    const chain = bunnies[index % bunnies.length];
-    board[spot] = { chain, tier: 1, cobweb: true };
   });
   if (daily) {
     board[at(2, 5, cols)] = { kind: "basket", chain: "xmas", level: 1 };
@@ -335,11 +306,14 @@ export function layBoard(mode) {
     board[at(3, 4, cols)] = { chain: "xmas", tier: 1 };
     board[at(3, 6, cols)] = { chain: "ginger", tier: 1 };
   } else {
-    board[at(3, 7, cols)] = { kind: "basket", chain: "yarn", level: 1 };
-    board[at(2, 6, cols)] = { chain: "yarn", tier: 1 };
-    board[at(3, 6, cols)] = { chain: "yarn", tier: 1 };
-    board[at(4, 6, cols)] = { chain: "yarn", tier: 2 };
-    board[at(3, 5, cols)] = { chain: "yarn", tier: 1 };
+    // The Yarn Basket starts in the middle of the board, with a few pieces just above it.
+    const mc = Math.floor((cols - 1) / 2);
+    const mr = Math.floor((rows - 1) / 2);
+    board[at(mc, mr, cols)] = { kind: "basket", chain: "yarn", level: 1 };
+    board[at(mc - 1, mr - 1, cols)] = { chain: "yarn", tier: 1 };
+    board[at(mc, mr - 1, cols)] = { chain: "yarn", tier: 1 };
+    board[at(mc + 1, mr - 1, cols)] = { chain: "yarn", tier: 2 };
+    board[at(mc, mr - 2, cols)] = { chain: "yarn", tier: 1 };
   }
   return board;
 }

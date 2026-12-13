@@ -2,8 +2,8 @@ import {
   SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 import {
-  migrateCell, migrateDiscovered, shiftTier, ensureBaskets, coverFreshRows,
-  samePlay, playMerge, rollDrop, uncoverNear, maybeBubble, bumpXp, seedLevel, expireTimed,
+  migrateCell, migrateDiscovered, shiftTier, ensureBaskets, convertCovers, rollBigGiftTier,
+  samePlay, playMerge, rollDrop, maybeBubble, bumpXp, seedLevel, expireTimed,
   layBoard, nearestEmpty, migrateChains } from "./boardplay.js";
 
 const KEY = "inkandmuffin.merge.v4";
@@ -216,6 +216,14 @@ export function freshState() {
   };
 }
 
+// Blanket covers were removed. Any left in an old save turn into dust bunnies.
+function clearCovers(state) {
+  const main = [...new Set(["yarn", "buttons", ...ownedChains(state)])];
+  convertCovers(state.board, main);
+  if (state.daily) convertCovers(state.daily.board, SETTINGS.daily.chains);
+  if (state.daybuild) convertCovers(state.daybuild.board, SETTINGS.daily.chains);
+}
+
 function sanitize(raw) {
   const base = freshState();
   if (!raw || raw.v !== 4 || !raw.stages) return base;
@@ -297,7 +305,6 @@ function sanitize(raw) {
   if (!state.ownedBoards.includes("classic")) state.ownedBoards.unshift("classic");
   state.boardSkin = state.ownedBoards.includes(state.boardSkin) ? state.boardSkin : "classic";
   if ((raw.shifted || 0) < 11) {
-    const oldLen = Array.isArray(raw.board) ? raw.board.length : 0;
     const fixAsk = (ask) => (ask && ask.chain ? { ...ask, tier: shiftTier(ask.chain, ask.tier) } : ask);
     const fixOrder = (order) => (order && order.items ? { ...order, items: order.items.map(fixAsk) } : order);
     state.board = state.board.map(migrateCell);
@@ -308,10 +315,10 @@ function sanitize(raw) {
     if (state.daily.orders) state.daily.orders = state.daily.orders.map(fixOrder);
     if (state.daybuild && state.daybuild.orders) state.daybuild.orders = state.daybuild.orders.map(fixOrder);
     state.discovered = migrateDiscovered(state.discovered);
-    if (oldLen && oldLen < state.board.length) coverFreshRows(state.board, oldLen);
     ensureBaskets(state);
     if (!raw.level) seedLevel(state);
   }
+  clearCovers(state);
   state.shifted = 11;
   if (raw.chainPlan !== 1) migrateChains(state);
   state.chainPlan = 1;
@@ -759,8 +766,6 @@ function grantBaskets(state, item) {
     if (!id || found.includes(id)) continue;
     found.push(id);
     grew = true;
-    const hidden = state.board.findIndex((cell) => cell && cell.kind === "cover" && cell.hidden && cell.hidden.kind === "basket" && cell.hidden.chain === id);
-    if (hidden >= 0) state.board[hidden] = state.board[hidden].hidden;
   }
   state.foundBaskets = found;
   if (grew) ensureBaskets(state);
@@ -842,7 +847,7 @@ function makeOrder(state, slot) {
   const paws = big ? 0 : asks.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
   const coins = big ? SETTINGS.orders.bigCoins : (Math.random() < SETTINGS.orders.coinChance ? SETTINGS.orders.coinAmount : 0);
   const order = { id: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, who, items: asks, hammers, paws, coins, big };
-  if (big && Math.random() < 0.5) order.giftTier = 3;
+  if (big && Math.random() < 0.5) order.giftTier = rollBigGiftTier();
   if (!big && state.tutorial.done && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
   if (!big && state.tutorial.done && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
   return order;
@@ -1431,7 +1436,6 @@ function drop(state, arg, effects) {
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
-    revealCovers(state, which, arg.to.index, effects);
     if (which === "main" || which === "daybuild" || which === "daily") {
       const width = which === "main" ? SETTINGS.board.cols : SETTINGS.daily.cols;
       maybeBubble(state, result, cells, width);
@@ -1564,20 +1568,6 @@ function playSize(state) {
   return { cols: SETTINGS.daily.cols, rows: SETTINGS.daily.rows };
 }
 
-function revealCovers(state, which, index, effects) {
-  const cells = cellsOf(state, which);
-  if (!cells) return;
-  const size = which === "main" ? { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows } : { cols: SETTINGS.daily.cols, rows: SETTINGS.daily.rows };
-  const opened = uncoverNear(cells, index, size.cols, size.rows);
-  for (const spot of opened.spots) effects.push({ web: true, blocker: "blanket", index: spot, which });
-  if (opened.baskets.length) {
-    state.foundBaskets = state.foundBaskets || ["yarn"];
-    for (const chain of opened.baskets) {
-      if (!state.foundBaskets.includes(chain)) state.foundBaskets.push(chain);
-    }
-  }
-}
-
 function tapCell(state, index, effects) {
   const cells = playCells(state);
   const cell = cells && cells[index];
@@ -1615,7 +1605,7 @@ function dropFromBasket(state, index, effects) {
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
   const which = state.screen === "board" ? "main" : state.screen;
   state.pop = { which, index: spot, until: Date.now() + 400, tier: made.tier || 1 };
-  effects.push({ sound: "pop", spawn: spot });
+  effects.push({ sound: "pop", spawn: spot, spawnFrom: index });
   return ok();
 }
 

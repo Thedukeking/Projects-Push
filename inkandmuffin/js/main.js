@@ -318,6 +318,94 @@ function warmArt() {
   }
 }
 
+// ---- Generator produce: a small squash, then the new piece pops out and arcs to its square, landing with a bounce.
+// The piece is real from the moment it is made. Only its picture is held back while the copy flies, and every
+// path ends by clearing that hold, so a piece never stays invisible.
+const arriving = [];
+
+function reducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function arrivalNode(index) {
+  const grid = stage.querySelector(".grid");
+  const cell = grid && grid.children[index];
+  return cell ? cell.querySelector(".icon-fit") || cell.querySelector("img") : null;
+}
+
+function holdArrivals() {
+  const now = Date.now();
+  for (let i = arriving.length - 1; i >= 0; i -= 1) {
+    if (arriving[i].until <= now) arriving.splice(i, 1);
+  }
+  for (const hold of arriving) {
+    if (stage.dataset.screen !== hold.screen) continue;
+    const node = arrivalNode(hold.index);
+    if (node) node.style.visibility = "hidden";
+  }
+}
+
+function launchSpawn(effect, screen) {
+  if (effect.spawnFrom == null || effect.spawn == null || reducedMotion()) return;
+  const grid = stage.querySelector(".grid");
+  const from = grid && grid.children[effect.spawnFrom];
+  const to = grid && grid.children[effect.spawn];
+  const art = to && (to.querySelector(".icon-fit") || to.querySelector("img"));
+  if (!from || !to || !art || !art.animate) return;
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const dx = b.left - a.left;
+  const dy = b.top - a.top;
+  const lift = Math.min(46, 18 + Math.hypot(dx, dy) * 0.16);
+  const hold = { index: effect.spawn, screen, until: Date.now() + 520, done: false };
+  arriving.push(hold);
+  art.style.visibility = "hidden";
+  const generator = from.querySelector(":scope > img");
+  if (generator) {
+    generator.animate([
+      { transform: "scale(1, 1)" },
+      { transform: "scale(1.12, 0.86)", offset: 0.45 },
+      { transform: "scale(1, 1)" },
+    ], { duration: 110, easing: "ease-out" });
+  }
+  const copy = art.cloneNode(true);
+  copy.style.visibility = "visible";
+  const ghost = document.createElement("div");
+  ghost.className = "spawn-fly";
+  ghost.style.left = a.left + "px";
+  ghost.style.top = a.top + "px";
+  ghost.style.width = a.width + "px";
+  ghost.style.height = a.height + "px";
+  ghost.appendChild(copy);
+  document.body.appendChild(ghost);
+  const finish = () => {
+    if (hold.done) return;
+    hold.done = true;
+    ghost.remove();
+    const at = arriving.indexOf(hold);
+    if (at >= 0) arriving.splice(at, 1);
+    const node = arrivalNode(hold.index);
+    if (!node) return;
+    node.style.visibility = "";
+    if (stage.dataset.screen === hold.screen && node.classList.contains("icon-fit") && node.animate) {
+      node.animate([
+        { transform: "scale(1)" },
+        { transform: "scale(1.14)", offset: 0.4 },
+        { transform: "scale(0.96)", offset: 0.7 },
+        { transform: "scale(1)" },
+      ], { duration: 110, easing: "ease-out" });
+    }
+  };
+  const fly = ghost.animate([
+    { transform: "translate(0px, 0px) scale(0.5)", easing: "ease-out" },
+    { transform: "translate(" + dx * 0.5 + "px, " + (dy * 0.5 - lift) + "px) scale(1.12)", offset: 0.45, easing: "ease-in" },
+    { transform: "translate(" + dx + "px, " + dy + "px) scale(1)" },
+  ], { duration: 250, delay: 70, fill: "both" });
+  fly.onfinish = finish;
+  fly.oncancel = finish;
+  setTimeout(finish, 520);
+}
+
 function show() {
   setStripPage(stripPage);
   stage.innerHTML = render(game.state, layout, toasts, mapRooms);
@@ -333,6 +421,7 @@ function show() {
   applyRecolour(stage);
   fitVisibleIcons(stage);
   settlePops();
+  holdArrivals();
   paintOutlines();
   movePets();
   armIdle();
@@ -655,8 +744,7 @@ function spawnWipe(wipe) {
   const img = document.createElement("img");
   img.className = `wipe ${wipe.kind}`;
   img.alt = "";
-  const coverName = wipe.which === "daily" || wipe.which === "daybuild" ? SETTINGS.daily.cover : SETTINGS.board.cover;
-  img.src = wipe.kind === "blanket" ? Assets.cover(coverName) : wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
+  img.src = wipe.kind === "dust" ? Assets.dustBunny : Assets.frozen;
   if (wipe.kind === "dust") img.onerror = () => { img.onerror = null; img.src = "img/ui/paint_splat.webp"; };
   img.style.left = `${wipe.at.left}px`;
   img.style.top = `${wipe.at.top}px`;
@@ -799,7 +887,11 @@ function handle(res) {
       ghost = card.cloneNode(true);
     }
   }
+  // The piece flies in, so the pop it would play on its square is skipped.
+  const spawned = (res.effects || []).filter((effect) => effect.spawnFrom != null && effect.spawn != null);
+  if (spawned.length && !reducedMotion() && game.state.pop) game.state.pop = null;
   show();
+  for (const effect of spawned) launchSpawn(effect, game.state.screen);
   if (landing) landOrder(landing.landOrder, fromBox, ghost);
   for (const wipe of wipes) spawnWipe(wipe);
   for (const at of opened) spawnGift(at);

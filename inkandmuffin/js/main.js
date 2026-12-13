@@ -567,10 +567,19 @@ function armPieceOrder() {
   pieceShown = key;
   clearTimeout(pieceTimer);
   if (!key || tutorialView(game.state)) return;
+  const wait = modal.fast ? 1500 : 2600;
   pieceTimer = setTimeout(() => {
     const now = game.state.modal;
     if (now && now.type === "piece-order" && now.itemId === key) handle(game.perform("piece-order-go"));
-  }, 2600);
+  }, wait);
+}
+
+// After a landing, the next order in the wave gets its pop-up.
+function nextInWave() {
+  setTimeout(() => {
+    const now = game.state;
+    if (now.screen === "board" && !now.modal && now.wave && now.wave.length) handle(game.perform("piece-order-next"));
+  }, 420);
 }
 
 // Slides the pop-up card into its order slot, scrolling the order bar first if the slot is off screen.
@@ -587,6 +596,7 @@ function landOrder(slot, from, ghost) {
   if (!from || !ghost) {
     target.classList.add("landed");
     setTimeout(() => target.classList.remove("landed"), 900);
+    nextInWave();
     return;
   }
   target.classList.add("landing");
@@ -613,10 +623,14 @@ function landOrder(slot, from, ghost) {
     anim.onfinish = () => {
       ghost.remove();
       const node = stage.querySelector(`.ostrip [data-hl="order-${slot}"]`);
-      if (!node) return;
+      if (!node) {
+        nextInWave();
+        return;
+      }
       node.classList.remove("landing");
       node.classList.add("landed");
       setTimeout(() => node.classList.remove("landed"), 900);
+      nextInWave();
     };
   }, moving ? 560 : 80);
 }

@@ -26,6 +26,8 @@ export const SETTINGS = {
 
   reveal: {
     minTier: 6,
+    // Chains whose early tiers are noted in Recipes without a pop-up.
+    quietBelow: { yarn: 4, sticks: 4, paint: 4, buttons: 3, fixings: 3 },
     paws: 10,
   },
 

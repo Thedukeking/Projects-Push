@@ -503,7 +503,25 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 }
 .order.asks-3 .ask .bounds-fit { width: 100%; height: 100%; }
 .ask img, .mystery img { object-fit: contain; object-position: center; }
-.ask.got { opacity: 0.45; }
+.ask { position: relative; }
+.ask.got > :not(.tick) { opacity: 0.45; }
+.ask .tick {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 38%;
+  min-width: 15px;
+  max-width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #3fae4f;
+  border: 1.5px solid #fffaf3;
+  box-shadow: 0 1px 2px rgba(43, 33, 24, 0.35);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.ask .tick svg { width: 64%; height: 64%; display: block; }
 .pays, .pay { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
 .order .pays img, .order .pay img { width: 13px; height: 13px; }
 .order .pays .num, .order .pay .num { font-size: 12px; }
@@ -1852,3 +1870,14 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .card.built-card h2 { text-align: center; }
 .built-art { display: flex; justify-content: center; align-items: center; height: 150px; margin: 4px 0 8px; }
 .built-art img { max-width: 220px; max-height: 150px; object-fit: contain; }
+
+.shop-soon { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 24px 80px; }
+.soon-card {
+  background: #fffaf3;
+  border: 3px solid #2b2118;
+  border-radius: 22px;
+  padding: 28px 36px;
+  box-shadow: 0 5px 0 rgba(43, 33, 24, 0.2);
+  text-align: center;
+}
+.soon-card h1 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1; color: #2b2118; }

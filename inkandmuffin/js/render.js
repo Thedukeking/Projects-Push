@@ -1,8 +1,7 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, coverFor, coverTintFor, fitLabels, fmt, itemNeeds, rewardById, slotFits,
-} from "./settings.js";
+  SETTINGS, builtCount, chainName, coverFor, coverTintFor, fitLabels, fmt, itemNeeds, rewardById, slotFits, chainArt, chainOpen, genName } from "./settings.js";
 import {
   countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, tutorialView, unlocked, weekCountdown,
 } from "./state.js";
@@ -195,6 +194,11 @@ function known(state, chain, tier) {
 function askIcon(state, ask, longest = 0.7) {
   const src = Assets.chain(ask.chain, ask.tier);
   const name = chainName(ask.chain, ask.tier);
+  // Items the player has not found yet show as a soft shape with a question mark.
+  if (!ask.got && !known(state, ask.chain, ask.tier)) {
+    const shape = chainArt(ask.chain, ask.tier) ? boundsIcon(src, "", longest) : "";
+    return `<span class="unknown" aria-label="Not Found Yet">${shape}<i aria-hidden="true">?</i></span>`;
+  }
   return boundsIcon(src, name, longest);
 }
 
@@ -246,7 +250,7 @@ function cellHtml(cell, index, open, which) {
   if (!cell) return `<div class="cell" data-drop="cell:${index}"></div>`;
   const wild = cell.chain === "wild";
   const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
-  const key = wild ? "boost_wild" : `${cell.chain}_${cell.tier}`;
+  const key = wild ? "boost_wild" : chainArt(cell.chain, cell.tier);
   const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
   return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-hl="pair-${cell.chain}-${cell.tier}">
     ${fittedIcon(src, label, key)}
@@ -264,7 +268,7 @@ const COVER_LONG = 0.84;
 function coveredPiece(hidden) {
   if (!hidden) return "";
   if (hidden.kind === "basket") {
-    const name = SETTINGS.baskets[hidden.chain] || "Basket";
+    const name = genName(hidden.chain, hidden.level || 1);
     return img(Assets.basket(hidden.chain, hidden.level || 1), name, 'class="blanket-item"');
   }
   if (hidden.kind === "gift") {
@@ -291,7 +295,7 @@ function cellFace(cell, index, which) {
     return `<div class="cell cover">${coveredPiece(cell.hidden)}<span class="cover-top"${hue}>${fittedIcon(Assets.cover(name), "Blanket", name, COVER_LONG)}</span></div>`;
   }
   if (cell.kind === "basket") {
-    const name = SETTINGS.baskets[cell.chain] || (cell.chain === "xmas" ? "Christmas Basket" : cell.chain === "ginger" ? "Cookie Tin" : cell.chain === "snow" ? "Snow Bucket" : "Basket");
+    const name = genName(cell.chain, cell.level || 1);
     return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}" data-hl="basket-${cell.chain}">
       <span class="stitch"></span>
       ${img(Assets.basket(cell.chain, cell.level || 1), name)}
@@ -349,7 +353,7 @@ function gridHtml(state, which) {
       continue;
     }
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
-    const piece = fittedIcon(src, label, wild ? "boost_wild" : `${cell.chain}_${Math.max(1, cell.tier)}`);
+    const piece = fittedIcon(src, label, wild ? "boost_wild" : chainArt(cell.chain, Math.max(1, cell.tier)));
     const dust = iconFit("dust_bunny", 0.85);
     const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
@@ -513,14 +517,15 @@ function stylePrice(key) {
 }
 
 function chainBody(state) {
-  const ids = state.screen === "daily" ? SETTINGS.daily.chains : ["yarn", "sticks", "paint"];
+  const ids = state.screen === "daily" ? SETTINGS.daily.chains : Object.keys(SETTINGS.chains).filter((id) => SETTINGS.chains[id].unlock && chainOpen(id));
   const blocks = ids.map((id) => {
     const chain = SETTINGS.chains[id];
-    if (id === "paint" && !paintOpen(state)) {
-      return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Paint Tin is still shut.</p></section>`;
+    if (id === "bluepaint" && !paintOpen(state)) {
+      return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Brush Set is still shut.</p></section>`;
     }
     const icons = chain.names.map((name, index) => {
       const tier = index + 1;
+      if (!chainArt(id, tier)) return "";
       const seen = known(state, id, tier);
       return `<div class="tier">${seen ? img(Assets.chain(id, tier), name) : `<span class="mystery">${img(Assets.chain(id, tier), "", 'class="sil"')}<i>?</i></span>`}<span class="small">${seen ? name : "?"}</span></div>`;
     }).join("");
@@ -683,13 +688,19 @@ function ordersFor(state, which) {
   return state.orders || [];
 }
 
+// The page the order strip is on, so a redraw draws the right dot straight away.
+let stripAt = 0;
+export function setStripPage(page) {
+  stripAt = Math.max(0, page | 0);
+}
+
 function orderStrip(state, which) {
   const orders = ordersFor(state, which);
   const count = Math.max(2, orders.length);
   const cards = Array.from({ length: count }, (_, index) => orderCard(state, index, which)).join("");
   const pages = Math.ceil(count / 2);
   const dots = pages > 1
-    ? `<div class="odots" aria-hidden="true">${Array.from({ length: pages }, (_, index) => `<i class="${index === 0 ? "on" : ""}"></i>`).join("")}</div>`
+    ? `<div class="odots" aria-hidden="true">${Array.from({ length: pages }, (_, index) => `<i class="${index === Math.min(pages - 1, stripAt) ? "on" : ""}"></i>`).join("")}</div>`
     : "";
   return `<div class="strip-col ${pages > 1 ? "paged" : ""}"><div class="ostrip" data-pages="${pages}">${cards}</div>${dots}</div>`;
 }

@@ -285,7 +285,7 @@ function face(state, id) {
 
 function spotOf(state, slot) {
   const cast = state.cast && state.cast[slot] ? state.cast : SETTINGS.defaultCast;
-  const spot = cast[slot];
+  const spot = cast[slot] || SETTINGS.defaultCast[slot] || SETTINGS.defaultCast[0];
   const character = SETTINGS.characters[spot.id] || { id: spot.id, name: spot.id };
   return { ...character, mirror: !!spot.mirror };
 }
@@ -667,19 +667,20 @@ function spendBody(state) {
 
 function orderBody(state) {
   const modal = state.modal;
-  const orders = modal.which === "daily" ? state.daily.orders : modal.which === "daybuild" ? (state.daybuild && state.daybuild.orders) : state.orders;
+  const which = modal.which === "daily" ? "daily" : modal.which === "daybuild" ? "daybuild" : "main";
+  const orders = ordersFor(state, which);
   const order = orders && orders[modal.index];
   if (!order) return "";
-  const name = spotOf(state, modal.index).name;
+  const name = pieceName(state, order, modal.index, which);
   const tiles = order.items.map((ask) => {
-    const name = chainName(ask.chain, ask.tier);
-    return `<div class="otile"><div class="otile-art">${askIcon(state, ask)}</div><span class="small">${name}</span></div>`;
+    const label = chainName(ask.chain, ask.tier);
+    return `<div class="otile"><div class="otile-art">${askIcon(state, ask)}</div><span class="small">${label}</span></div>`;
   }).join("");
   return `<div class="card" data-act="stop">
-    <h2 class="order-title">${name} Wants</h2>
+    <h2 class="order-title">${name}</h2>
     <div class="otiles">${tiles}</div>
     <h3 class="rewards-head">Rewards</h3>
-    <div class="reward-row">${payBits(order)}</div>
+    <div class="reward-row">${payBits(order, which)}</div>
   </div>`;
 }
 

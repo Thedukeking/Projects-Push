@@ -17,6 +17,7 @@ let toasts = [];
 let drag = null;
 let suppressClick = false;
 let lastPets = null;
+let stripGesture = null;
 
 function fit() {
   const safe = document.getElementById("safe");
@@ -663,8 +664,27 @@ function runNode(node) {
   handle(game.perform(action, arg));
 }
 
+stage.addEventListener("pointerdown", (event) => {
+  const strip = event.target.closest && event.target.closest(".ostrip");
+  stripGesture = strip ? { strip, left: strip.scrollLeft, x: event.clientX } : null;
+}, true);
+
+function stripWasDragged(event) {
+  if (!stripGesture || !stripGesture.strip.isConnected) return false;
+  const scrolled = Math.abs(stripGesture.strip.scrollLeft - stripGesture.left) > 4;
+  const moved = Math.abs(event.clientX - stripGesture.x) > 12;
+  return scrolled || moved;
+}
+
 window.addEventListener("pointerup", (event) => {
   if (drag) return;
+  if (stripWasDragged(event)) {
+    stripGesture = null;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 120);
+    return;
+  }
+  stripGesture = null;
   const node = event.target && event.target.closest && event.target.closest("[data-act]");
   if (!node || node.dataset.act === "stop") return;
   const id = ++pressSeq;

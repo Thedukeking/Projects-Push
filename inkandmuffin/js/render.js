@@ -18,6 +18,11 @@ function artImg(path, alt = "", className = "") {
   return `<img ${artAttrs(path)} alt="${alt}" draggable="false"${cls}>`;
 }
 
+// Currency figures sit in fixed-width cells so they stay put as they change.
+export function figures(text) {
+  return String(text).replace(/./g, (ch) => (ch === "," ? '<i class="c">,</i>' : '<i class="d">' + ch + '</i>'));
+}
+
 function pill(icon, value, attrs = "") {
   return `<span class="pill" ${attrs}>${img(icon, "")}<span class="num">${value}</span></span>`;
 }
@@ -32,7 +37,7 @@ function topBar(title, extra = "", left = "") {
 }
 
 function pawPill(state, extra = "") {
-  return `<span class="pill paw" ${extra}>${img(Assets.paw, "")}<span class="num" data-bind="paws">${fmt(state.paws)}</span></span>`;
+  return `<span class="pill paw" ${extra}>${img(Assets.paw, "")}<span class="num"><span data-bind="paws">${figures(fmt(state.paws))}</span></span></span>`;
 }
 
 
@@ -297,7 +302,6 @@ function cellFace(cell, index, which) {
   if (cell.kind === "basket") {
     const name = genName(cell.chain, cell.level || 1);
     return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}" data-hl="basket-${cell.chain}">
-      <span class="stitch"></span>
       ${img(Assets.basket(cell.chain, cell.level || 1), name)}
       <span class="paw-badge">${img(Assets.paw, "")}</span>
     </div>`;
@@ -434,7 +438,6 @@ function modalHtml(state) {
   if (modal.type === "today") return `<div class="scrim" data-act="stop">${todayBody(state)}</div>`;
   if (modal.type === "level") return `<div class="scrim" data-act="dismiss">${levelBody(state)}</div>`;
   if (modal.type === "boards") return `<div class="scrim" data-act="dismiss">${boardsBody(state)}</div>`;
-  if (modal.type === "pawjar") return `<div class="scrim" data-act="stop">${pawJarBody()}</div>`;
   if (modal.type === "starter") return `<div class="scrim" data-act="stop">${starterBody()}</div>`;
   if (modal.type === "item") return `<div class="scrim" data-act="dismiss">${itemBody(modal)}</div>`;
   if (modal.type === "confirm") {
@@ -742,7 +745,7 @@ function boardDock(state, which) {
 }
 
 function currencies(state, extra = "") {
-  return `${pawPill(state, extra)}${pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`)}`;
+  return `${pawPill(state, extra)}${pill(Assets.coin, `<span data-bind="coins">${figures(fmt(state.coins))}</span>`)}`;
 }
 
 function board(state) {
@@ -768,7 +771,7 @@ function boostBtn(state, id, name, sub) {
 
 function shop(state) {
   return `<div class="screen paper">
-    ${topBar("Shop", pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`), levelPill(state))}
+    ${topBar("Shop", pill(Assets.coin, `<span data-bind="coins">${figures(fmt(state.coins))}</span>`), levelPill(state))}
     <div class="shop-soon"><div class="soon-card"><h1>Coming Soon</h1></div></div>
   </div>`;
 }
@@ -1043,14 +1046,6 @@ function boardsBody(state) {
     <h2>Board Theme</h2>
     <div class="style-grid">${cards}</div>
     <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>
-  </div>`;
-}
-
-function pawJarBody() {
-  return `<div class="card" data-act="stop">
-    <h2>Paw Jar</h2>
-    <p>You've used quite a few Paws. Let's top them up!</p>
-    <button class="plate green lg" data-act="pawjar-go"><span class="btn-label">Let's Go</span></button>
   </div>`;
 }
 

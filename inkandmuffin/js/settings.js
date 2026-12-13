@@ -182,17 +182,21 @@ export const SETTINGS = {
     firstOrderHammers: 100,
   },
 
-  // Each basket drops its own pair. About 60 percent main, 40 percent side, then a higher tier, plus an Odd Sock.
+  // Each generator drops its main chain and the rare side chain that goes with it, then a higher tier, plus an Odd Sock.
+  // The side chain starts at 15 percent for a generator's first tier and gains 5 points for each tier above, up to 30 percent.
+  // A generator whose side chain is not open yet drops its main chain only.
   drops: {
     sock: [0, 0, 0],
-    main: 0.6,
+    side: { first: 0.15, step: 0.05, cap: 0.3 },
     tier3: [0.03, 0.07, 0.12],
     tier2: [0.12, 0.2, 0.26],
   },
   basketChains: {
     yarn: ["yarn", "buttons"],
     timber: ["timber", "fixings"],
-    bluepaint: ["bluepaint"],
+    bluepaint: ["bluepaint", "wallpaper"],
+    kitchenware: ["kitchenware", "baking"],
+    plants: ["plants", "flowers"],
     xmas: ["xmas"],
     ginger: ["ginger"],
     snow: ["snow"],
@@ -283,16 +287,16 @@ export const SETTINGS = {
   chains: {
     // Chains follow planning/plan-data.js. art holds the icon file per tier; null means no art yet, so that tier is held back.
     // A main chain's tiers from gen upward are its generators: merging up the tier below makes one.
-    yarn: { name: "Yarn", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Fabric Bundle", "Yarn Basket", "Knitting Bag", "Spinning Wheel", "Sewing Machine"], art: ["yarn_1", "yarn_2", "yarn_3", "yarn_4", "yarn_5", "yarn_8", "basket_yarn", null, null, null] },
+    yarn: { name: "Yarn", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Yarn Tuft", "Yarn Ball", "Skein", "Knitted Square", "Fabric Roll", "Fabric Bundle", "Yarn Basket", "Knitting Bag", "Spinning Wheel", "Sewing Machine"], art: ["yarn_1", "yarn_2", "yarn_3", "yarn_4", "yarn_5", "fabric_bundle", "basket_yarn", "gen_knitting_bag", "gen_spinning_wheel", "gen_sewing_machine"] },
     buttons: { name: "Buttons", kind: "side", of: "yarn", unlock: { area: 1, level: 1 }, names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"], art: ["buttons_1", "buttons_2", "buttons_3", "buttons_4", "buttons_5", "buttons_6"] },
-    timber: { name: "Timber", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"], art: ["sticks_1", "sticks_2", "sticks_3", "sticks_4", "sticks_5", "sticks_6", "basket_sticks", "sticks_9", null] },
+    timber: { name: "Timber", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"], art: ["sticks_1", "sticks_2", "sticks_3", "sticks_4", "sticks_5", "sticks_6", "basket_sticks", "sticks_9", "gen_log_store"] },
     fixings: { name: "Fixings", kind: "side", of: "timber", unlock: { area: 1, level: 1 }, names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"], art: ["fixings_1", "fixings_2", "fixings_3", "fixings_4", "fixings_5", "fixings_6"] },
-    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "basket_paint", null, null] },
-    wallpaper: { name: "Wallpaper", kind: "side", of: "bluepaint", unlock: { area: 1, level: 3 }, names: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"], art: [null, null, null, null, null, null] },
-    kitchenware: { name: "Kitchenware", kind: "main", gen: 6, unlock: { area: 1, level: 2 }, names: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"], art: [null, null, null, null, null, null, null, null] },
-    baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: [null, null, null, null, null, null] },
-    plants: { name: "Plants", kind: "main", gen: 6, unlock: { area: 1, level: 4 }, names: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"], art: [null, null, null, null, null, null, null, null] },
-    flowers: { name: "Flowers", kind: "side", of: "plants", unlock: { area: 1, level: 4 }, names: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"], art: [null, null, null, null, null, null] },
+    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "basket_paint", "gen_painters_trolley", "gen_paint_mixer"] },
+    wallpaper: { name: "Wallpaper", kind: "side", of: "bluepaint", unlock: { area: 1, level: 3 }, names: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"], art: ["wallpaper_scrap", "wallpaper_pattern_swatch", "wallpaper_roll", "wallpaper_roll_bundle", "wallpaper_paste_brush", "wallpaper_pasting_table"] },
+    kitchenware: { name: "Kitchenware", kind: "main", gen: 6, unlock: { area: 1, level: 2 }, names: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"], art: ["kitchenware_teacup", "kitchenware_mug", "kitchenware_teapot", "kitchenware_mixing_bowl", "kitchenware_dinner_plate", "gen_kitchen_cupboard", "gen_pots_and_pans", "gen_range_cooker"] },
+    baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: ["baking_butter_dish", "baking_flour_bag", "baking_dough", "baking_cake_tin", "baking_loaf_tin", "baking_bread_loaf"] },
+    plants: { name: "Plants", kind: "main", gen: 6, unlock: { area: 1, level: 4 }, names: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"], art: ["plants_seedling", "plants_herb_pot", "plants_lettuce", "plants_potted_tomato", "plants_veg_trug", "gen_seed_tray", "gen_potting_bench", "gen_garden_shed"] },
+    flowers: { name: "Flowers", kind: "side", of: "plants", unlock: { area: 1, level: 4 }, names: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"], art: ["flowers_daisy", "flowers_posy", "flowers_tulip_bunch", "flowers_rose_bunch", "flowers_hanging_basket", "flowers_flower_barrow"] },
     books: { name: "Books", kind: "main", gen: 6, unlock: { area: 2, level: 1 }, names: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"], art: [null, null, null, null, null, null, null, null] },
     writing: { name: "Writing", kind: "side", of: "books", unlock: { area: 2, level: 1 }, names: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"], art: [null, null, null, null, null] },
     xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Candy Cane", "Christmas Stocking", "Small Present", "Wrapped Present", "Present Pile", "Santa's Sack", "Christmas Tree"] },
@@ -469,6 +473,12 @@ export function genName(chain, level = 1) {
   const tier = genTier(chain, level);
   if (tier) return chainName(chain, tier);
   return SETTINGS.baskets[chain] || (chain === "xmas" ? "Christmas Basket" : chain === "ginger" ? "Cookie Tin" : chain === "snow" ? "Snow Bucket" : "Basket");
+}
+
+// Share of a generator's drops that come from its side chain, by generator level (1 = its first tier).
+export function sideRate(level = 1) {
+  const row = SETTINGS.drops.side;
+  return Math.min(row.cap, row.first + row.step * (Math.max(1, level) - 1));
 }
 
 export function dropChains(gen) {

@@ -1,4 +1,4 @@
-import { SETTINGS, chainMax, dropChains, genLevels } from "./settings.js";
+import { SETTINGS, chainMax, dropChains, genLevels, sideRate } from "./settings.js";
 
 // Old tier -> new tier, by the piece you already had. Removed paint pots land on the nearest pot that stayed.
 const CHAIN_SHIFT = {
@@ -118,7 +118,7 @@ export function rollDrop(chain, level) {
   const pair = dropChains(chain);
   const roll = Math.random();
   if (roll < row.sock[lv]) return { kind: "sock", tier: 1 };
-  const useMain = !pair[1] || Math.random() < (row.main || 0.6);
+  const useMain = !pair[1] || Math.random() >= sideRate(level);
   const picked = useMain ? pair[0] : pair[1];
   // Guidelines: every generator drops from Tier 1 upward and higher tiers widen the range.
   // A Tier 7 generator (level 1) drops tiers 1 and 2; each level above adds one more tier.

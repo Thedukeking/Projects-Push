@@ -25,52 +25,121 @@
   h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
   h3 { font-size: 0.95rem; font-weight: 600; margin: 0 0 6px; }
   p { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 14px; }
+  ul { padding-left: 1.2rem; margin-bottom: 14px; }
+  li { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 4px; }
 </style>
 </head>
 <body>
   <div class="wrap">
     <div id="plan-tabs"></div>
     <h1>Guidelines</h1>
-    <p class="lead">More sets can be added here as planning continues.</p>
+    <p class="lead">Lasting rules for planning Ink &amp; Muffin.</p>
+    <section>
+      <h2>Terminology (Planning Only)</h2>
+      <ul>
+        <li><strong>Town:</strong> the map view.</li>
+        <li><strong>Floor Plan:</strong> the layout shown when a zone is opened.</li>
+        <li><strong>Zone:</strong> one property.</li>
+        <li><strong>Level:</strong> a room or space in a zone.</li>
+      </ul>
+      <p>Zones are not decided in advance. Each zone has its own floor plan.</p>
+    </section>
+    <section>
+      <h2>Zone And Level Guidelines</h2>
+      <h3>Levels In A Zone</h3>
+      <p>The number of levels in a zone can vary. A later house might be very big, while some shops might be quite small.</p>
+      <h3>Match The Zone</h3>
+      <p>Every level in a zone should suit that zone's type of building. A bookshop would not suddenly have a garage.</p>
+      <h3>Repetition</h3>
+      <p>Try not to be overly repetitive, since decorating the exact same room again is not fun. Rooms that are needed should still be included. A house needs a living room. When a room does repeat, make it feel different. For example, furniture can face another way, such as a sofa facing left and coming out into the room.</p>
+      <h3>Room Archetypes</h3>
+      <p>Living Room, Kitchen, Office, Conservatory, Bedroom and Outdoor.</p>
+      <h3>Level Completion</h3>
+      <p>A level is complete when roughly 65 to 75% of its pieces are built, counted by piece. Leftover pieces become callbacks.</p>
+      <h3>Zone Completion</h3>
+      <p>When every level in a zone reaches its threshold, the next zone unlocks.</p>
+      <h3>100% Hook Zones</h3>
+      <p>Now and then a zone needs 100%. It can sit on the main tree or an offshoot, decided case by case.</p>
+      <h3>Start Pieces</h3>
+      <p>A level starts with at least 1 open piece. 2 to 3 is the sweet spot. There is no cap.</p>
+      <h3>Branching</h3>
+      <p>A separate sprig is preferred.</p>
+    </section>
+    <section>
+      <h2>Stars And Map Guidelines</h2>
+      <h3>Stars</h3>
+      <ul>
+        <li>1 star: 50 to 75% built.</li>
+        <li>2 stars: callbacks raise the percentage.</li>
+        <li>3 stars: the player re-enters and finishes the level.</li>
+      </ul>
+      <p>XP from stars is cumulative.</p>
+      <h3>Map Flow</h3>
+      <p>Stars, then fog, then hammers, then open.</p>
+    </section>
+    <section>
+      <h2>Room Building Guidelines</h2>
+      <h3>Hammer Discs</h3>
+      <p>A spot shows a hammer disc until its order is done, then the finished piece appears as one image. Tapping a disc opens the board.</p>
+      <h3>Swaps</h3>
+      <p>There is no manual swapping. Placement decides. A piece replaces the artwork under it and is never an overlay. There is no depth limit.</p>
+      <h3>Wall Paint</h3>
+      <p>Walls start plain. Completing the back wall adds wallpaper or paint. This does not apply to outdoor spaces, garages or greenhouses.</p>
+      <h3>Curtains</h3>
+      <p>Curtains are a wall stage, not a separate piece: paint unlocks curtains, and the back wall updates as one surface.</p>
+    </section>
+    <section>
+      <h2>Art Guidelines</h2>
+      <h3>Aesthetic And Style</h3>
+      <p>A zone's aesthetic is separate from the artwork style. The art style always matches the game's art style. All items in a room share one aesthetic, with no mixing, such as modern with cosy. Every room's art matches its zone type.</p>
+      <h3>Room Background</h3>
+      <p>No multi-wall rooms: one backdrop and one ground piece, with all furniture fitting around those two. Place permanent elements, such as a window, with future item placement in mind.</p>
+      <h3>Items And Furniture</h3>
+      <p>When choosing items for a room, check that they suit the room and fit together in the layout, with no clashes or crowding, before the final art is made. Also consider how those items will be made: whether existing chains suit them or new ones are needed.</p>
+      <p>Items belong in the room, never floating. Where one piece sits on another, each step is a full swap image: rug, then rug with table, then rug with table and teapot. Wall pieces get depth cues, such as shadows and a slight overlap. Cosy, not cartoony, with everything settled into the room.</p>
+      <h3>Image Size</h3>
+      <p>The current room template is the standard. The background is 780x1268 (a 390x634 scene at 2x), RGB, as PNG and WebP. Each piece is a transparent PNG and WebP canvas at 2x its position size, including its baked shadow. Swap states of a piece share one canvas, bottom-aligned, so they swap in place at the same x,y.</p>
+      <h3>Viewpoint</h3>
+      <p>Front-on, with angled side walls, seen with a slight downward tilt, so the tops of the bookcase and coffee table show. Angled side walls are kept for now, and reviewed after the Living Room test.</p>
+      <h3>Lighting</h3>
+      <p>Lighting can vary by room to suit its aesthetic (darker rooms, brighter outdoors), but must be the same across all art in one room, including direction and shadows.</p>
+      <h3>Scale</h3>
+      <p>Size items realistically to each other and to the room. A floor lamp or sofa is not tiny, and a coffee table does not take up half the room.</p>
+      <h3>Characters In The Art</h3>
+      <p>Ink, Muffin, both or neither can appear in a room, placed wherever it works naturally. Characters are painted into the finished piece or a swap image (e.g. Muffin on the Sofa with cushions), never added as separate art.</p>
+      <h3>Art Brief</h3>
+      <p>Name the piece and every swap state, the room background, the style reference, each piece's position, the characters, and the Guidelines to follow. The hammer disc marker art already exists, so it is not part of the brief.</p>
+      <h3>Review Gate</h3>
+      <p>All art is reviewed before use. New art never goes into the game until it has been reviewed at an art review.</p>
+      <h3>Art Process Proposal (Held, Not A Rule)</h3>
+      <p>A mockup, review and revise loop: the bot makes first mockups, the user flags changes verbally, and the bot revises.</p>
+    </section>
     <section>
       <h2>Chain Guidelines</h2>
+      <p>Chains are the bot's responsibility. Open questions go to the next review. Generators are approved as chain end-points.</p>
       <h3>Colours</h3>
       <p>Colours should complement the game's style. Avoid loads of the same colour on the board. Some overlap is fine. Items must read well at tile size, so think about how much detail an item needs.</p>
       <h3>Suitability</h3>
       <p>Items must suit both their chain and any orders they feed. A sofa needing fabric makes sense. A timber crate producing wood makes sense. A sofa needing a plant does not. A plant made from two paint pots does not.</p>
       <h3>Reusability</h3>
-      <p>Chains that carry forward into later levels and areas are a good thing. It is also fine for some chains to be needed less, or not again. This is a consideration, not a hard rule.</p>
-      <h3>New Chains Per Area</h3>
-      <p>The first area can be the busiest. It brings in the starter chains plus up to two new generators. Two new generators is the ceiling.</p>
-      <p>Each later area brings in at most one new generator, with a main chain and an optional side chain. Some areas may bring in none if that works better. Only add a second if the area's theme truly needs it, such as a bookshop needing Books.</p>
+      <p>Chains that carry forward into later levels and zones are a good thing. It is also fine for some chains to be needed less, or not again. This is a consideration, not a hard rule.</p>
+      <h3>New Chains Per Zone</h3>
+      <p>The first zone can be the busiest. It brings in the starter chains plus up to two new generators. Two new generators is the ceiling.</p>
+      <p>Each later zone brings in at most one new generator, with a main chain and an optional side chain. Some zones may bring in none if that works better. Only add a second if the zone's theme truly needs it, such as a bookshop needing Books.</p>
       <p>No more than one new generator per level, so players learn one new thing at a time.</p>
-      <p>At least half of what an area needs should come from chains the player already has.</p>
+      <p>At least half of what a zone needs should come from chains the player already has.</p>
       <p>When a chain stops being needed, a harder order can consume its generator so the board does not fill with generators. Every generator takes a tile and every chain adds a colour, so a steady trickle keeps things fresh without crowding the board.</p>
       <h3>Use Every Chain</h3>
-      <p>A room that introduces a new chain should use it in a few of its pieces, for a good spread across the area (not every build uses every chain). Every chain, main and side, should turn up regularly across an area, rather than defaulting to wood and fabric. Recipe logic still matters, but within reason. A piece can include contents, decoration, or finishes from other chains, such as plates in a cupboard.</p>
+      <p>A room that introduces a new chain should use it in a few of its pieces, for a good spread across the zone (not every build uses every chain). Every chain, main and side, should turn up regularly across a zone, rather than defaulting to wood and fabric. Recipe logic still matters, but within reason. A piece can include contents, decoration, or finishes from other chains, such as plates in a cupboard.</p>
       <p>A cross-chain item must plausibly show in the piece's art, as contents, decoration or finish. A Flour Bag on the Kitchen Table works. A Butter Dish on Curtains does not.</p>
       <h3>Callbacks</h3>
-      <p>The odd few per area, re-using an earlier chain or piece on purpose.</p>
-    </section>
-    <section>
-      <h2>Room And Level Guidelines</h2>
-      <p>The number of levels in an area can vary. A later house might be very big, while some shops might be quite small.</p>
-      <h3>Match The Area</h3>
-      <p>Every level in an area should suit that area's style of building or zone. A bookshop would not suddenly have a garage.</p>
-      <h3>Repetition</h3>
-      <p>Try not to be overly repetitive, since decorating the exact same room again is not fun. Rooms that are needed should still be included. A house needs a living room. When a room does repeat, make it feel different. For example, furniture can face another way, such as a sofa facing left and coming out into the room.</p>
-      <h3>Room Design</h3>
-      <p>Room background art is a backdrop or wall, plus a ground or floor piece. Aesthetics can vary from area to area, so each area has its own vibe, and furniture follows that area's aesthetic. Place permanent elements, such as a window, with future item placement in mind. The art style always matches the game's art style. This is separate from the room's aesthetic.</p>
-      <h3>Items And Furniture</h3>
-      <p>Item aesthetics match the area and the game's art style. When choosing items for a room, consider whether they suit the room and whether they physically fit together in the game. Check the layout for clashes, overlaps, and space before committing to the final art build.</p>
-      <p>Also consider how those items will be made: whether we already have chains that suit them, or whether new ones are needed. Follow the guide on how many new chains an area introduces. This helps us map out the furniture pieces.</p>
-      <h3>Characters In The Art</h3>
-      <p>Rooms have no build stages. A spot shows a hammer disc until its order is done, then the finished piece appears as one image.</p>
-      <p>Ink, Muffin, both or neither can appear in a room, placed wherever it works naturally. Characters are painted into the finished piece or a swap image (e.g. Muffin on the Sofa with cushions), never added as separate art.</p>
+      <p>The odd few per zone, re-using an earlier chain or piece on purpose.</p>
+      <h3>Recipes Page</h3>
+      <p>The Recipes page concept is approved. The page is still a draft.</p>
     </section>
     <section>
       <h2>Orders Guidelines</h2>
-      <p>These guidelines are for choosing what an item requires, not for how orders work in the game.</p>
+      <p>The guidelines for choosing what an item requires are for planning orders, not for how orders work in the game.</p>
       <h3>Relevance</h3>
       <p>What an order asks for should always relate to the item being made. A sofa would need wood and fabric items, not an engine.</p>
       <h3>Tiers And Difficulty</h3>
@@ -78,13 +147,25 @@
       <h3>Game Progression</h3>
       <p>Always consider where the order sits in the game's progression. Sometimes this will be a small order, and sometimes a much harder one. A harder order might even consume a generator, either to slow progress a little or to use up a generator that will be needed less later. These are examples of how to apply this, not fixed rules.</p>
       <h3>Number Of Orders</h3>
-      <p>Orders can grow past three as unlocks allow. Once four or more items are unlocked, all can show as orders, and players slide between them.</p>
+      <p>Every unlocked build is offered as an order, in unlock order, in a side-scrolling list. There is no cap on the number of orders.</p>
+      <h3>Order Display</h3>
+      <ul>
+        <li>Locked callbacks show the silhouette question mark.</li>
+        <li>When only one order is left, the empty slot shows "All happy for now".</li>
+        <li>XP orders are dropped.</li>
+      </ul>
     </section>
     <section>
       <h2>Difficulty And Pacing Guidelines</h2>
-      <p>The game should feel like steady progress with some harder moments. Energy is capped and refills through hourly collections and in-game rewards, so pacing balances running out a little against the need for progress and challenge. Exact energy numbers will be tuned in play: set piece costs first, then tune energy around them.</p>
+      <p>The game should feel like steady progress with some harder moments. Energy is capped and refills through board rewards and tapping the Paw Jar, so pacing balances running out a little against the need for progress and challenge. Exact energy numbers will be tuned in play: set piece costs first, then tune energy around them.</p>
+      <h3>Energy</h3>
+      <p>Pours refill only through board rewards and tapping the Paw Jar. There is no stacking collection.</p>
+      <h3>Cost</h3>
+      <p>Piece costs follow a sawtooth curve. A showpiece costs 3 to 4 times the typical cost, with 4x as the cap.</p>
+      <h3>XP</h3>
+      <p>XP is given per order. Level XP scaling is the bot's maths.</p>
       <h3>The Curve</h3>
-      <p>Each level is a little harder than the last. The first level of a new area eases off slightly, then climbs again, so a new area feels like a fresh start.</p>
+      <p>Each level is a little harder than the last. The first level of a new zone eases off slightly, then climbs again, so a new zone feels like a fresh start.</p>
       <h3>The Mix In Each Level</h3>
       <p>Most pieces are standard, around the level's typical cost. Include a couple of quick wins at half that or less, and one showpiece at around three to four times the typical cost. No piece should go beyond that.</p>
       <h3>Energy And Sessions</h3>
@@ -94,7 +175,7 @@
       <h3>Harder Moments</h3>
       <p>Showpieces and the occasional generator-consuming order. Place them towards the end of a level, not the start.</p>
       <h3>Pacing Aids (Recommended)</h3>
-      <p>Stacking refills: the hourly collection keeps building while away, up to a few hours' worth, so coming back later gives more. A generous first session: new players start with a bonus energy top-up. Rewards that refill energy: a full refill for finishing a room, and a small slice for each finished piece. Free merging: only generator taps cost energy, never merging. Player Level Ups: the player levels up as they play, separate from room levels, and each level up shows a reward pop-up. Early levels come quickly and later ones take longer, so new players get rewards often. Stagger the amount needed for each level so it rises steadily, with each level needing a bit more than the last. Rewards can include a Paw Basket now and then.</p>
+      <p>A generous first session: new players start with a bonus energy top-up. Rewards that refill energy: a full refill for finishing a room, and a small slice for each finished piece. Free merging: only generator taps cost energy, never merging. Player Level Ups: the player levels up as they play, separate from room levels, and each level up shows a reward pop-up. Early levels come quickly and later ones take longer, so new players get rewards often. Stagger the amount needed for each level so it rises steadily, with each level needing a bit more than the last. Rewards can include a Paw Basket now and then.</p>
       <h3>Pacing Aids (Options For Later)</h3>
       <p>A daily board on its own energy, for something to do while the main bar refills. Occasional bonus drops, such as a small energy item from a high tier merge.</p>
     </section>
@@ -117,7 +198,7 @@
       <h3>Same Family</h3>
       <p>Each generator tier should look different, but clearly belong to the same family. Never the same object repeated.</p>
       <h3>Side Chain And Later Houses</h3>
-      <p>Generators must suit the chain's side chain as well as its main chain. They must also make sense in every later house, not just the current area.</p>
+      <p>Generators must suit the chain's side chain as well as its main chain. They must also make sense in every later house, not just the current zone.</p>
       <h3>One Tile</h3>
       <p>Generators must read well on a single board tile. Nothing bulky.</p>
       <h3>Earned By Merging</h3>
@@ -132,8 +213,8 @@
       <p>4. It still makes sense in every later house.</p>
       <p>5. It reads on one board tile.</p>
       <p>6. If the first generator is earned by merging drops, early orders ask only for low tiers.</p>
-      <p>7. No recipe asks for a generator tier. A deliberate order of one, late in a level, is allowed, and it is also fine for an area to have none.</p>
-      <p>8. A room that introduces a chain uses it for a good spread across the area (not every build uses every chain). Main and side chains both count.</p>
+      <p>7. No recipe asks for a generator tier. A deliberate order of one, late in a level, is allowed, and it is also fine for a zone to have none.</p>
+      <p>8. A room that introduces a chain uses it for a good spread across the zone (not every build uses every chain). Main and side chains both count.</p>
     </section>
   </div>
   <script src="/planning/tabs.js"></script>

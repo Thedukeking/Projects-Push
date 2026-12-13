@@ -36,39 +36,39 @@ function takeCoins(state, price) {
 
 const STEPS = [
   { id: "intro", screen: "room", say: "This is your Living Room. It's a little plain right now, so let's brighten it up!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
-  { id: "wall-tap", item: "wall", screen: "room", say: "Tap the hammer on the Back Wall.", hl: "disc-wall", expect: "open:wall" },
-  { id: "wall-style", item: "wall", screen: "room", say: "Pick a style for your walls! Then tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "wall-plan", item: "wall", screen: "room", say: "This is your Build Plan. You need Hammers to start making Improvements on your home!", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
-  { id: "wall-play", screen: "room", say: "You can earn hammers by completing orders! Let's head to the board.", hl: "go-board", expect: "go:board" },
+  { id: "sofa-tap", item: "sofa", screen: "room", say: "Let's start with a sofa! Tap the hammer on the Sofa.", hl: "disc-sofa", expect: "open:sofa" },
+  { id: "sofa-style", item: "sofa", screen: "room", say: "Here's the sofa we'll build. Tap Build.", hl: "", expect: "choose-style", lit: true },
+  { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan. Each step needs pieces from the board.", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
+  { id: "sofa-play", screen: "room", say: "You can earn those pieces on the board. Let's head there.", hl: "go-board", expect: "go:board" },
   { id: "board-intro", screen: "board", say: "This is the play board.", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
   { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket:yarn" },
   { id: "paws", screen: "board", say: "Paws pay for pieces.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
   { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket:yarn" },
   { id: "merge", screen: "board", say: "Drag one piece onto the other.", hls: ["pair-yarn-1"], expect: "merge:yarn" },
-  { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over to earn hammers!", hls: ["order-0", "yarn-ball"], expect: "deliver:0" },
+  { id: "deliver", screen: "board", say: "Ink wants that Yarn Ball. Drag it over to fill the order!", hls: ["order-0", "yarn-ball"], expect: "deliver:0" },
   { id: "basket3", screen: "board", say: "Tap the Yarn Basket once more.", hl: "basket-yarn", expect: "basket:yarn" },
-  { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over to earn hammers!", hls: ["order-1", "yarn-tuft"], expect: "deliver:1" },
+  { id: "deliver2", screen: "board", say: "Muffin wants a Yarn Tuft. Drag it over to fill the order!", hls: ["order-1", "yarn-tuft"], expect: "deliver:1" },
   { id: "free-web", screen: "board", say: "Drag this Yarn Tuft onto the Dust Bunny. That removes the Dust Bunny!", hls: ["tuft-web", "tuft-loose"], expect: "web" },
   { id: "store", screen: "board", say: "This is your Storage! Drag a piece into it to save for later.", hls: ["storage", "store-piece"], expect: "store" },
   { id: "recycle", screen: "board", say: "Recycle clears a spare. Drag a piece onto it.", hls: ["recycle", "recycle-piece"], expect: "recycle" },
-  { id: "back", screen: "board", say: "You've got enough Hammers now! Let's go Back To Build!", hls: ["hammer-pill", "back-room"], expect: "go:room" },
-  { id: "wg1", item: "wall", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "wg1y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "wall-cheer", screen: "room", say: "Well Done! Your Wall is looking better already!", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
-  { id: "wall-gift", item: "wall", screen: "room", say: "Let's get the Wall Finished! Here's a gift, everything you need to complete the build!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
-  { id: "wg2", item: "wall", screen: "room", say: "Let's improve it again! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "wg3", item: "wall", screen: "room", say: "And let's finish it off! Tap Build!", hl: "build-go", expect: "ask-build-step", lit: true },
-  { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
-  { id: "walls-done", screen: "room", say: "And your walls are done! The room still feels a little empty though.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
-  { id: "sofa-tap", item: "sofa", screen: "room", say: "Let's build a sofa! Tap the hammer on the Sofa Spot.", hl: "disc-sofa", expect: "open:sofa" },
-  { id: "sofa-style", item: "sofa", screen: "room", say: "Pick a style for your sofa! Then tap Build.", hl: "", expect: "choose-style", lit: true },
-  { id: "sofa-gift", item: "sofa", screen: "room", say: "Here is Everything you need to build it!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
-  { id: "sofa-plan", item: "sofa", screen: "room", say: "This is your Build Plan.", hl: "plan-top", btn: "Next", expect: "tutor-next", planTop: true },
-  { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
+  { id: "back", screen: "board", say: "You've got the hang of the board! Let's go Back To Build!", hls: ["back-room"], expect: "go:room" },
+  { id: "sofa-gift", item: "sofa", screen: "room", say: "Here's a gift with everything the sofa needs!", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
+  { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
-  { id: "free", screen: "room", say: "The house is now yours! Decorate it as you want!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
+  { id: "sofa-done", screen: "room", say: "Lovely sofa! Next, let's give the walls a fresh coat of paint.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
+  { id: "wall-tap", item: "wall", screen: "room", say: "Tap the hammer on the Wall Paint.", hl: "disc-wall", expect: "open:wall" },
+  { id: "wall-style", item: "wall", screen: "room", say: "Here's the paint for the walls. Tap Build.", hl: "", expect: "choose-style", lit: true },
+  { id: "wall-plan", item: "wall", screen: "room", say: "This is your Build Plan. Tap Build to start painting.", hl: "plan-top", planTop: true, expect: "ask-build-step", lit: true },
+  { id: "wg1y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
+  { id: "wall-cheer", screen: "room", say: "Well done! The walls are looking better already.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
+  { id: "wall-gift", item: "wall", screen: "room", say: "Let's finish the walls! Here's a gift with everything you need.", hl: "gift-go", expect: "claim-gift", lit: true, gift: true },
+  { id: "wg2", item: "wall", screen: "room", say: "Tap Build to keep going!", hl: "build-go", expect: "ask-build-step", lit: true },
+  { id: "wg2y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
+  { id: "wg3", item: "wall", screen: "room", say: "One more step to finish! Tap Build.", hl: "build-go", expect: "ask-build-step", lit: true },
+  { id: "wg3y", item: "wall", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
+  { id: "walls-done", screen: "room", say: "The walls are painted! The Rug and the Lamp are ready to build too.", hl: "room-space", btn: "Next", expect: "tutor-next", low: true },
+  { id: "free", screen: "room", say: "The house is now yours! Build it up as you like.", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
 ];
 
 const SHOP = [
@@ -231,7 +231,7 @@ export function freshState() {
     daily: freshDaily(),
     seen: { room: !SETTINGS.tutorial.enabled, board: !SETTINGS.tutorial.enabled, house: !SETTINGS.tutorial.enabled, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
-    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 8 },
+    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 9 },
     level: 1,
     xp: 0,
     boardSkin: "classic",
@@ -412,6 +412,16 @@ function sanitize(raw) {
     }
     prepareStep(state);
   }
+  // New sofa-first tutorial. An unfinished older tutorial starts again from the top.
+  if (state.tutorial && !state.tutorial.done && (state.tutorial.script || 0) < 9) {
+    state.tutorial.step = 0;
+    state.tutorial.script = 9;
+    state.screen = "room";
+    state.modal = null;
+    state.repairId = null;
+    state.stages.wall = null;
+    state.stages.sofa = null;
+  }
   // The style lesson steps were taken out. Move older saves past them.
   if (state.tutorial && !state.tutorial.done && (state.tutorial.script || 0) === 7) {
     const at = state.tutorial.step || 0;
@@ -428,10 +438,6 @@ export function unlocked(state, id) {
   const item = itemById(id);
   if (!item) return false;
   if (!item.unlockAfter) return true;
-  if (!state.tutorial.done) {
-    const step = STEPS[state.tutorial.step];
-    if (step && step.item === id) return true;
-  }
   return (state.stages[item.unlockAfter] || 0) >= 3 || (state.stages[id] ?? null) != null;
 }
 
@@ -945,7 +951,8 @@ function grantCosts(state, item, fromStage) {
   const top = {};
   for (let i = fromStage; i < item.costs.length; i++) {
     for (const need of costItems(item, item.costs[i])) {
-      ensureMatch(state, need.chain, need.tier);
+      if (SETTINGS.rooms.living.layered) ensureCopy(state, need.chain, need.tier);
+      else ensureMatch(state, need.chain, need.tier);
       top[need.chain] = Math.max(top[need.chain] || 0, need.tier);
     }
   }
@@ -1095,6 +1102,17 @@ function ensureMatch(state, chain, tier) {
   if (state.board.some((cell) => cell && !cell.cobweb && cell.chain === chain && cell.tier === tier)) return;
   const spot = mainNearest(state, chain);
   if (spot >= 0) state.board[spot] = { chain, tier };
+}
+
+// Tutorial gifts: add one copy for each piece the build needs, even if one is already there.
+function ensureCopy(state, chain, tier) {
+  const spot = mainNearest(state, chain);
+  if (spot >= 0) {
+    state.board[spot] = { chain, tier };
+    return;
+  }
+  const slot = state.storage.findIndex((cell) => !cell);
+  if (slot >= 0) state.storage[slot] = { chain, tier };
 }
 
 function finishTutorial(state) {
@@ -2160,8 +2178,7 @@ function apply(state, action, arg, effects) {
 
   if (action === "claim-gift") {
     const step = STEPS[state.tutorial.step];
-    if (step && step.item === "wall") grantFrom(state, "wall");
-    if (step && step.item === "sofa") grantBuild(state, "sofa");
+    if (step && step.item) grantBuild(state, step.item);
     state.modal = null;
     state.admire = false;
     return after(state, action, arg, effects, ok());

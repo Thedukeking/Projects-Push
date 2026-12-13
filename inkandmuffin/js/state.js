@@ -220,6 +220,10 @@ function sanitize(raw) {
   const base = freshState();
   if (!raw || raw.v !== 4 || !raw.stages) return base;
   const state = { ...base, ...raw };
+  // The Paw Jar lesson is gone. A save taken part way through it just carries on.
+  delete state.pawJarStep;
+  delete state.pawJarReturn;
+  if (state.modal && state.modal.type === "pawjar") state.modal = null;
   state.stages = { ...base.stages, ...raw.stages };
   // The Living Room was rebuilt with new pieces. Older saves start the room again.
   // Build steps were taken out: a piece is either built or not. Old part-built pieces start again.
@@ -246,6 +250,7 @@ function sanitize(raw) {
   if (state.shopTab === "boosts") state.shopTab = "furniture";
   state.discovered = { ...base.discovered, ...raw.discovered };
   state.seen = { ...base.seen, ...raw.seen };
+  delete state.seen.pawJarTut;
   state.told = raw.told || {};
   state.excitedUntil = raw.excitedUntil || { ink: 0, muffin: 0 };
   state.boxes = SETTINGS.board.boxesEnabled && Array.isArray(raw.boxes) ? raw.boxes.slice() : [];
@@ -253,7 +258,7 @@ function sanitize(raw) {
   state.cast = validCast(raw.cast) ? raw.cast.map((spot) => ({ id: spot.id, mirror: !!spot.mirror })) : base.cast.map((spot) => ({ ...spot }));
   state.pending = null;
   state.owned = Array.isArray(raw.owned) ? raw.owned : [];
-  state.queue = Array.isArray(raw.queue) ? raw.queue : [];
+  state.queue = Array.isArray(raw.queue) ? raw.queue.filter((modal) => modal && modal.type !== "pawjar") : [];
   const cells = SETTINGS.board.cols * SETTINGS.board.rows;
   state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock") ? null : cell)) : base.storage;
   state.board = packBoard(raw.board, cells, state.storage);
@@ -280,12 +285,8 @@ function sanitize(raw) {
     if (state.daybuild.claimed && !state.daybuild.earned) state.daybuild.earned = state.daybuild.day;
   }
   if (!SETTINGS.weeklyEnabled && state.screen === "daily") state.screen = "home";
-  state.pawJarStep = Number(raw.pawJarStep) || 0;
-  // A Paw Jar lesson closed early must not keep holding the board.
-  if (state.pawJarStep === 1 && !(raw.modal && raw.modal.type === "pawjar")) state.pawJarStep = 0;
   state.roomId = typeof raw.roomId === "string" ? raw.roomId : "living";
   state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
-  state.pawJarReturn = raw.pawJarReturn || "board";
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
   state.tutorial = { ...base.tutorial, ...(raw.tutorial || {}) };
   state.rewards = Array.isArray(raw.rewards) ? raw.rewards.slice() : [];
@@ -389,16 +390,6 @@ export function recycleGain(item) {
   };
 }
 
-function pawJarView(state) {
-  if (state.pawJarStep === 2 && state.screen === "home") {
-    return { say: "This is the Paw Jar. Tap it to collect the paws!", hl: "paw-jar", hls: ["paw-jar"], btn: "", act: "pour", lit: false, planTop: false, id: "paw-jar", gift: false };
-  }
-  if (state.pawJarStep === 3 && state.screen === "home") {
-    return { say: "Your Paw Jar will slowly refill even when you're not in the game! It can only hold so many Paws though, so be sure to play regularly and empty it!", hl: "", hls: [], btn: "Next", act: "pawjar-done", lit: false, planTop: false, id: "paw-jar-next", gift: false };
-  }
-  return null;
-}
-
 function weeklyView(state) {
   if (!state.weeklyTut || state.weeklyTut < 1 || state.weeklyTut > WEEKLY.length || state.screen !== "daily") return null;
   const step = WEEKLY[state.weeklyTut - 1];
@@ -407,8 +398,6 @@ function weeklyView(state) {
 }
 
 export function tutorialView(state) {
-  const jar = pawJarView(state);
-  if (jar) return jar;
   const day = dayView(state);
   if (day) return day;
   const weekly = weeklyView(state);
@@ -454,9 +443,6 @@ function currentExpect(state) {
 }
 
 function isAllowed(state, action) {
-  if (state.pawJarStep === 1 && state.modal && state.modal.type === "pawjar") return ["pawjar-go", "go:settings", "dismiss"].includes(action);
-  if (state.pawJarStep === 2) return action === "pour" || action === "go:settings";
-  if (state.pawJarStep === 3) return action === "pawjar-done" || action === "go:settings";
   const exp = currentExpect(state);
   if (!state.introDone) {
     return ["play", "intro-next", "go:settings", "go:home", "toggle:sound", "toggle:music", "mute", "dismiss", "ask-reset", "confirm-reset"].includes(action);
@@ -1016,15 +1002,6 @@ function onEnter(state, screen) {
   }
 }
 
-function notePawSpend(state) {
-  if (!state.tutorial.done || state.seen.pawJarTut) return;
-  if (money(state.paws) > 150) return;
-  state.seen.pawJarTut = true;
-  state.pawJarStep = 1;
-  state.pawJarReturn = state.screen === "daily" || state.screen === "daybuild" ? state.screen : "board";
-  state.modal = { type: "pawjar" };
-}
-
 function offerToday(state) {
   if (!SETTINGS.dailyEnabled) return;
   if (!state.introDone || !state.tutorial.done) return;
@@ -1209,7 +1186,6 @@ function tapBasket(state, chain, effects) {
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
-  notePawSpend(state);
   let tier = 1;
   let lucky = false;
   if (state.tutorial.done && Math.random() < SETTINGS.paw.luckyDropChance) {
@@ -1238,7 +1214,6 @@ function dailyBasket(state, effects, chain = "xmas", which = "daily") {
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
-  notePawSpend(state);
   let tier = 1;
   let lucky = false;
   if (Math.random() < SETTINGS.paw.luckyDropChance) {
@@ -1635,7 +1610,6 @@ function dropFromBasket(state, index, effects) {
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
-  notePawSpend(state);
   cells[spot] = rollDrop(basket.chain, basket.level);
   const made = cells[spot];
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
@@ -1824,9 +1798,8 @@ function pour(state, effects) {
     state.paws = money(state.paws) + move;
     state.jar = jar - move;
     effects.push({ sound: "jar", fly: { kind: "paw", amount: move, from: "jar" } });
-  } else if (state.pawJarStep !== 2) return fail();
+  } else return fail();
   if (state.modal && state.modal.type === "outofpaws") state.modal = null;
-  if (state.pawJarStep === 2) state.pawJarStep = 3;
   return ok();
 }
 
@@ -2011,21 +1984,6 @@ function apply(state, action, arg, effects) {
 
   if (action === "day-next") {
     if (state.daybuild && state.daybuild.tut >= 1 && state.daybuild.tut <= 4) state.daybuild.tut += 1;
-    return ok();
-  }
-
-  if (action === "pawjar-go") {
-    state.pawJarStep = 2;
-    state.modal = null;
-    state.screen = "home";
-    return ok();
-  }
-
-  if (action === "pawjar-done") {
-    const back = state.pawJarReturn || "board";
-    state.pawJarStep = 0;
-    state.modal = null;
-    state.screen = back;
     return ok();
   }
 

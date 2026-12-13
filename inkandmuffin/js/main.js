@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { applyRecolour, fitVisibleIcons, render, setStripPage } from "./render.js";
+import { applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
 
@@ -1083,16 +1083,23 @@ function onUp(event) {
   handle(res);
 }
 
+// Only touches the page when the number changes.
+function setFigures(node, text) {
+  if (node.dataset.text === text) return;
+  node.dataset.text = text;
+  node.innerHTML = figures(text);
+}
+
 function tick() {
   const now = Date.now();
   const moved = game.tick(now);
   const state = game.state;
   const paws = stage.querySelector("[data-bind='paws']");
-  if (paws) paws.textContent = fmt(state.paws);
+  if (paws) setFigures(paws, fmt(state.paws));
   const hammers = stage.querySelector("[data-bind='hammers']");
   if (hammers) hammers.textContent = fmt(state.hammers);
   const coins = stage.querySelector("[data-bind='coins']");
-  if (coins) coins.textContent = fmt(state.coins);
+  if (coins) setFigures(coins, fmt(state.coins));
   const jarCount = stage.querySelector("[data-bind='jarcount']");
   if (jarCount) jarCount.textContent = fmt(state.jar);
   const stand = stage.querySelector(".jar-stand");

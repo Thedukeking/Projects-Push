@@ -180,6 +180,7 @@ export function freshState() {
     boxLoot: boxLootMap(),
     storage: Array(SETTINGS.storageSlots).fill(null),
     orders: [],
+    wave: [],
     daily: freshDaily(),
     seen: { room: !SETTINGS.tutorial.enabled, board: !SETTINGS.tutorial.enabled, house: !SETTINGS.tutorial.enabled, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
@@ -234,6 +235,8 @@ function sanitize(raw) {
     state.orders = (Array.isArray(raw.orders) ? raw.orders : []).filter((order) => order && order.room);
     state.roomV = 3;
   }
+  // Orders only reach the board from a hammer tap.
+  state.wave = [];
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
   state.ownedStyles = { ...base.ownedStyles, ...(raw.ownedStyles || {}) };
   state.boxLoot = { ...base.boxLoot, ...(raw.boxLoot || {}) };
@@ -255,7 +258,13 @@ function sanitize(raw) {
   const cells = SETTINGS.board.cols * SETTINGS.board.rows;
   state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock") ? null : cell)) : base.storage;
   state.board = packBoard(raw.board, cells, state.storage);
-  state.orders = Array.isArray(raw.orders) && raw.orders.length >= 2 ? raw.orders.map((order) => order || null) : base.orders;
+  // Orders sit one after another; empty slots are only drawn, not stored.
+  state.orders = Array.isArray(raw.orders) ? raw.orders.filter(Boolean) : base.orders;
+  // An order that was added behind its pop-up is taken back off the board so the pop-up can send it.
+  // Orders already on the board stay as they are.
+  if (state.modal && state.modal.type === "piece-order") {
+    state.orders = state.orders.filter((order) => !(order.piece === state.modal.itemId && !order.items.some((ask) => ask.got)));
+  }
   state.orders.forEach((order) => { if (order) order.hammers = 0; });
   state.daily = raw.daily && raw.daily.week ? { ...freshDaily(), ...raw.daily } : freshDaily();
   const slots = SETTINGS.daily.cols * SETTINGS.daily.rows;
@@ -626,6 +635,9 @@ function noteDiscovery(state, chain, tier, effects) {
   if (!state.tutorial.done) return;
   noteLevels(state, bumpXp(state, SETTINGS.level.first));
   const name = chainName(chain, tier);
+  // Early tiers of the main chains and the rare wood and yarn chains are recorded without a pop-up.
+  const quiet = SETTINGS.reveal.quietBelow[chain];
+  if (quiet && tier < quiet) return;
   let bonus = 0;
   if (tier >= SETTINGS.reveal.minTier) {
     bonus = SETTINGS.reveal.paws;
@@ -746,30 +758,48 @@ function basketFor(chain) {
   return Object.keys(SETTINGS.basketChains).find((id) => !SETTINGS.daily.chains.includes(id) && (SETTINGS.basketChains[id] || []).includes(chain));
 }
 
-// One order per open piece, asking for exactly what the piece needs.
-// Any basket those orders need is handed over when the order appears, so every order can be filled.
-function syncRoomOrders(state) {
-  const current = Array.isArray(state.orders) ? state.orders : [];
-  const open = openOrderPieces(state);
+// Any basket a piece's order needs is handed over with the order, so every order can be filled.
+function grantBaskets(state, item) {
   const found = Array.isArray(state.foundBaskets) && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
   let grew = false;
-  for (const item of open) {
-    for (const need of itemNeeds(item)) {
-      const id = basketFor(need.chain);
-      if (!id || found.includes(id)) continue;
-      found.push(id);
-      grew = true;
-      const hidden = state.board.findIndex((cell) => cell && cell.kind === "cover" && cell.hidden && cell.hidden.kind === "basket" && cell.hidden.chain === id);
-      if (hidden >= 0) state.board[hidden] = state.board[hidden].hidden;
-    }
+  for (const need of itemNeeds(item)) {
+    const id = basketFor(need.chain);
+    if (!id || found.includes(id)) continue;
+    found.push(id);
+    grew = true;
+    const hidden = state.board.findIndex((cell) => cell && cell.kind === "cover" && cell.hidden && cell.hidden.kind === "basket" && cell.hidden.chain === id);
+    if (hidden >= 0) state.board[hidden] = state.board[hidden].hidden;
   }
   state.foundBaskets = found;
   if (grew) ensureBaskets(state);
-  const ids = new Set(open.map((item) => item.id));
-  const kept = current.filter((order) => order && order.room && ids.has(order.piece));
-  const have = new Set(kept.map((order) => order.piece));
-  const added = open.filter((item) => !have.has(item.id)).map((item, index) => roomOrder(state, item, kept.length + index));
-  const next = kept.concat(added);
+  return grew;
+}
+
+function pendingPieces(state) {
+  const have = new Set((state.orders || []).filter(Boolean).map((order) => order.piece));
+  return openOrderPieces(state).filter((item) => !have.has(item.id));
+}
+
+// Puts one piece's order on the board, in the first slot after the others.
+function addPieceOrder(state, id) {
+  const item = itemById(id);
+  const at = (state.orders || []).findIndex((order) => order && order.piece === id);
+  if (!item || at >= 0) return at;
+  state.orders.push(roomOrder(state, item, state.orders.length));
+  grantBaskets(state, item);
+  return state.orders.length - 1;
+}
+
+// Orders reach the board only from a room hammer tap. This just drops orders that no longer apply.
+function syncRoomOrders(state) {
+  const current = Array.isArray(state.orders) ? state.orders : [];
+  const ids = new Set(openOrderPieces(state).map((item) => item.id));
+  const next = current.filter((order) => order && order.room && ids.has(order.piece));
+  let grew = false;
+  for (const order of next) {
+    const item = itemById(order.piece);
+    if (item && grantBaskets(state, item)) grew = true;
+  }
   const same = next.length === current.length && next.every((order, index) => order === current[index]);
   state.orders = next;
   return !same || grew;
@@ -997,10 +1027,10 @@ function go(state, screen, effects) {
   if (screen === "daybuild" && !SETTINGS.dailyEnabled) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
+  state.wave = [];
   state.repairId = null;
   state.armed = null;
   state.screen = screen;
-  if (screen === "shop" && state.shopTut === 0 && state.tutorial.done) state.shopTut = 1;
   if (SETTINGS.boostsEnabled && screen === "board" && state.tutorial.done && !state.seen.starterGift && (!SETTINGS.tutorial.enabled || state.starterArmed)) {
     state.starterArmed = false;
     state.seen.starterGift = true;
@@ -1734,12 +1764,11 @@ function buildPiece(state, id, effects) {
       title: "Living Room",
       text: `The Living Room is finished. The Kitchen is unlocked on the Map. Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
     };
-    enqueue(state, cheerModal);
+    state.queue.push(cheerModal);
     effects.push({ sound: "win" });
   }
 
-  state.modal = cheerModal || { type: "built", itemId: id };
-  if (cheerModal) state.queue = state.queue.filter((modal) => modal !== cheerModal);
+  state.modal = { type: "built", itemId: id };
 }
 
 function openPiece(state, id, effects) {
@@ -1752,7 +1781,17 @@ function openPiece(state, id, effects) {
   }
   go(state, "board", effects);
   syncRoomOrders(state);
-  state.modal = { type: "piece-order", itemId: id };
+  const pending = pendingPieces(state).map((row) => row.id);
+  if (!pending.length) {
+    // Already on the board: show where it sits.
+    const at = state.orders.findIndex((order) => order && order.piece === id);
+    if (at >= 0) effects.push({ landOrder: at });
+    return ok();
+  }
+  // Every newly opened piece is sent, the tapped one first.
+  const line = pending.includes(id) ? [id, ...pending.filter((other) => other !== id)] : pending;
+  state.wave = line.slice(1);
+  state.modal = { type: "piece-order", itemId: line[0] };
   return ok();
 }
 
@@ -1857,9 +1896,27 @@ function apply(state, action, arg, effects) {
     const modal = state.modal;
     if (!modal || modal.type !== "piece-order") return fail();
     state.modal = null;
-    const slot = state.orders.findIndex((order) => order && order.piece === modal.itemId);
+    let slot = state.orders.findIndex((order) => order && order.piece === modal.itemId);
+    if (slot < 0) slot = addPieceOrder(state, modal.itemId);
     effects.push({ landOrder: slot, sound: "tap" });
     return after(state, action, arg, effects, ok());
+  }
+
+  if (action === "piece-order-next") {
+    if (state.modal) return fail();
+    const open = new Set(pendingPieces(state).map((row) => row.id));
+    while (state.wave.length && !open.has(state.wave[0])) state.wave.shift();
+    if (!state.wave.length) return fail();
+    state.modal = { type: "piece-order", itemId: state.wave.shift(), fast: true };
+    return ok();
+  }
+
+  if (action === "see-it") {
+    if (!state.modal || state.modal.type !== "built") return fail();
+    state.modal = null;
+    go(state, "room", effects);
+    flush(state);
+    return ok();
   }
 
   if (action === "admire") {

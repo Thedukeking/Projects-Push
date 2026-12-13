@@ -7,6 +7,7 @@ import {
   countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, tutorialView, unlocked, weekCountdown,
 } from "./state.js";
 
+const TICK = `<i class="tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>`;
 const LOCK = `<svg class="locksvg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 
 function img(src, alt = "", attrs = "") {
@@ -216,7 +217,7 @@ function orderCard(state, index, which = "main") {
     return `<div class="order quiet"><span class="quiet-label">All happy for now</span></div>`;
   }
   const longest = order.items.length >= 3 ? 1 : 0.7;
-  const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask, longest)}</span>`).join("");
+  const asks = order.items.map((ask) => `<span class="ask ${ask.got ? "got" : ""}">${askIcon(state, ask, longest)}${ask.got ? TICK : ""}</span>`).join("");
   const left = order.until ? Math.max(0, Math.ceil((order.until - Date.now()) / 1000)) : 0;
   const clock = order.until ? `<span class="order-timer${left < 60 ? " soon" : ""}" data-until="${order.until}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>` : "";
   const spark = order.basketUp ? " spark" : "";
@@ -397,8 +398,7 @@ function builtBody(state) {
     <h2>${item.name} Built!</h2>
     <div class="built-art">${img(`img/room/${item.art}.webp`, item.name)}</div>
     <p>Pop back to the room to see it.</p>
-    <button class="plate green lg" data-act="go:room"><span class="btn-label">See It</span></button>
-    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Keep Playing</span></button>
+    <button class="plate green lg" data-act="see-it"><span class="btn-label">See It</span></button>
   </div>`;
 }
 
@@ -413,7 +413,7 @@ function modalHtml(state) {
   if (!modal) return "";
   const scrim = scrimAct(state);
   if (modal.type === "piece-order") return `<div class="scrim piece-scrim" data-act="stop">${pieceOrderBody(state)}</div>`;
-  if (modal.type === "built") return `<div class="scrim" data-act="dismiss">${builtBody(state)}</div>`;
+  if (modal.type === "built") return `<div class="scrim" data-act="stop">${builtBody(state)}</div>`;
   if (modal.type === "chain") return `<div class="scrim" data-act="dismiss">${chainBody(state)}</div>`;
   if (modal.type === "outofpaws") return `<div class="scrim" data-act="dismiss">${outBody(state)}</div>`;
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
@@ -756,14 +756,9 @@ function boostBtn(state, id, name, sub) {
 }
 
 function shop(state) {
-  const tabs = SETTINGS.shopTabs.map((tab) => {
-    const live = tab.live || (SETTINGS.cosmeticsEnabled && tab.group);
-    return `<button class="tab ${state.shopTab === tab.id ? "on" : ""} ${live ? "" : "shut"}" data-act="tab:${tab.id}" data-hl="tab-${tab.id}">${live ? "" : LOCK}<span>${tab.name}</span></button>`;
-  }).join("");
   return `<div class="screen paper">
     ${topBar("Shop", pill(Assets.coin, `<span data-bind="coins">${fmt(state.coins)}</span>`), levelPill(state))}
-    <div class="tabs">${tabs}</div>
-    <div class="scroll shop-body">${shopPanel(state)}</div>
+    <div class="shop-soon"><div class="soon-card"><h1>Coming Soon</h1></div></div>
   </div>`;
 }
 

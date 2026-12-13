@@ -1857,3 +1857,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .screen.board .ostrip, .screen.board .ostrip > .order { touch-action: pan-x; }
 .map-hammer { background: #fffaf3; }
 .map-hammer img { width: 30px; height: 30px; }
+
+/* Living Room layers */
+.lr-layer { position: absolute; display: block; pointer-events: none; user-select: none; }
+.dock-spacer { visibility: hidden; }

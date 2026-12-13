@@ -949,7 +949,7 @@ if ("serviceWorker" in navigator) {
 }
 
 const params = new URLSearchParams(location.search);
-if (params.has("xmas") || params.has("dailyitem")) {
+if (SETTINGS.dailyEnabled && (params.has("xmas") || params.has("dailyitem"))) {
   const state = game.state;
   state.introDone = true;
   state.tutorial.done = true;
@@ -960,7 +960,7 @@ if (params.has("xmas") || params.has("dailyitem")) {
   state.screen = "room";
   game.persist();
 }
-if (params.has("tree")) {
+if (SETTINGS.dailyEnabled && params.has("tree")) {
   const state = game.state;
   state.introDone = true;
   state.tutorial.done = true;

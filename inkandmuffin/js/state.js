@@ -1,5 +1,5 @@
 import {
-  SETTINGS, STAGE_NAMES, baseCount, chainMax, chainName, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
+  SETTINGS, STAGE_NAMES, baseCount, builtCount, chainMax, chainName, costItems, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 import {
   migrateCell, migrateDiscovered, shiftTier, ensureBaskets, coverFreshRows,
@@ -68,10 +68,6 @@ const STEPS = [
   { id: "sg1", item: "sofa", screen: "room", say: "Tap Build to start improving!", hl: "build-go", expect: "ask-build-step", lit: true },
   { id: "sg1y", item: "sofa", screen: "room", say: "Tap Yes.", hl: "spend-yes", expect: "spend-yes", lit: true },
   { id: "sofa-self", item: "sofa", screen: "room", say: "Now finish the sofa off yourself!", hl: "", expect: "sofa-done" },
-  { id: "style-go", item: "sofa", screen: "room", say: "The Sofa is done, but let's change the style! Tap the Style button.", hl: "style-btn", expect: "style-mode" },
-  { id: "style-brush", item: "sofa", screen: "room", say: "Tap the Paintbrush.", hl: "disc-sofa", expect: "open:sofa" },
-  { id: "style-swap", item: "sofa", screen: "room", say: "These styles are free! Unlock more as you go or buy for coins in the shop!\n\nChoose a new style for your sofa!", hl: "", expect: "style-close", lit: true },
-  { id: "style-back", screen: "room", say: "When you are done styling, use this button to get back to building.", hl: "build-btn", expect: "build-mode" },
   { id: "free", screen: "room", say: "The house is now yours! Decorate it as you want!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
 ];
 
@@ -206,6 +202,7 @@ function freshDaily(now = Date.now()) {
 export function freshState() {
   return {
     v: 4,
+    roomV: 2,
     paws: SETTINGS.paw.cap,
     jar: 0,
     hammers: 0,
@@ -234,7 +231,7 @@ export function freshState() {
     daily: freshDaily(),
     seen: { room: !SETTINGS.tutorial.enabled, board: !SETTINGS.tutorial.enabled, house: !SETTINGS.tutorial.enabled, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
     told: {},
-    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 7 },
+    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 8 },
     level: 1,
     xp: 0,
     boardSkin: "classic",
@@ -272,6 +269,12 @@ function sanitize(raw) {
   if (!raw || raw.v !== 4 || !raw.stages) return base;
   const state = { ...base, ...raw };
   state.stages = { ...base.stages, ...raw.stages };
+  // The Living Room was rebuilt with new pieces. Older saves start the room again.
+  if (raw.roomV !== 2) {
+    state.stages = blankStages();
+    state.chosen = {};
+    state.roomV = 2;
+  }
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
   state.ownedStyles = { ...base.ownedStyles, ...(raw.ownedStyles || {}) };
   state.boxLoot = { ...base.boxLoot, ...(raw.boxLoot || {}) };
@@ -409,6 +412,13 @@ function sanitize(raw) {
     }
     prepareStep(state);
   }
+  // The style lesson steps were taken out. Move older saves past them.
+  if (state.tutorial && !state.tutorial.done && (state.tutorial.script || 0) === 7) {
+    const at = state.tutorial.step || 0;
+    if (at >= 33) state.tutorial.step = at <= 36 ? 33 : at - 4;
+    state.tutorial.script = 8;
+  }
+  if (!SETTINGS.dailyEnabled && state.screen === "daybuild") state.screen = "home";
   rollDaily(state);
   syncRoomOrders(state);
   return state;
@@ -418,7 +428,11 @@ export function unlocked(state, id) {
   const item = itemById(id);
   if (!item) return false;
   if (!item.unlockAfter) return true;
-  return (state.stages[item.unlockAfter] || 0) >= 1;
+  if (!state.tutorial.done) {
+    const step = STEPS[state.tutorial.step];
+    if (step && step.item === id) return true;
+  }
+  return (state.stages[item.unlockAfter] || 0) >= 3 || (state.stages[id] ?? null) != null;
 }
 
 export function paintOpen() {
@@ -440,10 +454,15 @@ export function canRepair(state, id) {
   const item = itemById(id);
   if (!item || !unlocked(state, id)) return false;
   const stage = state.stages[id];
-  if (stage == null || stage >= 3) return false;
+  if (item.callback || stage == null || stage >= 3) return false;
   const cost = item.costs[stage];
   if (!cost) return false;
-  if (cost.tier && countItem(state, item.chain, cost.tier) < 1) return false;
+  const want = {};
+  for (const need of costItems(item, cost)) {
+    const key = need.chain + ":" + need.tier;
+    want[key] = (want[key] || 0) + 1;
+    if (countItem(state, need.chain, need.tier) < want[key]) return false;
+  }
   return true;
 }
 
@@ -451,6 +470,8 @@ export function discKind(state, id) {
   const stage = state.stages[id];
   if (state.styleMode) return stage >= 3 ? "style" : "none";
   if (stage >= 3) return "none";
+  if (!unlocked(state, id)) return "none";
+  if (itemById(id)?.callback) return "grey";
   if (stage == null) return "gold";
   return canRepair(state, id) ? "gold" : "grey";
 }
@@ -826,7 +847,7 @@ function orderWho(state, slot) {
 // Main board orders follow the room: one order for each kept piece that is open and not yet Perfect.
 // Pieces marked hidden in settings stay in the room but give no orders.
 function openOrderPieces(state) {
-  return roomItems().filter((item) => !item.hidden && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+  return roomItems().filter((item) => !item.hidden && !item.callback && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
 }
 
 function pieceOrder(state, slot, piece) {
@@ -921,15 +942,15 @@ function grantFrom(state, id) {
 function grantCosts(state, item, fromStage) {
   let need = 0;
   let maxTier = 0;
+  const top = {};
   for (let i = fromStage; i < item.costs.length; i++) {
-    const cost = item.costs[i];
-    if (!cost) continue;
-    if (cost.tier) {
-      ensureMatch(state, item.chain, cost.tier);
-      maxTier = Math.max(maxTier, cost.tier);
+    for (const need of costItems(item, item.costs[i])) {
+      ensureMatch(state, need.chain, need.tier);
+      top[need.chain] = Math.max(top[need.chain] || 0, need.tier);
     }
   }
-  if (maxTier) state.discovered[item.chain] = Math.max(state.discovered[item.chain] || 0, maxTier);
+  for (const chain of Object.keys(top)) state.discovered[chain] = Math.max(state.discovered[chain] || 0, top[chain]);
+  void need; void maxTier;
 }
 
 function earnOrder(who, chain, tier, hammers, paws) {
@@ -1170,6 +1191,7 @@ function notePawSpend(state) {
 }
 
 function offerToday(state) {
+  if (!SETTINGS.dailyEnabled) return;
   if (!state.introDone || !state.tutorial.done) return;
   const day = dayKey();
   if (state.seen.todayReward === day) return;
@@ -1188,6 +1210,7 @@ function offerTreat(state) {
 
 function go(state, screen, effects) {
   if (screen === "daily" && !SETTINGS.weeklyEnabled) return fail();
+  if (screen === "daybuild" && !SETTINGS.dailyEnabled) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
   state.repairId = null;
@@ -1906,7 +1929,7 @@ function buildStep(state, effects) {
     return fail();
   }
   const cost = item.costs[stage];
-  if (cost.tier) takeCraft(state, item.chain, cost.tier);
+  for (const part of costItems(item, cost)) takeCraft(state, part.chain, part.tier);
   state.stages[id] = stage + 1;
   syncRoomOrders(state);
   state.reactUntil = Date.now() + 900;
@@ -1931,16 +1954,18 @@ function buildStep(state, effects) {
     }
   }
 
-  if (id === "picture" && state.stages[id] >= 1 && !state.seen.paint) {
+  if (id === "wall" && state.stages[id] >= 1 && !state.seen.paint && state.tutorial.done) {
     state.seen.paint = true;
     enqueue(state, {
       type: "info",
       title: "Paint Tin",
-      text: "The Paint Tin is open. The Picture and the Back Wall need paint from it.",
+      text: "Blue Paint is on the board now. The Painting and the Lamp need it.",
     });
   }
 
-  const done = roomItems().every((row) => (state.stages[row.id] ?? 0) >= 3);
+  const target = SETTINGS.rooms.living.buildTarget || roomItems().length;
+  const done = builtCount(state.stages) >= target;
+  let cheerModal = null;
   if (done && !state.finished) {
     state.finished = true;
     const gift = SETTINGS.roomClear;
@@ -1948,17 +1973,22 @@ function buildStep(state, effects) {
     addCoins(state, gift.coins);
     if (!state.unlockedRooms.includes("kitchen")) state.unlockedRooms.push("kitchen");
     state.queue = state.queue.filter((modal) => modal.type !== "info");
-    enqueue(state, {
+    cheerModal = {
       type: "celebrate",
       coins: gift.coins,
       paws: gift.paws,
       title: "Living Room",
       text: `The Living Room is finished. The Kitchen is unlocked on the Map. Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
-    });
+    };
+    enqueue(state, cheerModal);
     effects.push({ sound: "win" });
   }
 
   state.modal = state.stages[id] >= 3 ? null : { type: "build", itemId: id };
+  if (cheerModal && !state.modal) {
+    state.queue = state.queue.filter((modal) => modal !== cheerModal);
+    state.modal = cheerModal;
+  }
   if (id === "sofa" && state.stages.sofa >= 3 && !state.tutorial.done) {
     const step = STEPS[state.tutorial.step];
     if (step && step.expect === "sofa-done") advanceTutorial(state, effects);
@@ -1970,6 +2000,11 @@ function buildStep(state, effects) {
 function openBuild(state, id, effects) {
   const item = itemById(id);
   if (!item || !unlocked(state, id)) return fail();
+  if (item.callback) {
+    state.modal = { type: "info", title: item.name, text: item.callback };
+    effects.push({ sound: "tap" });
+    return ok();
+  }
   state.repairId = id;
   const stage = state.stages[id];
   if (stage == null) {
@@ -2104,7 +2139,7 @@ function apply(state, action, arg, effects) {
     state.chosen[item.id] = key;
     state.stages[item.id] = 0;
     state.pendingStyle = null;
-    state.modal = null;
+    state.modal = SETTINGS.rooms.living.layered && state.tutorial.done ? { type: "build", itemId: item.id } : null;
     if (state.tutorial.done) state.starterArmed = true;
     return after(state, action, arg, effects, ok());
   }

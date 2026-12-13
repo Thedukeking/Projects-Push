@@ -1,7 +1,7 @@
 import { Assets, artAttrs, outlinePath, piecePath, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, STAGE_KEYS, STAGE_NAMES, chainName, coverFor, coverTintFor, fitLabels, fmt, rewardById, slotFits,
+  SETTINGS, STAGE_KEYS, STAGE_NAMES, builtCount, chainName, costItems, coverFor, coverTintFor, fitLabels, fmt, rewardById, slotFits,
 } from "./settings.js";
 import {
   canRepair, countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, progressCount, tutorialView, unlocked, weekCountdown,
@@ -213,7 +213,42 @@ export function fitVisibleIcons(root) {
   });
 }
 
+// Living Room layers. Each built piece is one painted cut-out, stacked over the backdrop.
+// Boxes are in art pixels (630 x 1024), which is the scene (390 x 634) at 1.615x.
+const LR_SCALE = 390 / 630;
+const LR_DISC = {
+  wall: { x: 71, y: 99 }, painting: { x: 76, y: 158 }, lamp: { x: 41, y: 260 }, sofa: { x: 186, y: 313 },
+  rug: { x: 195, y: 452 }, table: { x: 192, y: 396 }, teapot: { x: 186, y: 358 }, cushions: { x: 102, y: 298 },
+  bookcase: { x: 335, y: 248 }, vase: { x: 329, y: 115 },
+};
+
+function lrLayer(name, z) {
+  const box = SETTINGS.rooms.living.layers[name];
+  if (!box) return "";
+  const [x, y, w, h] = box.map((n) => (n * LR_SCALE).toFixed(1));
+  return `<img class="lr-layer" data-piece="${name}" src="img/room/lr/${name}.webp" alt="" draggable="false" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}">`;
+}
+
+function layeredScene(state, interactive) {
+  const built = (id) => (state.stages[id] ?? 0) >= 3;
+  const back = built("wall") ? "bg_painted" : "bg_plain";
+  const parts = [`<img class="lr-layer lr-back" src="img/room/lr/${back}.webp" alt="" draggable="false" style="left:0;top:0;width:390px;height:634px;z-index:1">`];
+  if (built("painting")) parts.push(lrLayer("painting", 2));
+  if (built("bookcase")) parts.push(lrLayer(built("vase") ? "bookcase_vase" : "bookcase", 3));
+  if (built("lamp")) parts.push(lrLayer("lamp", 4));
+  if (built("sofa")) parts.push(lrLayer(built("cushions") ? "sofa_cushions_muffin" : "sofa", 5));
+  if (built("rug")) parts.push(lrLayer(built("table") ? (built("teapot") ? "rug_table_teapot" : "rug_table") : "rug", 6));
+  const discs = interactive ? SETTINGS.rooms.living.items.map((item) => {
+    const kind = discKind(state, item.id);
+    if (kind === "none" || kind === "style") return "";
+    const at = LR_DISC[item.id] || { x: 195, y: 317 };
+    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${item.name}">${artImg(Assets.hammer, "")}</button>`;
+  }).join("") : "";
+  return `<div class="scene-root">${parts.join("")}${discs}</div>`;
+}
+
 function sceneHtml(state, layout, interactive) {
+  if (SETTINGS.rooms.living.layered) return layeredScene(state, interactive);
   const items = SETTINGS.rooms.living.items;
   const wallItem = items.find((item) => item.id === "wall");
   const wallStage = state.stages.wall;
@@ -476,6 +511,7 @@ function buildItem(state) {
 }
 
 function rowArt(item, index, state) {
+  if (SETTINGS.rooms.living.layered) return index === 3 ? `img/room/${item.art}.webp` : `img/room/${item.pile}.webp`;
   if (index === 0) return `img/room/${item.pile}.webp`;
   if (index === 1) return `img/room/${item.art}_getting.webp`;
   if (index === 2) return `img/room/${item.art}_almost.webp`;
@@ -493,7 +529,7 @@ function buildBody(state) {
     const done = index <= stage;
     const current = stage < 3 && index === stage + 1;
     const cost = index === 0 ? null : item.costs[index - 1];
-    const need = cost && cost.tier ? chainName(item.chain, cost.tier) : "";
+    const need = costItems(item, cost).map((part) => chainName(part.chain, part.tier)).join(", ");
     return `<div class="stage-row${done ? " done" : ""}${current ? " now" : ""}">
       <div class="stage-icon">${artImg(rowArt(item, index, state), STAGE_NAMES[index])}</div>
       <div class="stage-copy">
@@ -508,9 +544,10 @@ function buildBody(state) {
   let status = "This one is Perfect.";
   if (next) {
     status = "Ready to build.";
-    if (next.tier) {
-      const name = chainName(item.chain, next.tier);
-      status = countItemSafe(state, item.chain, next.tier) ? `You have a ${name} ready.` : `Needs a ${name}.`;
+    const parts = costItems(item, next);
+    if (parts.length) {
+      const names = parts.map((part) => chainName(part.chain, part.tier)).join(" and ");
+      status = canRepair(state, item.id) ? "You have everything for this step." : `Needs ${names}.`;
     }
     const dull = canRepair(state, item.id) ? "" : " off";
     action = `<button class="plate green lg${dull}${pulse}" data-act="ask-build-step" data-hl="build-go"><span class="btn-label">Build</span></button>`;
@@ -541,7 +578,10 @@ function buildStylesBody(state) {
   if (!item) return "";
   const tut = tutorialView(state);
   const pulse = state.pendingStyle && tut && tut.act === "choose-style" ? " tutor-pulse" : "";
-  const thumbs = SETTINGS.styles.map((style) => {
+  const thumbs = SETTINGS.rooms.living.layered ? (() => {
+    const on = state.pendingStyle === "cosy" ? " on" : "";
+    return '<button class="thumb' + on + '" data-act="pick:cosy" aria-label="' + item.name + '">' + artImg("img/room/" + item.art + ".webp", item.name) + '<span class="style-name">' + item.name + '</span>' + (on ? '<i class="picktick">✓</i>' : "") + "</button>";
+  })() : SETTINGS.styles.map((style) => {
     const on = state.pendingStyle === style.id ? " on" : "";
     const key = item.id === "wall" ? `paint:${style.id}` : style.id;
     return `<button class="thumb${on}" data-act="pick:${style.id}" aria-label="${style.name}">
@@ -627,10 +667,15 @@ function modalHtml(state) {
 
 function costChips(state, cost, item) {
   const chips = [];
-  if (cost.tier && item) {
-    const name = chainName(item.chain, cost.tier);
-    const have = countItemSafe(state, item.chain, cost.tier) > 0 ? 1 : 0;
-    chips.push({ src: Assets.chain(item.chain, cost.tier), alt: name, have, need: 1, ok: have >= 1, title: name });
+  const want = new Map();
+  for (const part of costItems(item, cost)) {
+    const key = part.chain + ":" + part.tier;
+    want.set(key, { ...part, need: (want.get(key)?.need || 0) + 1 });
+  }
+  for (const part of want.values()) {
+    const name = chainName(part.chain, part.tier);
+    const have = Math.min(part.need, countItemSafe(state, part.chain, part.tier));
+    chips.push({ src: Assets.chain(part.chain, part.tier), alt: name, have, need: part.need, ok: have >= part.need, title: name });
   }
   return chips;
 }
@@ -881,7 +926,7 @@ function home(state) {
       <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
       <div class="home-grid">
         ${SETTINGS.weeklyEnabled ? `<button class="homecard daily" data-act="go:daily" data-hl="menu-weekly">${img(Assets.iconDaily, "")}<b>Weekly Challenge</b></button>` : ""}
-        <button class="homecard daybuild" data-act="go:daybuild" data-hl="menu-daily">${img(Assets.iconDailyBuild, "")}<b>Daily Build</b></button>
+        ${SETTINGS.dailyEnabled ? `<button class="homecard daybuild" data-act="go:daybuild" data-hl="menu-daily">${img(Assets.iconDailyBuild, "")}<b>Daily Build</b></button>` : ""}
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
         <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
@@ -907,19 +952,20 @@ function intro(state, layout) {
 }
 
 function room(state, layout) {
-  const done = progressCount(state);
-  const total = SETTINGS.rooms.living.items.length * 3;
+  const layered = SETTINGS.rooms.living.layered;
+  const done = layered ? builtCount(state.stages) : progressCount(state);
+  const total = SETTINGS.rooms.living.items.length * (layered ? 1 : 3);
   return `<div class="screen room">
     ${topBar("Living Room", currencies(state), levelPill(state))}
     <div class="progress-block">
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
-      <p class="small">Room Built: ${done} of ${total}</p>
+      <p class="small">${layered ? "Pieces Built" : "Room Built"}: ${done} of ${total}</p>
     </div>
     <div class="scene-fit" data-hl="room-space"><div class="scene-frame"><div class="scene">${sceneHtml(state, layout, true)}</div></div></div>
     <footer class="dock">
       <button class="plate cream dockbtn mapbtn" data-act="go:home" data-hl="main-menu" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
       <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
-      ${state.styleMode
+      ${layered ? `<span class="dockbtn dock-spacer" aria-hidden="true"></span>` : state.styleMode
         ? `<button class="plate cream dockbtn stylebtn" data-act="build-mode" data-hl="build-btn" aria-label="Build">${img(Assets.hammer, "")}<span class="btn-label">Build</span></button>`
         : `<button class="plate cream dockbtn stylebtn" data-act="style-mode" data-hl="style-btn" aria-label="Style">${img(Assets.iconStyle, "")}<span class="btn-label">Style</span></button>`}
     </footer>

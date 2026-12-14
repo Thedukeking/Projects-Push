@@ -69,6 +69,8 @@ export function createAudio(getPrefs) {
     win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, "triangle", 0.06, i * 0.12)); },
     nope() { tone(220, 0.08, "sine", 0.04); },
     jar() { tone(420, 0.08, "sine", 0.05); tone(640, 0.12, "triangle", 0.04, 0.06); },
+    // A soft shutter click, timed with the camera flash.
+    photo() { setTimeout(() => { noise(0.05, 0.07); tone(1600, 0.03, "square", 0.015, 0.02); }, 230); },
   };
 
   function startMusic() {

@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
+import { PHOTO_MS, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { countdownText, createGame, jarIndex } from "./state.js";
 
@@ -101,17 +101,56 @@ function hiddenOrders() {
   return { strip, list };
 }
 
+// The strip glides far enough to show a good part of the next order, rests, then eases home.
+let nudging = null;
+
 function nudgeOrders(info) {
   const target = info.list.find((row) => row.fillable) || info.list[0];
   if (!target) return false;
+  if (nudging && nudging.strip.isConnected) return true;
+  const strip = info.strip;
+  const card = strip.querySelector(".order");
+  if (!card) return false;
   const right = Math.floor(target.index / 2) > stripPage;
-  const shift = right ? -14 : 14;
-  if (info.strip.animate) {
-    info.strip.animate(
-      [{ transform: "translateX(0)" }, { transform: `translateX(${shift}px)`, offset: 0.4 }, { transform: "translateX(0)" }],
-      { duration: 720, easing: "cubic-bezier(.3,1.35,.5,1)" },
-    );
-  }
+  const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+  const shift = (right ? 1 : -1) * Math.round(card.offsetWidth * 0.62 + gap);
+  const base = stripPage * stripStep(strip);
+  const OUT = 520;
+  const HOLD = 700;
+  const BACK = 640;
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const run = { strip, stopped: false };
+  const stop = () => {
+    if (run.stopped) return;
+    run.stopped = true;
+    strip.removeEventListener("pointerdown", stop);
+    strip.style.scrollSnapType = "";
+    if (nudging === run) nudging = null;
+  };
+  nudging = run;
+  strip.style.scrollSnapType = "none";
+  strip.addEventListener("pointerdown", stop);
+  const start = performance.now();
+  const frame = (now) => {
+    if (run.stopped || !strip.isConnected) {
+      stop();
+      return;
+    }
+    const t = now - start;
+    let off = 0;
+    if (t < OUT) off = shift * easeOut(t / OUT);
+    else if (t < OUT + HOLD) off = shift;
+    else if (t < OUT + HOLD + BACK) off = shift * (1 - easeInOut((t - OUT - HOLD) / BACK));
+    else {
+      strip.scrollLeft = base;
+      stop();
+      return;
+    }
+    strip.scrollLeft = base + off;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
   const dots = info.strip.parentElement && info.strip.parentElement.querySelector(".odots");
   if (dots) {
     dots.classList.remove("pulse");
@@ -422,6 +461,8 @@ function show() {
   armIdle();
   checkFillable();
   armPieceOrder();
+  drawHammerTip();
+  armPhoto();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
 }
@@ -623,6 +664,99 @@ function showFind(reveal) {
   setTimeout(() => card.remove(), 2200);
 }
 
+// ---- The Polaroid after a build. The game steps back to the room once the order's cheer has played.
+let photoKey = "";
+let photoTimer = 0;
+let photoNextTimer = 0;
+
+function armPhoto() {
+  const state = game.state;
+  if (state.photoNext && !photoNextTimer) {
+    const wait = () => {
+      if (drag) {
+        photoNextTimer = setTimeout(wait, 300);
+        return;
+      }
+      photoNextTimer = 0;
+      if (game.state.photoNext) handle(game.perform("photo-go"));
+    };
+    photoNextTimer = setTimeout(wait, 1400);
+  }
+  const key = state.photo ? String(state.photo.at) : "";
+  if (key === photoKey) return;
+  photoKey = key;
+  clearTimeout(photoTimer);
+  if (!key) return;
+  const left = reducedMotion() ? 0 : Math.max(0, PHOTO_MS - (Date.now() - state.photo.at));
+  photoTimer = setTimeout(() => {
+    if (game.state.photo && String(game.state.photo.at) === key) handle(game.perform("photo-done"));
+  }, left);
+}
+
+// Room art, the photo frame and the caption font are loaded early so the photo never waits on them.
+function warmRoom() {
+  const layers = Object.keys(SETTINGS.rooms.living.layers || {});
+  for (const name of [...layers, "bg_plain", "bg_painted"]) {
+    const image = new Image();
+    image.src = `img/room/lr/${name}.webp`;
+  }
+  const frameArt = new Image();
+  frameArt.src = Assets.polaroid;
+  if (document.fonts && document.fonts.load) document.fonts.load('40px "Caveat"').catch(() => {});
+}
+
+// ---- The grey hammer's note sits just above the hammer that was tapped, kept on screen near the edges.
+let hammerTip = null;
+let hammerTipTimer = 0;
+
+function drawHammerTip() {
+  stage.querySelectorAll(".hammer-tip").forEach((node) => node.remove());
+  if (!hammerTip || Date.now() > hammerTip.until || game.state.screen !== "room") {
+    hammerTip = null;
+    return;
+  }
+  const disc = stage.querySelector(`.disc[data-act="open:${hammerTip.id}"]`);
+  if (!disc) return;
+  const stageBox = stage.getBoundingClientRect();
+  const scale = stageBox.width / (stage.offsetWidth || 390) || 1;
+  const box = disc.getBoundingClientRect();
+  const cx = (box.left + box.width / 2 - stageBox.left) / scale;
+  const top = (box.top - stageBox.top) / scale;
+  const bottom = (box.bottom - stageBox.top) / scale;
+  const tip = document.createElement("div");
+  tip.className = hammerTip.fresh ? "hammer-tip fresh" : "hammer-tip";
+  tip.textContent = hammerTip.text;
+  hammerTip.fresh = false;
+  stage.appendChild(tip);
+  const w = tip.offsetWidth;
+  const h = tip.offsetHeight;
+  const width = stage.offsetWidth || 390;
+  const bar = stage.querySelector(".top");
+  const barBottom = bar ? (bar.getBoundingClientRect().bottom - stageBox.top) / scale : 48;
+  const left = Math.max(8, Math.min(width - w - 8, cx - w / 2));
+  let y = top - h - 9;
+  if (y < barBottom + 4) {
+    y = bottom + 9;
+    tip.classList.add("below");
+  }
+  tip.style.left = `${left}px`;
+  tip.style.top = `${y}px`;
+  tip.style.setProperty("--arrow", `${Math.max(14, Math.min(w - 14, cx - left))}px`);
+}
+
+function showHammerTip(tip) {
+  hammerTip = { ...tip, fresh: true, until: Date.now() + 1700 };
+  clearTimeout(hammerTipTimer);
+  hammerTipTimer = setTimeout(() => {
+    const node = stage.querySelector(".hammer-tip");
+    if (node) node.classList.add("going");
+    setTimeout(() => {
+      hammerTip = null;
+      stage.querySelectorAll(".hammer-tip").forEach((item) => item.remove());
+    }, 220);
+  }, 1500);
+}
+
 // The hammer pop-up turns itself into an order after a short look, unless the player taps first.
 let pieceTimer = 0;
 let pieceShown = "";
@@ -721,6 +855,7 @@ function handle(res) {
       played = true;
     }
     if (effect.toast) pushToast(effect.toast, !!effect.mid);
+    if (effect.hammerTip) showHammerTip(effect.hammerTip);
     if (effect.music) audio.syncMusic();
     if (effect.vibrate) buzz(effect.vibrate);
     const list = effect.flies || (effect.fly ? [effect.fly] : []);
@@ -757,6 +892,13 @@ function handle(res) {
       setTimeout(() => stage.classList.remove("cheer"), 700);
     }
     if (effect.full) stage.querySelector(".grid, .daily-grid")?.classList.add("shake");
+    if (effect.binWiggle) {
+      const bin = stage.querySelector(".recyclebox");
+      if (bin && !reducedMotion()) {
+        bin.classList.add("wiggle");
+        setTimeout(() => bin.classList.remove("wiggle"), 600);
+      }
+    }
   }
 }
 
@@ -939,8 +1081,13 @@ function onMove(event) {
   stage.querySelectorAll(".over").forEach((node) => node.classList.remove("over"));
   const hit = document.elementFromPoint(event.clientX, event.clientY);
   const drop = hit && hit.closest("[data-drop]");
-  if (drop) drop.classList.add("over");
+  if (drop && !(drop.classList.contains("storebox") && !storeTakes(drag))) drop.classList.add("over");
   nudgeStrip(event.clientX, event.clientY);
+}
+
+// The storage box glows only when it can take the piece: a board piece, the main board, and a free slot.
+function storeTakes(current) {
+  return game.state.screen === "board" && current.from.area === "cell" && game.state.storage.some((cell) => !cell);
 }
 
 function onCancel(event) {
@@ -1062,6 +1209,7 @@ if ("serviceWorker" in navigator) {
 fit();
 show();
 warmArt();
+warmRoom();
 setInterval(tick, 1000);
 window.__ink = game;
 window.__ink.refresh = show;

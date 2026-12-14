@@ -138,8 +138,9 @@ function lrLayer(name, z) {
   return `<img class="lr-layer" data-piece="${name}" src="img/room/lr/${name}.webp" alt="" draggable="false" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}">`;
 }
 
-function layeredScene(state, interactive) {
-  const built = (id) => (state.stages[id] ?? 0) >= 3;
+// without: a piece drawn as not built yet, for the room as it was before the photo flash.
+function layeredScene(state, interactive, without = "", cls = "") {
+  const built = (id) => id !== without && (state.stages[id] ?? 0) >= 3;
   const back = built("wall") ? "bg_painted" : "bg_plain";
   const parts = [`<img class="lr-layer lr-back" src="img/room/lr/${back}.webp" alt="" draggable="false" style="left:0;top:0;width:390px;height:634px;z-index:1">`];
   if (built("painting")) parts.push(lrLayer("painting", 2));
@@ -153,11 +154,46 @@ function layeredScene(state, interactive) {
     const at = LR_DISC[item.id] || { x: 195, y: 317 };
     return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" aria-label="${item.name}">${artImg(Assets.hammer, "")}</button>`;
   }).join("") : "";
-  return `<div class="scene-root">${parts.join("")}${discs}</div>`;
+  return `<div class="scene-root${cls}">${parts.join("")}${discs}</div>`;
 }
 
 function sceneHtml(state, interactive) {
+  // During the photo, the room as it was sits on top until the flash, then the new piece is there.
+  // The new piece's layer stays hidden until the flash covers the screen, even while the old room is still loading.
+  if (state.photo) return layeredScene(state, interactive, "", " photo-after") + layeredScene(state, interactive, state.photo.id, " photo-before");
   return layeredScene(state, interactive);
+}
+
+// The Polaroid after a build: one timeline, so a redraw picks up where it was.
+export const PHOTO_MS = 4400;
+
+function photoCaption(item) {
+  if (!item) return "";
+  return item.caption || `The ${item.name}`;
+}
+
+function photoVars(state) {
+  const photo = state.photo;
+  if (!photo) return "";
+  const t = Math.max(0, Math.min(PHOTO_MS, Date.now() - photo.at));
+  return ` photo-on" style="--d:-${t}ms;--tilt:${photo.tilt}deg`;
+}
+
+function photoHtml(state) {
+  const photo = state.photo;
+  if (!photo) return "";
+  const item = roomPiece(photo.id);
+  const caption = photoCaption(item);
+  const size = Math.min(46, Math.floor(270 / Math.max(1, caption.length * 0.45)));
+  return `<div class="photo-fx" data-act="photo-skip" aria-label="${caption}">
+    <i class="photo-dim"></i>
+    <div class="photo-card">
+      <div class="photo-win"><div class="photo-scene">${layeredScene(state, false)}</div><i class="photo-white"></i></div>
+      ${img(Assets.polaroid, "", 'class="photo-frame"')}
+      <span class="photo-cap" style="font-size:${size}px">${caption}</span>
+    </div>
+    <i class="photo-flash"></i>
+  </div>`;
 }
 
 function artFallback(path) {
@@ -209,8 +245,8 @@ function askIcon(state, ask, longest = 0.7) {
 
 function payBits(order, which = "main") {
   const bits = [];
-  if (which === "main") bits.push(`<span class="pay xp">${img(Assets.level, "XP")}<span class="num">${fmt(SETTINGS.level.order)}</span></span>`);
-  if (order.paws) bits.push(`<span class="pay">${img(Assets.pawBag, "Paws")}<span class="num">${fmt(order.paws)}</span></span>`);
+  if (which === "main") bits.push(`<span class="pay xp">${img(Assets.xp, "XP")}<span class="num">${fmt(SETTINGS.level.order)}</span></span>`);
+  if (order.paws) bits.push(`<span class="pay paws">${img(Assets.paw, "Paws")}<span class="num">${fmt(order.paws)}</span></span>`);
   if (order.coins) bits.push(`<span class="pay">${img(Assets.coin, "Coins")}<span class="num">${fmt(order.coins)}</span></span>`);
   if (order.giftTier) bits.push(`<span class="pay">${img(Assets.giftAt(order.giftTier), "Gift")}</span>`);
   if (order.basketUp) bits.push(`<span class="pay">${img(Assets.basket("yarn"), "Basket")}</span>`);
@@ -370,22 +406,10 @@ function pieceOrderBody(state) {
   </div>`;
 }
 
-function builtBody(state) {
-  const item = roomPiece(state.modal.itemId);
-  if (!item) return "";
-  return `<div class="card built-card" data-act="stop">
-    <h2>${item.name} Built!</h2>
-    <div class="built-art">${img(`img/room/${item.art}.webp`, item.name)}</div>
-    <p>Pop back to the room to see it.</p>
-    <button class="plate green lg" data-act="see-it"><span class="btn-label">See It</span></button>
-  </div>`;
-}
-
 function modalHtml(state) {
   const modal = state.modal;
   if (!modal) return "";
   if (modal.type === "piece-order") return `<div class="scrim piece-scrim" data-act="stop">${pieceOrderBody(state)}</div>`;
-  if (modal.type === "built") return `<div class="scrim" data-act="stop">${builtBody(state)}</div>`;
   if (modal.type === "chain") return `<div class="scrim" data-act="dismiss">${chainBody(state)}</div>`;
   if (modal.type === "outofpaws") return `<div class="scrim" data-act="dismiss">${outBody(state)}</div>`;
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
@@ -404,7 +428,7 @@ function modalHtml(state) {
   if (modal.type === "boards") return `<div class="scrim" data-act="dismiss">${boardsBody(state)}</div>`;
   if (modal.type === "starter") return `<div class="scrim" data-act="stop">${starterBody()}</div>`;
   if (modal.type === "item") return `<div class="scrim" data-act="dismiss">${itemBody(modal)}</div>`;
-  if (modal.type === "recycle") return `<div class="scrim recycle-scrim${Date.now() - (modal.at || 0) < 700 ? " late" : ""}" data-act="dismiss">${recycleBody(modal)}</div>`;
+  if (modal.type === "recycle") return `<div class="scrim recycle-scrim" data-act="dismiss">${recycleBody(modal)}</div>`;
   if (modal.type === "confirm") {
     return `<div class="scrim" data-act="dismiss"><div class="card" data-act="stop">
       <h2>${modal.title}</h2>
@@ -611,13 +635,14 @@ function home(state) {
 function room(state, layout) {
   const done = builtCount(state.stages);
   const total = SETTINGS.rooms.living.items.length;
-  return `<div class="screen room">
-    ${topBar("Living Room", currencies(state), levelPill(state))}
+  return `<div class="screen room${photoVars(state)}">
+    ${topBar("", currencies(state), levelPill(state))}
     <div class="progress-block">
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
-      <p class="small">Pieces Built: ${done} of ${total}</p>
+      <p class="small room-line"><b>${SETTINGS.rooms.living.name}</b> - ${done} of ${total} Built</p>
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, true)}</div></div></div>
+    ${photoHtml(state)}
     <footer class="dock">
       <button class="plate cream dockbtn mapbtn" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
       <button class="plate green boardgo" data-act="go:board"><span class="btn-label">Go To Board</span></button>
@@ -631,10 +656,16 @@ function snowHtml(on) {
   return `<div class="snow" aria-hidden="true">${Array.from({ length: 12 }, () => "<i></i>").join("")}</div>`;
 }
 
+// The level pill: the cream pill with the sparkle on top and the level number in the middle.
+function levelBadge(level, extra = "") {
+  const text = String(level);
+  return `<span class="level-badge${extra} digits-${Math.min(4, text.length)}" aria-label="Level ${text}">${img(Assets.levelSparkle, "", 'class="lv-topper"')}${img(Assets.levelPill, "", 'class="lv-pill"')}<b>${text}</b></span>`;
+}
+
 function levelPill(state) {
   const need = SETTINGS.level.base + Math.max(0, (state.level || 1) - 1) * SETTINGS.level.step;
   const pct = Math.max(0, Math.min(100, ((state.xp || 0) / need) * 100));
-  return `<span class="level-hold"><span class="level-badge">${img(Assets.level, "Level")}<b>${state.level || 1}</b></span><i class="xpbar" aria-hidden="true"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
+  return `<span class="level-hold">${levelBadge(state.level || 1)}<i class="xpbar" aria-hidden="true"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
 }
 
 function ordersFor(state, which) {
@@ -673,14 +704,9 @@ function dockBox(icon, label, attrs) {
 }
 
 function storageBox(state) {
-  const slots = state.storage.map((cell, i) => `<div class="slot${onBin(state, "store", i)}" data-drop="store:${i}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier)) : ""}</div>`).join("");
-  return `<button class="dockbox storebox" data-drop="storage" data-act="storage-open" aria-label="Storage"><div class="slots">${slots}</div><b>Storage</b></button>`;
-}
-
-// The bin wiggles for a moment when something is dropped on it.
-function binWiggle(state) {
-  const modal = state.modal;
-  return modal && modal.type === "recycle" && Date.now() - (modal.at || 0) < 700 ? " wiggle" : "";
+  const slots = state.storage.map((cell, i) => `<div class="slot${onBin(state, "store", i)}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier)) : ""}</div>`).join("");
+  const full = state.storage.every(Boolean) ? " full" : "";
+  return `<button class="dockbox storebox${full}" data-drop="storage" data-act="storage-open" aria-label="Storage"><div class="slots">${slots}</div><b>Storage</b></button>`;
 }
 
 function boardDock(state, which) {
@@ -691,7 +717,7 @@ function boardDock(state, which) {
       : dockBox(Assets.iconMap, "Map", 'data-act="go:house"');
   return `<div class="boarddock">
       <div class="dock-row two">
-        <div class="dockbox recyclebox${binWiggle(state)}" data-drop="recycle" aria-label="Recycle">${img(Assets.recycleBin, "", 'class="dock-ic"')}<b>Recycle</b></div>
+        <div class="dockbox recyclebox" data-drop="recycle" aria-label="Recycle">${img(Assets.recycleBin, "", 'class="dock-ic"')}<b>Recycle</b></div>
         ${storageBox(state)}
       </div>
       <div class="dock-row three">
@@ -847,7 +873,7 @@ function daybuild(state) {
 function rewardCard(reward, extra = "") {
   if (!reward) return "";
   if (reward.kind === "paws") {
-    return `<div class="rewards-row"><div>${img(Assets.pawBag, "Paws")}<b>${fmt(reward.paws || 0)} Paws</b></div></div>${extra}`;
+    return `<div class="rewards-row"><div>${img(Assets.paw, "Paws")}<b>${fmt(reward.paws || 0)} Paws</b></div></div>${extra}`;
   }
   if (reward.kind === "boost") {
     const bits = (reward.boosts || []).map((id) => {
@@ -979,7 +1005,7 @@ function todayBody(state) {
 function levelBody(state) {
   const modal = state.modal || {};
   return `<div class="card rewards" data-act="stop">
-    <div class="level-pop">${img(Assets.level, "Level")}<b>${modal.level || state.level}</b></div>
+    <div class="level-pop">${img(Assets.levelSparkle, "")}</div>
     <h2>Level ${modal.level || state.level}</h2>
     <p>${modal.text || "Lovely work."}</p>
     <button class="plate green lg" data-act="dismiss"><span class="btn-label">Lovely</span></button>

@@ -38,6 +38,10 @@ export const SETTINGS = {
     coinFromTier: 6,
     coin: 1,
     wildPaws: 5,
+    // Recycling any generator pays this many extra Coins, the same for every chain and tier.
+    genCoin: 5,
+    // The last generator of a chain cannot be recycled. List a chain here to switch that lock off for it. Nothing uses this yet.
+    unlockedChains: [],
   },
 
   storageSlots: 4,
@@ -61,21 +65,12 @@ export const SETTINGS = {
       { index: 52, chain: "timber", tier: 1 },
       { index: 55, chain: "timber", tier: 3 },
     ],
-    webs: [
-      { index: 8, chain: "yarn", tier: 1 },
-      { index: 10, chain: "yarn", tier: 3 },
-      { index: 14, chain: "timber", tier: 1 },
-      { index: 16, chain: "yarn", tier: 1 },
-      { index: 20, chain: "timber", tier: 3 },
-      { index: 26, chain: "yarn", tier: 1 },
-      { index: 32, chain: "timber", tier: 1 },
-    ],
   },
 
   baskets: {
     yarn: "Yarn Basket",
     timber: "Wood Crate",
-    bluepaint: "Brush Set",
+    bluepaint: "Blue Paint Bucket",
   },
 
   orderSlots: 2,
@@ -170,11 +165,6 @@ export const SETTINGS = {
 
   dailyTreat: {
     paws: 100,
-  },
-
-  tutorial: {
-    enabled: false,
-    firstOrderHammers: 100,
   },
 
   // Each generator drops its main chain and the rare side chain that goes with it, then a higher tier, plus an Odd Sock.
@@ -286,7 +276,7 @@ export const SETTINGS = {
     buttons: { name: "Buttons", kind: "side", of: "yarn", unlock: { area: 1, level: 1 }, names: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"], art: ["buttons_1", "buttons_2", "buttons_3", "buttons_4", "buttons_5", "buttons_6"] },
     timber: { name: "Timber", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"], art: ["sticks_1", "sticks_2", "sticks_3", "sticks_4", "sticks_5", "sticks_6", "basket_sticks", "sticks_9", "gen_log_store"] },
     fixings: { name: "Fixings", kind: "side", of: "timber", unlock: { area: 1, level: 1 }, names: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"], art: ["fixings_1", "fixings_2", "fixings_3", "fixings_4", "fixings_5", "fixings_6"] },
-    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "bluepaint_6", "gen_brush_set", "gen_painters_trolley", "gen_paint_mixer"] },
+    bluepaint: { name: "Blue Paint", kind: "main", gen: 7, unlock: { area: 1, level: 1 }, names: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Brush Set", "Blue Paint Bucket", "Painter's Trolley", "Paint Mixer"], art: ["bluepaint_1", "bluepaint_2", "bluepaint_3", "bluepaint_4", "bluepaint_5", "gen_brush_set", "bluepaint_6", "gen_painters_trolley", "gen_paint_mixer"] },
     wallpaper: { name: "Wallpaper", kind: "side", of: "bluepaint", unlock: { area: 1, level: 3 }, names: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"], art: ["wallpaper_scrap", "wallpaper_pattern_swatch", "wallpaper_roll", "wallpaper_roll_bundle", "wallpaper_paste_brush", "wallpaper_pasting_table"] },
     kitchenware: { name: "Kitchenware", kind: "main", gen: 6, unlock: { area: 1, level: 2 }, names: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"], art: ["kitchenware_teacup", "kitchenware_mug", "kitchenware_teapot", "kitchenware_mixing_bowl", "kitchenware_dinner_plate", "gen_kitchen_cupboard", "gen_pots_and_pans", "gen_range_cooker"] },
     baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: ["baking_butter_dish", "baking_flour_bag", "baking_dough", "baking_cake_tin", "baking_loaf_tin", "baking_bread_loaf"] },

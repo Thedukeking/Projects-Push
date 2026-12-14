@@ -2,7 +2,7 @@ import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
 import { applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
-import { countdownText, createGame, jarIndex, tutorialView } from "./state.js";
+import { countdownText, createGame, jarIndex } from "./state.js";
 
 applyAssetVars();
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
@@ -155,7 +155,7 @@ function armIdle() {
   clearTimeout(idleTimer);
   stage.querySelectorAll(".cell.wiggle").forEach((node) => node.classList.remove("wiggle"));
   const screen = game.state.screen;
-  if (!game.state.tutorial.done || (screen !== "board" && screen !== "daily" && screen !== "daybuild")) return;
+  if (screen !== "board" && screen !== "daily" && screen !== "daybuild") return;
   const step = () => {
     if (game.state.modal || drag) {
       idleTimer = setTimeout(step, 5000);
@@ -413,11 +413,6 @@ function show() {
   fitScene();
   fitBoard();
   wireStrip();
-  placeRing();
-  requestAnimationFrame(() => {
-    if (stage.dataset.screen === game.state.screen) placeRing();
-  });
-  placeHint();
   applyRecolour(stage);
   fitVisibleIcons(stage);
   settlePops();
@@ -500,154 +495,14 @@ function dotOutline(image) {
   return canvas.toDataURL("image/png");
 }
 
-function placeHint() {
-  const hand = stage.querySelector(".hint-hand");
-  const cell = stage.querySelector(".cell.hint");
-  if (!hand || !cell) return;
-  const stageBox = stage.getBoundingClientRect();
-  const box = cell.getBoundingClientRect();
-  const store = stage.querySelector("[data-hl='storage']");
-  const storeBox = store ? store.getBoundingClientRect() : null;
-  const scale = stageBox.width / (stage.clientWidth || 390) || 1;
-  const cx = box.left + box.width / 2;
-  const cy = box.top + box.height / 2;
-  const tx = storeBox ? storeBox.left + storeBox.width / 2 : cx;
-  const ty = storeBox ? storeBox.top + storeBox.height / 2 : cy + 80;
-  const angle = Math.atan2(ty - cy, tx - cx) * 180 / Math.PI;
-  hand.style.left = `${(cx - stageBox.left) / scale + 8}px`;
-  hand.style.top = `${(cy - stageBox.top) / scale - 8}px`;
-  hand.style.transform = `rotate(${angle}deg)`;
-}
-
-function pushToast(text) {
+function pushToast(text, mid = false) {
   const id = `${Date.now()}-${Math.random()}`;
-  toasts.push({ id, text });
+  toasts.push({ id, text, mid });
   live.textContent = text;
   setTimeout(() => {
     toasts = toasts.filter((toast) => toast.id !== id);
     if (!drag) show();
   }, 1600);
-}
-
-function spotlightNodes(tut) {
-  if (tut.lit) {
-    const card = stage.querySelector(".scrim .card");
-    return card ? [card] : [];
-  }
-  const keys = tut.hls || [];
-  return keys.flatMap((hl) => [...stage.querySelectorAll(`[data-hl="${hl}"]`)]);
-}
-
-function placeRing() {
-  stage.querySelectorAll(".ring, .tutor-mask, .tutor-dim").forEach((node) => node.remove());
-  const tut = tutorialView(game.state);
-  const bubble = stage.querySelector(".tutor-bubble");
-  if (!tut || game.state.screen === "settings") return;
-  if (tut.id === "admire1b" || tut.id === "admire2b") return;
-  if (tut.id === "sofa-self" && bubble) {
-    bubble.classList.add("sit");
-    bubble.style.top = "auto";
-    bubble.style.bottom = "120px";
-    bubble.style.transform = "none";
-    return;
-  }
-  const card = stage.querySelector(".scrim .card");
-  if (card) card.style.transform = "none";
-  if (bubble && card) {
-    const outerNow = stage.getBoundingClientRect();
-    const scaleNow = outerNow.width / (stage.offsetWidth || 390) || 1;
-    const bubbleH = bubble.offsetHeight || 120;
-    const dockTop = 844 - 112;
-    const box = card.getBoundingClientRect();
-    const cardBottom = (box.bottom - outerNow.top) / scaleNow;
-    const overflow = cardBottom + 10 + bubbleH - dockTop;
-    if (overflow > 0) card.style.transform = `translateY(${-overflow}px)`;
-  }
-  const nodes = spotlightNodes(tut);
-  const outer = stage.getBoundingClientRect();
-  const scale = outer.width / (stage.offsetWidth || 390) || 1;
-  const holes = nodes.map((node) => {
-    const box = node.getBoundingClientRect();
-    const pad = node.classList.contains("cell") ? -5 : 6;
-    return {
-      x: (box.left - outer.left) / scale - pad,
-      y: (box.top - outer.top) / scale - pad,
-      w: box.width / scale + pad * 2,
-      h: box.height / scale + pad * 2,
-    };
-  }).map((hole) => ({ ...hole, bottom: hole.y + hole.h }));
-  if (holes.length) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "tutor-mask");
-    const viewW = stage.offsetWidth || 390;
-    const viewH = stage.offsetHeight || 844;
-    svg.setAttribute("viewBox", `0 0 ${viewW} ${viewH}`);
-    const mask = document.createElementNS("http://www.w3.org/2000/svg", "mask");
-    mask.setAttribute("id", "tutor-holes");
-    mask.setAttribute("maskUnits", "userSpaceOnUse");
-    mask.setAttribute("maskContentUnits", "userSpaceOnUse");
-    mask.setAttribute("x", "0");
-    mask.setAttribute("y", "0");
-    mask.setAttribute("width", String(viewW));
-    mask.setAttribute("height", String(viewH));
-    const base = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    base.setAttribute("width", "100%");
-    base.setAttribute("height", "100%");
-    base.setAttribute("fill", "white");
-    mask.appendChild(base);
-    for (const hole of holes) {
-      const cut = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      cut.setAttribute("x", hole.x);
-      cut.setAttribute("y", hole.y);
-      cut.setAttribute("width", hole.w);
-      cut.setAttribute("height", hole.h);
-      cut.setAttribute("rx", "16");
-      cut.setAttribute("fill", "black");
-      mask.appendChild(cut);
-      const ring = document.createElement("div");
-      ring.className = "ring";
-      ring.style.left = `${hole.x}px`;
-      ring.style.top = `${hole.y}px`;
-      ring.style.width = `${hole.w}px`;
-      ring.style.height = `${hole.h}px`;
-      stage.appendChild(ring);
-    }
-    const shade = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    shade.setAttribute("width", "100%");
-    shade.setAttribute("height", "100%");
-    shade.setAttribute("fill", "rgba(43, 33, 24, 0.48)");
-    shade.setAttribute("mask", "url(#tutor-holes)");
-    svg.appendChild(mask);
-    svg.appendChild(shade);
-    stage.appendChild(svg);
-  } else {
-    const dim = document.createElement("div");
-    dim.className = "tutor-dim";
-    stage.appendChild(dim);
-  }
-  if (!bubble) return;
-  bubble.classList.remove("in-card");
-  const bubbleH = bubble.offsetHeight || 120;
-  const dockTop = 844 - 112;
-  if (tut.low && !card) {
-    bubble.style.top = `${Math.max(56, dockTop - bubbleH - 8)}px`;
-    bubble.style.transform = "none";
-    return;
-  }
-  if (card) {
-    const box = card.getBoundingClientRect();
-    const cardBottom = (box.bottom - outer.top) / scale;
-    const below = cardBottom + 10;
-    const top = Math.min(Math.max(56, below), Math.max(56, dockTop - bubbleH));
-    bubble.style.top = `${top}px`;
-    bubble.style.transform = "none";
-    return;
-  }
-  const hits = (top) => holes.some((hole) => top < hole.bottom + 8 && top + bubbleH > hole.y - 8);
-  const candidates = [150, 210, 280, 360, dockTop - bubbleH - 8];
-  const spot = candidates.find((top) => top >= 56 && top + bubbleH <= dockTop && !hits(top));
-  bubble.style.top = `${spot != null ? spot : Math.max(56, dockTop - bubbleH)}px`;
-  bubble.style.transform = "none";
 }
 
 function movePets() {
@@ -760,6 +615,11 @@ function showFind(reveal) {
   const src = reveal.chain ? Assets.chain(reveal.chain, reveal.tier) : Assets.paw;
   card.innerHTML = `<div class="find-art"><span class="burst"></span><img src="${src}" alt=""></div><b>New! ${reveal.name}</b>`;
   stage.appendChild(card);
+  // Tapping anywhere on the pop-up closes it.
+  card.addEventListener("pointerdown", (event) => {
+    event.stopPropagation();
+    card.remove();
+  });
   setTimeout(() => card.remove(), 2200);
 }
 
@@ -773,7 +633,7 @@ function armPieceOrder() {
   if (key === pieceShown) return;
   pieceShown = key;
   clearTimeout(pieceTimer);
-  if (!key || tutorialView(game.state)) return;
+  if (!key) return;
   const wait = modal.fast ? 1500 : 2600;
   pieceTimer = setTimeout(() => {
     const now = game.state.modal;
@@ -809,17 +669,14 @@ function landOrder(slot, from, ghost) {
   target.classList.add("landing");
   ghost.classList.add("order-ghost");
   ghost.removeAttribute("data-act");
-  ghost.querySelectorAll("[data-act],[data-hl]").forEach((node) => {
-    node.removeAttribute("data-act");
-    node.removeAttribute("data-hl");
-  });
+  ghost.querySelectorAll("[data-act]").forEach((node) => node.removeAttribute("data-act"));
   ghost.style.left = `${from.left}px`;
   ghost.style.top = `${from.top}px`;
   ghost.style.width = `${from.logicalW}px`;
   ghost.style.transform = `scale(${from.scale})`;
   document.body.appendChild(ghost);
   setTimeout(() => {
-    const live = stage.querySelector(`.ostrip [data-hl="order-${slot}"]`) || target;
+    const live = stage.querySelector(`.ostrip [data-slot="${slot}"]`) || target;
     const to = live.getBoundingClientRect();
     const sx = to.width / from.logicalW;
     const sy = to.height / (from.height / from.scale);
@@ -829,7 +686,7 @@ function landOrder(slot, from, ghost) {
     ], { duration: 700, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" });
     anim.onfinish = () => {
       ghost.remove();
-      const node = stage.querySelector(`.ostrip [data-hl="order-${slot}"]`);
+      const node = stage.querySelector(`.ostrip [data-slot="${slot}"]`);
       if (!node) {
         nextInWave();
         return;
@@ -844,11 +701,6 @@ function landOrder(slot, from, ghost) {
 
 function handle(res) {
   if (!res) return;
-  if (res.blocked) {
-    audio.play("nope");
-    stage.querySelector(".tutor-bubble")?.classList.add("shake");
-    return;
-  }
   const flights = [];
   const wipes = [];
   const opened = [];
@@ -868,7 +720,7 @@ function handle(res) {
       audio.play(effect.sound);
       played = true;
     }
-    if (effect.toast) pushToast(effect.toast);
+    if (effect.toast) pushToast(effect.toast, !!effect.mid);
     if (effect.music) audio.syncMusic();
     if (effect.vibrate) buzz(effect.vibrate);
     const list = effect.flies || (effect.fly ? [effect.fly] : []);
@@ -917,27 +769,9 @@ function actOf(target) {
 let pressSeq = 0;
 let pendingPress = null;
 
-const SETTINGS_ACTS = new Set(["go:settings", "go:home", "toggle:sound", "toggle:music", "mute", "ask-reset", "confirm-reset", "dismiss"]);
-
-function admireGate(action) {
-  if (!game.state.admire) return "run";
-  if (SETTINGS_ACTS.has(action) || action === "admire-close") return "run";
-  const tut = tutorialView(game.state);
-  const guided = tut && (tut.id === "admire1b" || tut.id === "admire2b");
-  if (guided) return "ignore";
-  if (action === "admire") return "run";
-  return "exit";
-}
-
 function runNode(node) {
   if (!node || !node.isConnected || suppressClick) return;
   const action = node.dataset.act;
-  const gate = admireGate(action);
-  if (gate === "ignore") return;
-  if (gate === "exit") {
-    handle(game.perform("admire"));
-    return;
-  }
   audio.unlock();
   let arg;
   if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
@@ -1005,16 +839,6 @@ stage.addEventListener("click", (event) => {
     return;
   }
   const node = actOf(event.target);
-  if (node && node.dataset.act === "admire-close") {
-    runNode(node);
-    return;
-  }
-  if (game.state.admire && !node) {
-    const tut = tutorialView(game.state);
-    if (tut && (tut.id === "admire1b" || tut.id === "admire2b")) return;
-    handle(game.perform("admire"));
-    return;
-  }
   if (!node) return;
   if (node.dataset.press && node.dataset.spent === node.dataset.press && event.defaultPrevented) return;
   runNode(node);
@@ -1228,41 +1052,11 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && game.state.modal && game.state.tutorial.done) handle(game.perform("dismiss"));
+  if (event.key === "Escape" && game.state.modal) handle(game.perform("dismiss"));
 });
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
-}
-
-const params = new URLSearchParams(location.search);
-if (SETTINGS.dailyEnabled && (params.has("xmas") || params.has("dailyitem"))) {
-  const state = game.state;
-  state.introDone = true;
-  state.tutorial.done = true;
-  state.rewards = Array.isArray(state.rewards) ? state.rewards : [];
-  for (const id of ["wreath", "festive-rug", "xmas-bed"]) {
-    if (!state.rewards.includes(id)) state.rewards.push(id);
-  }
-  state.screen = "room";
-  game.persist();
-}
-if (SETTINGS.dailyEnabled && params.has("tree")) {
-  const state = game.state;
-  state.introDone = true;
-  state.tutorial.done = true;
-  state.tutorial.step = 99;
-  state.weeklyTut = 9;
-  state.seen.weeklyIntro = true;
-  state.seen.starterGift = true;
-  state.rewards = Array.isArray(state.rewards) ? state.rewards : [];
-  if (!state.rewards.includes("tree")) state.rewards.push("tree");
-  state.stages.bookshelf = 3;
-  state.chosen.bookshelf = "reward:tree";
-  state.ownedStyles.bookshelf = ["cosy", "modern", "rustic"];
-  state.screen = "room";
-  state.modal = null;
-  game.persist();
 }
 
 fit();

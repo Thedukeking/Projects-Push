@@ -4,8 +4,8 @@ var PLAN = {
     { id: "buttons", name: "Buttons", kind: "side", toPlan: false, generator: "Yarn Basket", source: "Yarn Basket, rare", unlock: { area: 1, level: 1 }, tiers: ["Button", "Pair Of Buttons", "Spool Of Thread", "Button Jar", "Pincushion", "Sewing Tin"] },
     { id: "timber", name: "Timber", kind: "main", toPlan: false, generator: "Wood Crate", source: "Wood Crate", note: "Current game art is mismatched. The tier 8 file shows the Toolbox art, the Workbench art sits in the tier 9 file, and the Kennel art is unused. This needs fixing in the build.", unlock: { area: 1, level: 1 }, tiers: ["Twig", "Stick", "Stick Bundle", "Log", "Plank", "Plank Stack", "Wood Crate", "Workbench", "Log Store"] },
     { id: "fixings", name: "Fixings", kind: "side", toPlan: false, generator: "Wood Crate", source: "Wood Crate, rare", unlock: { area: 1, level: 1 }, tiers: ["Nail", "Screw", "Hinge", "Bracket", "Jar Of Screws", "Toolbox"] },
-    { id: "bluepaint", name: "Blue Paint", kind: "main", toPlan: false, generator: "Brush Set", source: "Brush Set", unlock: { area: 1, level: 1 }, tiers: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Blue Paint Bucket", "Brush Set", "Painter's Trolley", "Paint Mixer"] },
-    { id: "wallpaper", name: "Wallpaper", kind: "side", toPlan: false, generator: "Brush Set", source: "Brush Set, side chain. Unlocks when Zone 1 - Level 3 opens.", unlock: { area: 1, level: 3 }, tiers: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"] },
+    { id: "bluepaint", name: "Blue Paint", kind: "main", toPlan: false, generator: "Blue Paint Bucket", source: "Blue Paint Bucket", unlock: { area: 1, level: 1 }, tiers: ["Blue Paint Drop", "Blue Paint Splodge", "Blue Paint Tube", "Blue Spray Can", "Blue Paint Pot", "Brush Set", "Blue Paint Bucket", "Painter's Trolley", "Paint Mixer"] },
+    { id: "wallpaper", name: "Wallpaper", kind: "side", toPlan: false, generator: "Blue Paint Bucket", source: "Blue Paint Bucket, side chain. Unlocks when Zone 1 - Level 3 opens.", unlock: { area: 1, level: 3 }, tiers: ["Wallpaper Scrap", "Pattern Swatch", "Wallpaper Roll", "Roll Bundle", "Paste Brush", "Pasting Table"] },
     { id: "kitchenware", name: "Kitchenware", kind: "main", toPlan: false, colour: "Terracotta", generator: "Kitchen Cupboard", source: "Kitchen Cupboard. Colour: Terracotta.", unlock: { area: 1, level: 2 }, tiers: ["Teacup", "Mug", "Teapot", "Mixing Bowl", "Dinner Plate", "Kitchen Cupboard", "Pots And Pans", "Range Cooker"] },
     { id: "baking", name: "Baking", kind: "side", toPlan: false, colour: "Warm Gold", generator: "Kitchen Cupboard", source: "Kitchen Cupboard, rare. Colour: Warm Gold.", unlock: { area: 1, level: 2 }, tiers: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"] },
     { id: "plants", name: "Plants", kind: "main", toPlan: false, colour: "Leaf Green", generator: "Seed Tray", source: "Seed Tray, merged from Tier 4 Plants drops of the Wood Crate. Colour: Leaf Green.", unlock: { area: 1, level: 4 }, tiers: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"] },
@@ -25,7 +25,7 @@ var PLAN = {
       area: 1, level: 1, name: "Living Room", chart: "a1l1", threshold: 7, startOpen: 1,
       unlocks: [
         { text: "Yarn Basket and Wood Crate, at the start." },
-        { text: "Brush Set, in a moving box when Wall Paint opens, right after the Sofa. Drops Blue Paint only." }
+        { text: "Blue Paint Bucket, in a moving box when Wall Paint opens, right after the Sofa. Drops Blue Paint only." }
       ],
       links: [
         ["LIV_SOFA", "LIV_RUG"], ["LIV_SOFA", "LIV_WALL"], ["LIV_SOFA", "LIV_LAMP"],
@@ -73,7 +73,7 @@ var PLAN = {
     {
       area: 1, level: 3, name: "Bedroom", chart: "a1l3", threshold: 7, startOpen: 2,
       unlocks: [
-        { text: "Wallpaper joins the Brush Set drops when Zone 1 - Level 3 opens." }
+        { text: "Wallpaper joins the Blue Paint Bucket drops when Zone 1 - Level 3 opens." }
       ],
       links: [
         ["BED_BED", "BED_QUILT"], ["BED_QUILT", "BED_CHEST"], ["BED_CHEST", "BED_MUFFIN"],

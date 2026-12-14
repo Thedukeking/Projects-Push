@@ -204,54 +204,40 @@ function at(col, row, cols) {
   return row * cols + col;
 }
 
-// Dust bunnies only ever sit on pieces from the baskets you can already use.
-function bunnyChains(daily) {
-  const ids = daily ? ["xmas"] : ["yarn"];
-  const chains = [];
-  for (const id of ids) {
-    for (const chain of SETTINGS.basketChains[id] || [id]) {
-      if (!chains.includes(chain)) chains.push(chain);
-    }
-  }
-  return chains.length ? chains : ["yarn"];
-}
+// Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
+// Every corner holds four pairs, so its pieces can be merged once they are free. All of them are tier 1 or 2 from
+// chains open at Zone 1 Level 1 (yarn, buttons, timber, fixings, blue paint), so every bunny can be freed early.
+const BUNNY_SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
+const BUNNY_PAIRS = [
+  [["yarn", 1], ["yarn", 2], ["timber", 1], ["fixings", 1]],
+  [["yarn", 1], ["yarn", 2], ["bluepaint", 1], ["buttons", 1]],
+  [["yarn", 1], ["timber", 2], ["bluepaint", 2], ["yarn", 2]],
+  [["yarn", 1], ["fixings", 2], ["buttons", 2], ["yarn", 2]],
+];
+// Spots that share a pair sit side by side: outer row, inner row, corner edge, inner tip.
+const BUNNY_SLOTS = [0, 0, 2, 1, 1, 2, 3, 3];
 
-export function layBoard(mode) {
-  const daily = mode === "daily";
-  const cols = daily ? SETTINGS.daily.cols : SETTINGS.board.cols;
-  const rows = daily ? SETTINGS.daily.rows : SETTINGS.board.rows;
+export function layBoard() {
+  const cols = SETTINGS.board.cols;
+  const rows = SETTINGS.board.rows;
   const board = Array(cols * rows).fill(null);
-  const bunnies = bunnyChains(daily);
-  // Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
-  const corner = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
   const corners = [{ fx: false, fy: false }, { fx: true, fy: false }, { fx: false, fy: true }, { fx: true, fy: true }];
   corners.forEach((where, cornerIndex) => {
-    corner.forEach(([col, row], index) => {
+    BUNNY_SPOTS.forEach(([col, row], index) => {
       const c = where.fx ? cols - 1 - col : col;
       const r = where.fy ? rows - 1 - row : row;
-      // The two spots that always held bunnies keep alternating chains. The rest are the first chain, so every bunny can be freed early.
-      const guard = (col === 2 && row === 1) || (col === 1 && row === 2);
-      const chain = guard ? bunnies[(cornerIndex + (col === 2 ? 0 : 1)) % bunnies.length] : bunnies[0];
-      const tier = guard ? (col === 2 ? 1 : 2) : 1 + (index % 3);
+      const [chain, tier] = BUNNY_PAIRS[cornerIndex][BUNNY_SLOTS[index]];
       board[at(c, r, cols)] = { chain, tier: Math.min(tier, chainMax(chain)), cobweb: true };
     });
   });
-  if (daily) {
-    board[at(2, 5, cols)] = { kind: "basket", chain: "xmas", level: 1 };
-    board[at(3, 5, cols)] = { kind: "basket", chain: "ginger", level: 1 };
-    board[at(4, 5, cols)] = { kind: "basket", chain: "snow", level: 1 };
-    board[at(3, 4, cols)] = { chain: "xmas", tier: 1 };
-    board[at(3, 6, cols)] = { chain: "ginger", tier: 1 };
-  } else {
-    // The Yarn Basket starts in the middle of the board, with a few pieces just above it.
-    const mc = Math.floor((cols - 1) / 2);
-    const mr = Math.floor((rows - 1) / 2);
-    board[at(mc, mr, cols)] = { kind: "basket", chain: "yarn", level: 1 };
-    board[at(mc - 1, mr - 1, cols)] = { chain: "yarn", tier: 1 };
-    board[at(mc, mr - 1, cols)] = { chain: "yarn", tier: 1 };
-    board[at(mc + 1, mr - 1, cols)] = { chain: "yarn", tier: 2 };
-    board[at(mc, mr - 2, cols)] = { chain: "yarn", tier: 1 };
-  }
+  // The Yarn Basket starts in the middle of the board, with a few pieces just above it.
+  const mc = Math.floor((cols - 1) / 2);
+  const mr = Math.floor((rows - 1) / 2);
+  board[at(mc, mr, cols)] = { kind: "basket", chain: "yarn", level: 1 };
+  board[at(mc - 1, mr - 1, cols)] = { chain: "yarn", tier: 1 };
+  board[at(mc, mr - 1, cols)] = { chain: "yarn", tier: 1 };
+  board[at(mc + 1, mr - 1, cols)] = { chain: "yarn", tier: 2 };
+  board[at(mc, mr - 2, cols)] = { chain: "yarn", tier: 1 };
   return board;
 }
 

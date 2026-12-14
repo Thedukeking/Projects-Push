@@ -1,8 +1,8 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_MS, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
-import { countdownText, createGame, jarIndex } from "./state.js";
+import { createGame, jarIndex } from "./state.js";
 
 applyAssetVars();
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
@@ -82,9 +82,8 @@ function hiddenOrders() {
   if (!strip) return null;
   const pages = Number(strip.dataset.pages) || 1;
   if (pages < 2) return null;
-  const which = game.state.screen === "daily" || game.state.screen === "daybuild" ? game.state.screen : "main";
-  const orders = which === "daily" ? (game.state.daily && game.state.daily.orders) || [] : which === "daybuild" ? (game.state.daybuild && game.state.daybuild.orders) || [] : game.state.orders || [];
-  const board = which === "daily" ? game.state.daily.board || [] : which === "daybuild" ? game.state.daybuild.board || [] : game.state.board || [];
+  const orders = game.state.orders || [];
+  const board = game.state.board || [];
   const list = [];
   orders.forEach((order, index) => {
     if (!order || Math.floor(index / 2) === stripPage) return;
@@ -194,7 +193,7 @@ function armIdle() {
   clearTimeout(idleTimer);
   stage.querySelectorAll(".cell.wiggle").forEach((node) => node.classList.remove("wiggle"));
   const screen = game.state.screen;
-  if (screen !== "board" && screen !== "daily" && screen !== "daybuild") return;
+  if (screen !== "board") return;
   const step = () => {
     if (game.state.modal || drag) {
       idleTimer = setTimeout(step, 5000);
@@ -463,6 +462,7 @@ function show() {
   armPieceOrder();
   drawHammerTip();
   armPhoto();
+  paintHeld();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
 }
@@ -664,7 +664,107 @@ function showFind(reveal) {
   setTimeout(() => card.remove(), 2200);
 }
 
-// ---- The Polaroid after a build. The game steps back to the room once the order's cheer has played.
+// ---- Counters after an order. They keep the old figures through the photo and count up as it slides away.
+let held = null;
+let countTimer = 0;
+
+function shownFigure(kind, value) {
+  return held && held.shown && held.shown[kind] != null ? held.shown[kind] : value;
+}
+
+function xpPct(level, xp) {
+  const need = SETTINGS.level.base + Math.max(0, (level || 1) - 1) * SETTINGS.level.step;
+  return Math.max(0, Math.min(100, ((xp || 0) / need) * 100));
+}
+
+function paintHeld() {
+  if (!held) return;
+  for (const kind of ["paws", "coins"]) {
+    const node = stage.querySelector(`[data-bind='${kind}']`);
+    if (node) setFigures(node, fmt(held.shown[kind]));
+  }
+  const badge = stage.querySelector(".top .level-badge");
+  const bar = stage.querySelector(".top .level-hold .xpbar > i");
+  if (!held.counting) {
+    if (badge) setBadge(badge, held.from.level);
+    if (bar) bar.style.width = `${xpPct(held.from.level, held.from.xp).toFixed(0)}%`;
+  }
+}
+
+function setBadge(badge, level) {
+  const text = String(level);
+  const b = badge.querySelector("b");
+  if (b && b.textContent !== text) b.textContent = text;
+  badge.className = badge.className.replace(/digits-\d/, `digits-${Math.min(4, text.length)}`);
+}
+
+function holdCounters(from) {
+  if (held && held.counting) finishCount();
+  if (held) return;
+  held = { from, shown: { paws: from.paws, coins: from.coins }, counting: false };
+}
+
+function finishCount() {
+  if (!held) return;
+  held = null;
+  const state = game.state;
+  for (const kind of ["paws", "coins"]) {
+    const node = stage.querySelector(`[data-bind='${kind}']`);
+    if (node) setFigures(node, fmt(state[kind]));
+  }
+  const badge = stage.querySelector(".top .level-badge");
+  if (badge) setBadge(badge, state.level || 1);
+  const bar = stage.querySelector(".top .level-hold .xpbar > i");
+  if (bar) bar.style.width = `${xpPct(state.level, state.xp).toFixed(0)}%`;
+}
+
+function startCount() {
+  if (!held || held.counting) return;
+  held.counting = true;
+  const from = held.from;
+  const state = game.state;
+  const to = { paws: money(state.paws), coins: money(state.coins) };
+  const ms = reducedMotion() ? 0 : 750;
+  const start = performance.now();
+  const bar = stage.querySelector(".top .level-hold .xpbar > i");
+  if (bar && ms) {
+    bar.style.transition = `width ${ms}ms ease-out`;
+    bar.style.width = (state.level || 1) > from.level ? "100%" : `${xpPct(state.level, state.xp).toFixed(0)}%`;
+  }
+  for (const kind of ["paws", "coins"]) {
+    if (to[kind] === from[kind]) continue;
+    const node = stage.querySelector(`[data-bind='${kind}']`);
+    const pill = node && node.closest(".pill");
+    if (pill) {
+      pill.classList.remove("tick");
+      void pill.offsetWidth;
+      pill.classList.add("tick");
+    }
+  }
+  const step = (now) => {
+    if (!held || !held.counting) return;
+    const t = ms ? Math.min(1, (now - start) / ms) : 1;
+    const e = 1 - (1 - t) ** 3;
+    for (const kind of ["paws", "coins"]) {
+      held.shown[kind] = Math.round(from[kind] + (to[kind] - from[kind]) * e);
+      const node = stage.querySelector(`[data-bind='${kind}']`);
+      if (node) setFigures(node, fmt(held.shown[kind]));
+    }
+    if (t < 1) requestAnimationFrame(step);
+    else {
+      if (bar) bar.style.transition = "";
+      finishCount();
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+function money(n) {
+  const value = Math.floor(Number(n));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+// ---- The Polaroid after a build. The game steps straight back to the room once the order is in.
 let photoKey = "";
 let photoTimer = 0;
 let photoNextTimer = 0;
@@ -680,14 +780,20 @@ function armPhoto() {
       photoNextTimer = 0;
       if (game.state.photoNext) handle(game.perform("photo-go"));
     };
-    photoNextTimer = setTimeout(wait, 1400);
+    photoNextTimer = setTimeout(wait, 250);
   }
   const key = state.photo ? String(state.photo.at) : "";
   if (key === photoKey) return;
   photoKey = key;
   clearTimeout(photoTimer);
-  if (!key) return;
-  const left = reducedMotion() ? 0 : Math.max(0, PHOTO_MS - (Date.now() - state.photo.at));
+  clearTimeout(countTimer);
+  if (!key) {
+    if (held && !held.counting && !state.photoNext) startCount();
+    return;
+  }
+  const gone = Date.now() - state.photo.at;
+  countTimer = setTimeout(startCount, reducedMotion() ? 0 : Math.max(0, PHOTO_COUNT_MS - gone));
+  const left = reducedMotion() ? 0 : Math.max(0, PHOTO_MS - gone);
   photoTimer = setTimeout(() => {
     if (game.state.photo && String(game.state.photo.at) === key) handle(game.perform("photo-done"));
   }, left);
@@ -858,6 +964,7 @@ function handle(res) {
     if (effect.hammerTip) showHammerTip(effect.hammerTip);
     if (effect.music) audio.syncMusic();
     if (effect.vibrate) buzz(effect.vibrate);
+    if (effect.tally) holdCounters(effect.tally);
     const list = effect.flies || (effect.fly ? [effect.fly] : []);
     for (const fly of list) flights.push({ ...fly, at: flyFrom(fly) });
   }
@@ -891,7 +998,7 @@ function handle(res) {
       stage.classList.add("cheer");
       setTimeout(() => stage.classList.remove("cheer"), 700);
     }
-    if (effect.full) stage.querySelector(".grid, .daily-grid")?.classList.add("shake");
+    if (effect.full) stage.querySelector(".grid")?.classList.add("shake");
     if (effect.binWiggle) {
       const bin = stage.querySelector(".recyclebox");
       if (bin && !reducedMotion()) {
@@ -1135,8 +1242,7 @@ function onUp(event) {
     return;
   }
   audio.unlock();
-  const which = game.state.screen === "daily" || game.state.screen === "daybuild" ? game.state.screen : "main";
-  const res = game.perform("drop", { which, from: current.from, to: parseRef(drop.dataset.drop) });
+  const res = game.perform("drop", { which: "main", from: current.from, to: parseRef(drop.dataset.drop) });
   if (!res || !res.ok) {
     snapBack(current, () => handle(res));
     return;
@@ -1158,11 +1264,12 @@ function tick() {
   const moved = game.tick(now);
   const state = game.state;
   const paws = stage.querySelector("[data-bind='paws']");
-  if (paws) setFigures(paws, fmt(state.paws));
+  if (paws) setFigures(paws, fmt(shownFigure("paws", state.paws)));
   const hammers = stage.querySelector("[data-bind='hammers']");
   if (hammers) hammers.textContent = fmt(state.hammers);
   const coins = stage.querySelector("[data-bind='coins']");
-  if (coins) setFigures(coins, fmt(state.coins));
+  if (coins) setFigures(coins, fmt(shownFigure("coins", state.coins)));
+  if (held && !held.counting && !state.photo && !state.photoNext) startCount();
   const jarCount = stage.querySelector("[data-bind='jarcount']");
   if (jarCount) jarCount.textContent = fmt(state.jar);
   const stand = stage.querySelector(".jar-stand");
@@ -1172,8 +1279,6 @@ function tick() {
     const src = Assets.jar(jarIndex(state.jar));
     if (!jarImg.getAttribute("src").endsWith(src)) jarImg.src = src;
   }
-  const reset = stage.querySelector("[data-bind='reset']");
-  if (reset) reset.textContent = countdownText(now);
   let dirty = false;
   for (const who of ["ink", "muffin"]) {
     if (state.excitedUntil[who] && state.excitedUntil[who] < now) {

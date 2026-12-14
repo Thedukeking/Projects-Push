@@ -1,5 +1,5 @@
 import {
-  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, genName, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
+  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
 } from "./settings.js";
 import {
   ensureBaskets, rollBigGiftTier,
@@ -50,6 +50,8 @@ function packBoard(old, slots, storage) {
     old.forEach((cell, index) => {
       // Boost Wild pieces and Odd Socks are no longer in the game, so old saves drop them.
       if (!cell || cell.present || cell.chain === "wild" || cell.kind === "sock") return;
+      // Pieces from chains that are no longer in the game (the old Christmas chains) are dropped too.
+      if (cell.chain && !SETTINGS.chains[cell.chain]) return;
       if (cell.need) {
         cell = { ...cell };
         delete cell.need;
@@ -76,8 +78,6 @@ function seedSeen(state) {
   };
   (state.board || []).forEach(look);
   (state.storage || []).forEach(look);
-  if (state.daily && state.daily.board) state.daily.board.forEach(look);
-  if (state.daybuild && state.daybuild.board) state.daybuild.board.forEach(look);
 }
 
 function boxIndexes() {
@@ -95,19 +95,6 @@ function starterBoard() {
   return layBoard("main");
 }
 
-function freshDaily(now = Date.now()) {
-  const week = mondayKey(now);
-  return {
-    week,
-    day: "",
-    board: Array(SETTINGS.daily.cols * SETTINGS.daily.rows).fill(null),
-    orders: [null, null],
-    doneDays: [],
-    treeDays: treeDayList(week),
-    weekClaimed: false,
-  };
-}
-
 export function freshState() {
   return {
     v: SAVE_VERSION,
@@ -118,11 +105,10 @@ export function freshState() {
     refillAcc: 0,
     lastTs: Date.now(),
     boosts: { pawpack: 0, split: 0, wild: 0 },
-    rewards: [],
     owned: [],
     pawPackDay: "",
     pawPackBought: 0,
-    discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0, xmas: 0, ginger: 0, snow: 0 },
+    discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0 },
     stages: blankStages(),
     chosen: {},
     ownedStyles: {},
@@ -135,8 +121,7 @@ export function freshState() {
     storage: Array(SETTINGS.storageSlots).fill(null),
     orders: [],
     wave: [],
-    daily: freshDaily(),
-    seen: { dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false },
+    seen: { paint: false, finish: false, styleTip: false, starterGift: false },
     told: {},
     level: 1,
     xp: 0,
@@ -165,6 +150,9 @@ export function freshState() {
     photoNext: "",
   };
 }
+
+const SCREENS = ["home", "room", "board", "shop", "house", "settings"];
+const GONE_MODALS = ["rewards", "day-rewards", "pick-reward", "pick-confirm", "today", "item"];
 
 function sanitize(raw) {
   const base = freshState();
@@ -197,7 +185,7 @@ function sanitize(raw) {
   state.owned = Array.isArray(raw.owned) ? raw.owned : [];
   state.queue = Array.isArray(raw.queue) ? raw.queue.filter((modal) => modal && modal.type !== "recycle") : [];
   const cells = SETTINGS.board.cols * SETTINGS.board.rows;
-  state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock") ? null : cell)) : base.storage;
+  state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock" || (cell.chain && !SETTINGS.chains[cell.chain])) ? null : cell)) : base.storage;
   state.board = packBoard(raw.board, cells, state.storage);
   // Orders sit one after another; empty slots are only drawn, not stored.
   state.orders = Array.isArray(raw.orders) ? raw.orders.filter(Boolean) : base.orders;
@@ -207,28 +195,19 @@ function sanitize(raw) {
     state.orders = state.orders.filter((order) => !(order.piece === state.modal.itemId && !order.items.some((ask) => ask.got)));
   }
   state.orders.forEach((order) => { if (order) order.hammers = 0; });
-  state.daily = raw.daily && raw.daily.week ? { ...freshDaily(), ...raw.daily } : freshDaily();
-  const slots = SETTINGS.daily.cols * SETTINGS.daily.rows;
-  state.daily.board = packBoard(state.daily.board, slots);
-  state.daybuild = raw.daybuild && raw.daybuild.day ? raw.daybuild : null;
-  if (state.daybuild && state.daybuild.reward && state.daybuild.reward.kind === "item") state.daybuild.reward.kind = "xmas";
-  if (state.daybuild && state.daybuild.reward && state.daybuild.reward.kind === "boost") state.daybuild.reward = { kind: "paws", paws: 50 };
-  if (state.daybuild) {
-    state.daybuild.board = packBoard(state.daybuild.board, slots);
-    if (state.daybuild.pickWaiting == null) {
-      const finished = Array.isArray(state.daybuild.orders) && state.daybuild.orders.length > 0 && state.daybuild.orders.every((row) => !row);
-      state.daybuild.pickWaiting = !state.daybuild.claimed && finished;
-    }
-    if (state.daybuild.claimed && !state.daybuild.earned) state.daybuild.earned = state.daybuild.day;
-  }
-  if (!SETTINGS.weeklyEnabled && state.screen === "daily") state.screen = "home";
   state.roomId = typeof raw.roomId === "string" ? raw.roomId : "living";
   state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
-  state.rewards = Array.isArray(raw.rewards) ? raw.rewards.slice() : [];
-  if (Array.isArray(raw.dailyItems)) {
-    for (const id of raw.dailyItems) if (!state.rewards.includes(id)) state.rewards.push(id);
-  }
+  // Daily Build and the Weekly board are gone. Their save fields are dropped and the rest of the save carries on.
+  for (const key of ["daily", "daybuild", "dailyItems", "rewards"]) delete state[key];
+  for (const key of Object.keys(state.discovered)) if (!SETTINGS.chains[key]) delete state.discovered[key];
+  delete state.seen.dailyDay;
+  delete state.seen.todayReward;
+  for (const key of Object.keys(state.chosen)) if (String(state.chosen[key]).startsWith("reward:")) delete state.chosen[key];
+  if (!SCREENS.includes(state.screen)) state.screen = "home";
+  if (state.modal && GONE_MODALS.includes(state.modal.type)) state.modal = null;
+  if (state.pending && state.pending.kind === "pick") state.pending = null;
+  state.queue = state.queue.filter((modal) => !GONE_MODALS.includes(modal.type));
   state.ownedBoards = Array.isArray(raw.ownedBoards) && raw.ownedBoards.length ? raw.ownedBoards.slice() : ["classic"];
   if (!state.ownedBoards.includes("classic")) state.ownedBoards.unshift("classic");
   state.boardSkin = state.ownedBoards.includes(state.boardSkin) ? state.boardSkin : "classic";
@@ -236,8 +215,6 @@ function sanitize(raw) {
   state.xp = state.xp || 0;
   scrub(state);
   seedSeen(state);
-  if (!SETTINGS.dailyEnabled && state.screen === "daybuild") state.screen = "home";
-  rollDaily(state);
   syncRoomOrders(state);
   return state;
 }
@@ -307,8 +284,6 @@ function rollPack(state) {
   }
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 function londonParts(now = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/London",
@@ -327,100 +302,6 @@ function londonParts(now = Date.now()) {
 export function dayKey(now = Date.now()) {
   const parts = londonParts(now);
   return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-export function mondayKey(now = Date.now()) {
-  const parts = londonParts(now);
-  const offset = WEEKDAYS.indexOf(parts.weekday);
-  const utc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
-  const monday = new Date(utc - Math.max(0, offset) * 86400000);
-  const month = String(monday.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(monday.getUTCDate()).padStart(2, "0");
-  return `${monday.getUTCFullYear()}-${month}-${day}`;
-}
-
-export function countdownText(now = Date.now()) {
-  const parts = londonParts(now);
-  const left = ((23 - Number(parts.hour)) * 3600) + ((59 - Number(parts.minute)) * 60) + (60 - Number(parts.second));
-  const hours = Math.floor(left / 3600);
-  const mins = Math.floor((left % 3600) / 60);
-  return `${hours}h ${mins}m`;
-}
-
-function treeDayList(week) {
-  let hash = 2166136261;
-  for (const char of week) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  const first = (hash >>> 0) % 7;
-  let second = ((hash >>> 8) >>> 0) % 7;
-  if (second === first) second = (second + 3) % 7;
-  return [first, second];
-}
-
-function ownsReward(state, id) {
-  return (state.rewards || []).includes(id);
-}
-
-function grantReward(state, id) {
-  state.rewards = state.rewards || [];
-  if (!state.rewards.includes(id)) state.rewards.push(id);
-}
-
-function settleWeek(state) {
-  const daily = state.daily;
-  if (!daily || daily.weekClaimed) return;
-  if ((daily.doneDays || []).length >= SETTINGS.daily.streakDays) grantReward(state, SETTINGS.daily.reward);
-  daily.weekClaimed = true;
-}
-
-export function weekCountdown(now = Date.now()) {
-  const parts = londonParts(now);
-  const idx = WEEKDAYS.indexOf(parts.weekday);
-  const elapsed = (Number(parts.hour) * 3600) + (Number(parts.minute) * 60) + Number(parts.second);
-  let left = ((7 - idx) % 7) * 86400 - elapsed;
-  if (left <= 0) left += 7 * 86400;
-  const days = Math.floor(left / 86400);
-  const hours = Math.floor((left % 86400) / 3600);
-  const mins = Math.floor((left % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  return `${hours}h ${mins}m`;
-}
-
-function rollDaily(state, now = Date.now()) {
-  const week = mondayKey(now);
-  const day = dayKey(now);
-  if (!state.daily || state.daily.week !== week) {
-    settleWeek(state);
-    state.daily = freshDaily(now);
-  }
-  if (state.daily.day !== day) {
-    state.daily.day = day;
-    state.daily.orders = makeDailyOrders(state, now);
-  }
-}
-
-function makeDailyOrders(state, now = Date.now()) {
-  const chains = SETTINGS.daily.chains;
-  const span = (lo, hi) => {
-    const chain = chains[Math.floor(Math.random() * chains.length)];
-    const cap = Math.min(chainMax(chain), hi);
-    const floor = Math.min(lo, cap);
-    const tier = floor + Math.floor(Math.random() * (Math.max(floor, cap) - floor + 1));
-    return { chain, tier, got: false };
-  };
-  const reward = { ...SETTINGS.daily.orderReward, hammers: 0 };
-  const pools = [
-    [span(2, 3), span(3, 4)],
-    [span(3, 5)],
-  ];
-  return SETTINGS.orderSpots.map((spot, index) => {
-    const full = index === 0;
-    return {
-      id: `d${index}${dayKey(now)}`,
-      who: castAt(state, index).id,
-      items: pools[index].slice(0, spot.items),
-      ...(full ? reward : { paws: Math.max(1, reward.paws - 2), coins: 0, hammers: 0 }),
-    };
-  });
 }
 
 export function jarIndex(jar) {
@@ -463,27 +344,8 @@ function flush(state) {
   if (state.queue.length) state.modal = state.queue.shift();
 }
 
-function nearest(cells, cols, openRowsCount, preferCol) {
-  let best = -1;
-  let score = 1e9;
-  const rows = Math.floor(cells.length / cols);
-  const open = Math.min(openRowsCount, rows);
-  for (let r = 0; r < open; r++) {
-    for (let c = 0; c < cols; c++) {
-      const i = r * cols + c;
-      if (cells[i]) continue;
-      const s = (open - 1 - r) * 10 + Math.abs(c - preferCol);
-      if (s < score) {
-        score = s;
-        best = i;
-      }
-    }
-  }
-  return best;
-}
-
 function mainNearest(state, chain) {
-  const prefer = { yarn: 1, timber: 3, bluepaint: 5, xmas: 2, wild: 3 }[chain] ?? 3;
+  const prefer = { yarn: 1, timber: 3, bluepaint: 5, wild: 3 }[chain] ?? 3;
   return nearestOpen(state.board, SETTINGS.board.cols, state.boxes, prefer);
 }
 
@@ -561,7 +423,7 @@ function roomOrder(state, item, slot) {
 }
 
 function basketFor(chain) {
-  return Object.keys(SETTINGS.basketChains).find((id) => !SETTINGS.daily.chains.includes(id) && (SETTINGS.basketChains[id] || []).includes(chain));
+  return Object.keys(SETTINGS.basketChains).find((id) => (SETTINGS.basketChains[id] || []).includes(chain));
 }
 
 // Any basket a piece's order needs is handed over with the order, so every order can be filled.
@@ -665,26 +527,7 @@ function onEnter(state, screen) {
     syncRoomOrders(state);
     ensureBaskets(state);
   }
-  if (screen === "home") offerToday(state);
   if (screen === "board") offerTreat(state);
-  if (screen === "daily") {
-    rollDaily(state);
-    ensurePresents(state.daily.board);
-  }
-  if (screen === "daybuild") {
-    rollDaybuild(state);
-    ensurePresents(state.daybuild.board);
-    if (state.daybuild.pickWaiting) state.modal = { type: "pick-reward" };
-  }
-}
-
-function offerToday(state) {
-  if (!SETTINGS.dailyEnabled) return;
-  const day = dayKey();
-  if (state.seen.todayReward === day) return;
-  state.seen.todayReward = day;
-  rollDaybuild(state);
-  state.modal = { type: "today" };
 }
 
 function offerTreat(state) {
@@ -696,8 +539,7 @@ function offerTreat(state) {
 }
 
 function go(state, screen, effects) {
-  if (screen === "daily" && !SETTINGS.weeklyEnabled) return fail();
-  if (screen === "daybuild" && !SETTINGS.dailyEnabled) return fail();
+  if (!SCREENS.includes(screen)) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
   state.photo = null;
@@ -814,19 +656,15 @@ function topup(state, effects) {
 
 function splitAt(state, index, effects) {
   if (state.armed !== "split") return fail();
-  const which = whichFrom(state.screen);
-  const cells = cellsOf(state, which);
+  const cells = state.board;
   const item = cells[index];
   if (!item || item.cobweb || item.chain === "wild" || item.tier < 2) {
     effects.push({ toast: "Too small to split." });
     return fail();
   }
   if ((state.boosts.split || 0) < 1) return fail();
-  const cols = which === "daily" ? SETTINGS.daily.cols : SETTINGS.board.cols;
-  const open = which === "daily" ? SETTINGS.daily.rows : openRows(state);
-  const spot = which === "daily"
-    ? nearest(cells, cols, open, index % cols)
-    : nearestOpen(cells, cols, state.boxes, index % cols);
+  const cols = SETTINGS.board.cols;
+  const spot = nearestOpen(cells, cols, state.boxes, index % cols);
   if (spot < 0) {
     effects.push({ toast: "Merge, Store Or Sell Something", full: true });
     return fail();
@@ -841,11 +679,7 @@ function splitAt(state, index, effects) {
 }
 
 function tapBasket(state, chain, effects) {
-  if (state.screen === "daily" || state.screen === "daybuild") {
-    const allowed = SETTINGS.daily.chains;
-    const dropChain = allowed.includes(chain) ? chain : allowed[0];
-    return dailyBasket(state, effects, dropChain, whichFrom(state.screen));
-  }
+  if (!SETTINGS.chains[chain]) return fail();
   if (chain === "bluepaint" && !paintOpen(state)) {
     effects.push({ toast: "The Blue Paint Bucket opens once the Picture is Getting There." });
     return fail();
@@ -874,34 +708,6 @@ function tapBasket(state, chain, effects) {
   return ok();
 }
 
-function dailyBasket(state, effects, chain = "xmas", which = "daily") {
-  if (which === "daybuild") rollDaybuild(state);
-  else rollDaily(state);
-  if (state.paws < 1) {
-    state.modal = { type: "outofpaws" };
-    effects.push({ sound: "nope" });
-    return fail();
-  }
-  const cells = cellsOf(state, which);
-  const spot = nearestOpen(cells, SETTINGS.daily.cols, [], 2);
-  if (spot < 0) {
-    effects.push({ toast: "Merge something to make room.", full: true, sound: "nope" });
-    return fail();
-  }
-  state.paws = Math.max(0, money(state.paws) - 1);
-  let tier = 1;
-  let lucky = false;
-  if (Math.random() < SETTINGS.paw.luckyDropChance) {
-    tier = 2;
-    lucky = true;
-  }
-  cells[spot] = { chain, tier };
-  noteDiscovery(state, chain, tier, effects);
-  state.pop = { which: "daily", index: spot, until: Date.now() + 400 };
-  effects.push({ sound: lucky ? "lucky" : "pop" });
-  return ok();
-}
-
 function canMerge(a, b) {
   if (!a || !b || a.present || b.present || a.cobweb) return false;
   return samePlay(a, b);
@@ -921,136 +727,13 @@ function maybeCoin(state, effects, index, which) {
   }
 }
 
-function hashText(text) {
-  let hash = 2166136261;
-  for (const char of String(text)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  return hash >>> 0;
-}
-
-function seedPresents(board, count) {
-  const empty = [];
-  board.forEach((cell, index) => { if (!cell) empty.push(index); });
-  for (let n = 0; n < count && empty.length; n += 1) {
-    const pick = empty.splice(Math.floor(Math.random() * empty.length), 1)[0];
-    board[pick] = { present: true };
-  }
-}
-
-function ensurePresents() {}
-
-const XMAS_ITEMS = ["wreath", "festive-rug", "xmas-bed"];
-
-function todayRewardId(now = Date.now()) {
-  const n = Math.floor(Date.parse(`${dayKey(now)}T00:00:00Z`) / 86400000);
-  const slot = ((n % 4) + 4) % 4;
-  if (slot === 0 || slot === 1) return { kind: "paws", paws: 50 };
-  if (slot === 2) return { kind: "paws", paws: 100 };
-  return { kind: "xmas", id: XMAS_ITEMS[Math.floor(n / 4) % XMAS_ITEMS.length] };
-}
-
-function playOrder(who, chain, tier, paws, coins) {
-  return { id: `db-${who}-${chain}-${tier}`, who, items: [{ chain, tier, got: false }], paws, coins, hammers: 0 };
-}
-
-function dayAsk(rand, chains) {
-  const chain = chains[Math.floor(rand() * chains.length)];
-  const top = chainMax(chain);
-  const lo = Math.max(1, top - 2);
-  const tier = lo + Math.floor(rand() * (top - lo + 1));
-  return { chain, tier, got: false };
-}
-
-function makeDayOrders(state, now) {
-  let seed = hashText(`${dayKey(now)}orders`);
-  const rand = () => {
-    seed = Math.imul(seed ^ (seed >>> 16), 2246822519) >>> 0;
-    return seed / 4294967296;
-  };
-  const chains = SETTINGS.daily.chains;
-  return [0, 1].map((index) => ({
-    id: `db${index}${dayKey(now)}`,
-    who: castAt(state, index).id,
-    items: [dayAsk(rand, chains), dayAsk(rand, chains), dayAsk(rand, chains)],
-    paws: 14 + index * 4,
-    coins: 2 + index,
-    hammers: 0,
-  }));
-}
-
-function dayFinished(build) {
-  return !!(build && Array.isArray(build.orders) && build.orders.length && build.orders.every((row) => !row));
-}
-
-function rollDaybuild(state, now = Date.now()) {
-  const day = dayKey(now);
-  const prev = state.daybuild;
-  if (prev && prev.day === day && Array.isArray(prev.orders)) {
-    if (prev.pickWaiting == null) prev.pickWaiting = false;
-    return;
-  }
-  const waiting = !!(prev && !prev.claimed && (prev.pickWaiting || dayFinished(prev)));
-  const board = layBoard("daily");
-  state.daybuild = {
-    day,
-    chain: SETTINGS.daily.chains[0],
-    orders: makeDayOrders(state, now),
-    claimed: false,
-    pickWaiting: waiting,
-    earned: "",
-    board,
-  };
-}
-
-export function previewRewardId(now = Date.now()) {
-  const items = SETTINGS.pickList.filter((row) => row.kind === "item");
-  if (!items.length) return "";
-  return items[hashText(dayKey(now)) % items.length].id;
-}
-
-function grantDayReward(state) {
-  const reward = state.daybuild && state.daybuild.reward;
-  if (!reward) return;
-  if (reward.kind === "xmas" || reward.kind === "item") grantReward(state, reward.id);
-  else if (reward.kind === "paws") addPaws(state, reward.paws || 0, true);
-}
-
-function openPresents(state, cells, index, effects, which) {
-  const cols = SETTINGS.daily.cols;
-  const rows = SETTINGS.daily.rows;
-  const col = index % cols;
-  const row = Math.floor(index / cols);
-  const neigh = [];
-  if (col > 0) neigh.push(index - 1);
-  if (col < cols - 1) neigh.push(index + 1);
-  if (row > 0) neigh.push(index - cols);
-  if (row < rows - 1) neigh.push(index + cols);
-  for (const spot of neigh) {
-    if (!cells[spot] || !cells[spot].present) continue;
-    cells[spot] = null;
-    addPaws(state, 5);
-    effects.push({
-      sound: "coin",
-      present: true,
-      index: spot,
-      which,
-      fly: { kind: "paw", amount: 5, index: spot, which },
-    });
-  }
-}
-
-function cellsOf(state, which) {
-  if (which === "daily") return state.daily.board;
-  if (which === "daybuild") return state.daybuild && state.daybuild.board;
+// There is one board, so every board action works on the main board.
+function cellsOf(state) {
   return state.board;
 }
 
-function whichFrom(screen) {
-  if (screen === "daily" || screen === "daybuild") return screen;
-  return "main";
-}
-
 function drop(state, arg, effects) {
-  const which = arg.which === "daily" || arg.which === "daybuild" ? arg.which : "main";
+  const which = "main";
   const cells = cellsOf(state, which);
   if (!cells) return fail();
   const fromItem = readFrom(state, which, arg.from);
@@ -1097,11 +780,8 @@ function drop(state, arg, effects) {
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
-    if (which === "main" || which === "daybuild" || which === "daily") {
-      const width = which === "main" ? SETTINGS.board.cols : SETTINGS.daily.cols;
-      maybeBubble(state, result, cells, width);
-      noteLevels(state, bumpXp(state, SETTINGS.level.merge));
-    }
+    maybeBubble(state, result, cells, SETTINGS.board.cols);
+    noteLevels(state, bumpXp(state, SETTINGS.level.merge));
     maybeCoin(state, effects, arg.to.index, which);
     effects.push({ vibrate: 10 });
     if (which === "main") openBoxesNear(state, arg.to.index);
@@ -1173,9 +853,7 @@ function writeFrom(state, which, from, value) {
   }
 }
 
-function ordersOf(state, which) {
-  if (which === "daily") return state.daily.orders;
-  if (which === "daybuild") return state.daybuild && state.daybuild.orders;
+function ordersOf(state) {
   return state.orders;
 }
 
@@ -1196,43 +874,8 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     effects.push({ sound: "pop" });
     return ok();
   }
-  if (which === "daily" || which === "daybuild") {
-    addPaws(state, order.paws || 0);
-    addCoins(state, order.coins);
-    state.excitedUntil[order.who] = Date.now() + 1700;
-    if (which === "daybuild") state.daybuild.orders[orderIndex] = null;
-    else state.daily.orders[orderIndex] = null;
-    effects.push({
-      sound: "order",
-      toast: "Order filled.",
-      vibrate: 12,
-      fanfare: order.who,
-      line: cheerLine(),
-      flies: rewardFlies(order, orderIndex, which),
-    });
-    const bag = which === "daybuild" ? state.daybuild.orders : state.daily.orders;
-    const finished = bag.every((row) => !row || row.items.every((ask) => ask.got));
-    if (which === "daybuild") {
-      if (finished && !state.daybuild.pickWaiting && state.daybuild.earned !== state.daybuild.day) {
-        state.daybuild.pickWaiting = true;
-        state.daybuild.earned = state.daybuild.day;
-        effects.push({ sound: "win" });
-      }
-      if (finished && state.daybuild.pickWaiting) state.modal = { type: "pick-reward" };
-      return ok();
-    }
-    if (finished && !state.daily.doneDays.includes(state.daily.day)) {
-      state.daily.doneDays.push(state.daily.day);
-      state.daily.pulse = state.daily.doneDays.length;
-      if (state.daily.doneDays.length >= SETTINGS.daily.streakDays && !state.daily.weekClaimed) {
-        state.daily.weekClaimed = true;
-        grantReward(state, SETTINGS.daily.reward);
-      }
-      state.modal = { type: "rewards", animate: true };
-      effects.push({ sound: "win" });
-    }
-    return ok();
-  }
+  // The counters hold these figures and tick up as the photo slides away, so nothing flies to them.
+  effects.push({ tally: { paws: money(state.paws), coins: money(state.coins), level: state.level || 1, xp: state.xp || 0 } });
   addPaws(state, order.paws);
   addCoins(state, order.coins);
   if (order.basketUp) raiseBasket(state);
@@ -1244,7 +887,6 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
     vibrate: 12,
     fanfare: order.who,
     line: cheerLine(),
-    flies: rewardFlies(order, orderIndex, which),
   });
   if (which === "main" && order.piece) {
     state.orders.splice(orderIndex, 1);
@@ -1260,14 +902,11 @@ function noteLevels(state, notes) {
 }
 
 function playCells(state) {
-  if (state.screen === "daily") return state.daily.board;
-  if (state.screen === "daybuild") return state.daybuild && state.daybuild.board;
   return state.board;
 }
 
-function playSize(state) {
-  if (state.screen === "board") return { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows };
-  return { cols: SETTINGS.daily.cols, rows: SETTINGS.daily.rows };
+function playSize() {
+  return { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows };
 }
 
 function tapCell(state, index, effects) {
@@ -1305,8 +944,7 @@ function dropFromBasket(state, index, effects) {
   cells[spot] = rollDrop(basket.chain, basket.level);
   const made = cells[spot];
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
-  const which = state.screen === "board" ? "main" : state.screen;
-  state.pop = { which, index: spot, until: Date.now() + 400, tier: made.tier || 1 };
+  state.pop = { which: "main", index: spot, until: Date.now() + 400, tier: made.tier || 1 };
   effects.push({ sound: "pop", spawn: spot, spawnFrom: index });
   return ok();
 }
@@ -1389,14 +1027,6 @@ function takeCraft(state, chain, tier) {
   return false;
 }
 
-function rewardFlies(order, orderIndex, which) {
-  const flies = [];
-  if (order.hammers && false) flies.push({ kind: "hammer", amount: order.hammers, order: orderIndex, which });
-  if (order.paws) flies.push({ kind: "paw", amount: order.paws, order: orderIndex, which });
-  if (order.coins) flies.push({ kind: "coin", amount: order.coins, order: orderIndex, which });
-  return flies;
-}
-
 function cashIn(state) {
   let coins = 0;
   let paws = 0;
@@ -1430,8 +1060,6 @@ function buildPiece(state, id, effects) {
   state.stages[id] = 3;
   state.repairId = id;
   state.reactUntil = Date.now() + 900;
-  addPaws(state, SETTINGS.rewards.perfectPaws);
-  addCoins(state, SETTINGS.rewards.perfectCoins);
   effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
   const target = SETTINGS.rooms.living.buildTarget || roomItems().length;
@@ -1494,10 +1122,6 @@ function pour(state, effects) {
   return ok();
 }
 
-function startDaily(state, effects) {
-  return go(state, "daily", effects);
-}
-
 function applyOwnedStyle(state, id, style, effects) {
   const item = itemById(id);
   if (!item || (state.stages[id] ?? 0) < 3) return fail();
@@ -1514,7 +1138,6 @@ function priceOfStyle(style) {
 }
 
 function catchUp(state, now, onBoard) {
-  rollDaily(state);
   rollPack(state);
   const elapsed = Math.max(0, Math.min(now - state.lastTs, 1000 * 60 * 60 * 48));
   state.lastTs = now;
@@ -1582,63 +1205,6 @@ function apply(state, action, arg, effects) {
     state.photo = null;
     if (action === "photo-done") effects.push({ sound: "none" });
     flush(state);
-    return ok();
-  }
-
-  if (action === "open-rewards") {
-    state.modal = { type: "rewards", animate: false };
-    return ok();
-  }
-
-  if (action === "open-day-rewards") {
-    rollDaybuild(state);
-    state.modal = { type: "day-rewards" };
-    return ok();
-  }
-
-  if (action.startsWith("pick-ask:")) {
-    if (!state.daybuild || !state.daybuild.pickWaiting) return fail();
-    const id = action.slice(9);
-    const row = SETTINGS.pickList.find((item) => item.id === id);
-    if (!row) return fail();
-    if (row.kind === "item" && ownsReward(state, row.id)) return fail();
-    if (row.kind === "board" && (state.ownedBoards || []).includes(row.id)) return fail();
-    const prize = row.kind === "item" ? rewardById(row.id) : null;
-    const skin = row.kind === "board" ? (SETTINGS.backdrops || []).find((item) => item.id === row.id) : null;
-    const name = row.kind === "boost" ? row.name : (prize && prize.name) || (skin && skin.name) || "Reward";
-    state.pending = { kind: "pick", id: row.id, pickKind: row.kind };
-    state.modal = { type: "pick-confirm", title: `Take the ${name}?` };
-    return ok();
-  }
-
-  if (action === "pick-back") {
-    state.pending = null;
-    state.modal = state.daybuild && state.daybuild.pickWaiting ? { type: "pick-reward" } : null;
-    return ok();
-  }
-
-  if (action === "pick-yes") {
-    const pending = state.pending;
-    if (!pending || pending.kind !== "pick" || !state.daybuild || !state.daybuild.pickWaiting) return fail();
-    if (pending.pickKind === "item") {
-      if (ownsReward(state, pending.id)) return fail();
-      grantReward(state, pending.id);
-    } else if (pending.pickKind === "board") {
-      state.ownedBoards = state.ownedBoards || ["classic"];
-      if (!state.ownedBoards.includes(pending.id)) state.ownedBoards.push(pending.id);
-    } else {
-      state.boosts[pending.id] = (state.boosts[pending.id] || 0) + 1;
-    }
-    state.daybuild.pickWaiting = false;
-    state.daybuild.claimed = true;
-    state.pending = null;
-    state.modal = null;
-    effects.push({ sound: "win" });
-    return ok();
-  }
-
-  if (action.startsWith("item:")) {
-    state.modal = { type: "item", id: action.slice(5) };
     return ok();
   }
 
@@ -1753,16 +1319,7 @@ function apply(state, action, arg, effects) {
   } else if (action.startsWith("basket:")) result = tapBasket(state, action.slice(7), effects);
   else if (action.startsWith("apply-style:")) {
     const bits = action.split(":");
-    if (bits[2] === "reward") {
-      const item = itemById(bits[1]);
-      const reward = SETTINGS.rewards.find((row) => row.id === bits[3]);
-      if (!item || !reward || !ownsReward(state, reward.id) || !slotFits(item, reward) || (state.stages[item.id] ?? 0) < 3) result = fail();
-      else {
-        state.chosen[item.id] = `reward:${reward.id}`;
-        effects.push({ sound: "tap" });
-        result = ok();
-      }
-    } else result = applyOwnedStyle(state, bits[1], bits.slice(2).join(":"), effects);
+    result = applyOwnedStyle(state, bits[1], bits.slice(2).join(":"), effects);
   } else if (action.startsWith("buy-style:")) {
     const bits = action.split(":");
     const id = bits[1];
@@ -1780,10 +1337,9 @@ function apply(state, action, arg, effects) {
   else if (action === "drop") result = drop(state, arg || {}, effects);
   else if (action.startsWith("order:")) {
     const index = Number(action.slice(6));
-    const which = state.screen === "daily" ? "daily" : state.screen === "daybuild" ? "daybuild" : "main";
-    const order = (ordersOf(state, which) || [])[index];
+    const order = (state.orders || [])[index];
     if (!order) return fail();
-    state.modal = { type: "order", index, which };
+    state.modal = { type: "order", index, which: "main" };
     result = ok();
   } else if (action === "storage-open") {
     state.modal = { type: "storage" };
@@ -1830,7 +1386,7 @@ function apply(state, action, arg, effects) {
     }
     state.shopTab = tab.id;
     result = ok();
-  } else if (action === "start-daily") result = startDaily(state, effects);
+  }
   else if (action === "toggle:sound") {
     state.sound = !state.sound;
     result = ok();

@@ -1,5 +1,5 @@
 import {
-  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
+  SETTINGS, baseCount, builtCount, chainMax, chainOpen, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
 } from "./settings.js";
 import {
   ensureBaskets, rollBigGiftTier,
@@ -25,6 +25,8 @@ function scrub(state) {
   state.paws = money(state.paws);
   state.hammers = money(state.hammers);
   state.jar = money(state.jar);
+  // A photo that has outlived its own clock is cleared, so it can never stay over the room.
+  if (state.photo && Date.now() - Number(state.photo.at || 0) > PHOTO_MS + 1500) state.photo = null;
 }
 
 function addCoins(state, n) {
@@ -42,6 +44,16 @@ function takeCoins(state, price) {
 
 function ok() { return { ok: true, blocked: false }; }
 function fail() { return { ok: false, blocked: false }; }
+
+// A side step (orders, generators, treats) must never stop a screen change or a pop-up. Log it and carry on.
+function safely(label, step) {
+  try {
+    return step();
+  } catch (error) {
+    console.error("[ink] " + label, error);
+    return undefined;
+  }
+}
 
 function blankStages() {
   const stages = {};
@@ -225,6 +237,7 @@ function sanitize(raw) {
   state.townFrom = SCREENS.includes(raw.townFrom) && raw.townFrom !== "town" ? raw.townFrom : "board";
   scrub(state);
   seedSeen(state);
+  dropEarlyGenerators(state);
   syncRoomOrders(state);
   return state;
 }
@@ -436,19 +449,43 @@ function basketFor(chain) {
   return Object.keys(SETTINGS.basketChains).find((id) => (SETTINGS.basketChains[id] || []).includes(chain));
 }
 
-// Any basket a piece's order needs is handed over with the order, so every order can be filled.
+// Only a generator that comes with its order (Blue Paint, with Wall Paint) is handed over here. Later chains' generators
+// follow their own level, so an order that asks for them just waits.
 function grantBaskets(state, item) {
   const found = Array.isArray(state.foundBaskets) && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
   let grew = false;
   for (const need of itemNeeds(item)) {
     const id = basketFor(need.chain);
-    if (!id || found.includes(id)) continue;
+    if (!id || found.includes(id) || SETTINGS.movingBoxes[id] !== "order" || !chainOpen(id)) continue;
     found.push(id);
     grew = true;
   }
   state.foundBaskets = found;
   if (grew) ensureBaskets(state);
   return grew;
+}
+
+// A generator that arrives with its level (the Kitchen Cupboard) lands in a moving box once that level has opened.
+function deliverLevelBoxes(state) {
+  const found = Array.isArray(state.foundBaskets) && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
+  let grew = false;
+  for (const id of Object.keys(SETTINGS.movingBoxes)) {
+    if (SETTINGS.movingBoxes[id] !== "level" || found.includes(id) || !chainOpen(id)) continue;
+    found.push(id);
+    grew = true;
+  }
+  state.foundBaskets = found;
+  if (grew) ensureBaskets(state);
+  return grew;
+}
+
+// Saves from before this rule may hold a generator whose level has not opened. Take it back out; keep any the player rightly has.
+function dropEarlyGenerators(state) {
+  const early = (id) => SETTINGS.chains[id] && !chainOpen(id);
+  if (Array.isArray(state.foundBaskets)) state.foundBaskets = state.foundBaskets.filter((id) => !early(id));
+  const clear = (cells) => (Array.isArray(cells) ? cells.map((cell) => (cell && cell.kind === "basket" && early(cell.chain) ? null : cell)) : cells);
+  state.board = clear(state.board);
+  state.storage = clear(state.storage);
 }
 
 function pendingPieces(state) {
@@ -534,10 +571,11 @@ function makeOrder(state, slot) {
 
 function onEnter(state, screen) {
   if (screen === "board") {
-    syncRoomOrders(state);
-    ensureBaskets(state);
+    safely("syncRoomOrders", () => syncRoomOrders(state));
+    safely("deliverLevelBoxes", () => deliverLevelBoxes(state));
+    safely("ensureBaskets", () => ensureBaskets(state));
+    safely("offerTreat", () => offerTreat(state));
   }
-  if (screen === "board") offerTreat(state);
 }
 
 function offerTreat(state) {
@@ -1449,6 +1487,23 @@ function apply(state, action, arg, effects) {
   return result;
 }
 
+// If an action throws part-way, the screen change or pop-up it was for still happens.
+function recover(state, action, effects) {
+  state.photo = null;
+  if (action.startsWith("go:") && SCREENS.includes(action.slice(3))) {
+    state.modal = null;
+    state.screen = action.slice(3);
+    effects.push({ sound: "tap" });
+    return ok();
+  }
+  if (action.startsWith("open:") && itemById(action.slice(5))) {
+    state.screen = "board";
+    state.modal = { type: "piece-order", itemId: action.slice(5) };
+    return ok();
+  }
+  return fail();
+}
+
 export function createGame(storage = globalThis.localStorage) {
   let state = freshState();
   try {
@@ -1466,7 +1521,13 @@ export function createGame(storage = globalThis.localStorage) {
   function perform(action, arg) {
     scrub(state);
     const effects = [];
-    const res = apply(state, action, arg, effects);
+    let res;
+    try {
+      res = apply(state, action, arg, effects);
+    } catch (error) {
+      console.error("[ink] " + action, error);
+      res = recover(state, action, effects);
+    }
     if (res.reset) {
       state = freshState();
       persist();
@@ -1480,6 +1541,11 @@ export function createGame(storage = globalThis.localStorage) {
   function tick(now = Date.now()) {
     const caught = catchUp(state, now, state.screen === "board");
     let changed = expireTimed(state, now);
+    if (state.photo && now - Number(state.photo.at || 0) > PHOTO_MS + 1500) {
+      state.photo = null;
+      flush(state);
+      changed = true;
+    }
     if (state.screen === "board") {
       if (syncRoomOrders(state)) changed = true;
     }

@@ -445,28 +445,40 @@ function launchSpawn(effect, screen) {
   setTimeout(finish, 520);
 }
 
+// Each step after a redraw is on its own, so one that throws cannot leave the screen half drawn or stop the rest.
 function show() {
-  setStripPage(stripPage);
-  stage.innerHTML = render(game.state, layout, toasts, mapRooms);
-  stage.dataset.screen = game.state.screen;
-  fitScene();
-  fitBoard();
-  wireStrip();
-  applyRecolour(stage);
-  fitVisibleIcons(stage);
-  settlePops();
-  holdArrivals();
-  paintOutlines();
-  movePets();
-  armIdle();
-  checkFillable();
-  armPieceOrder();
-  drawHammerTip();
-  armPhoto();
-  wireMap();
-  paintHeld();
-  const latest = toasts[toasts.length - 1];
-  if (latest) live.textContent = latest.text;
+  const step = (label, run) => {
+    try {
+      run();
+    } catch (error) {
+      console.error("[ink] " + label, error);
+    }
+  };
+  step("render", () => {
+    setStripPage(stripPage);
+    stage.innerHTML = render(game.state, layout, toasts, mapRooms);
+    stage.dataset.screen = game.state.screen;
+  });
+  step("fitScene", fitScene);
+  step("fitBoard", fitBoard);
+  step("wireStrip", wireStrip);
+  step("applyRecolour", () => applyRecolour(stage));
+  step("fitVisibleIcons", () => fitVisibleIcons(stage));
+  step("settlePops", settlePops);
+  step("holdArrivals", holdArrivals);
+  step("paintOutlines", paintOutlines);
+  step("movePets", movePets);
+  step("armIdle", armIdle);
+  step("checkFillable", checkFillable);
+  step("armPieceOrder", armPieceOrder);
+  step("drawHammerTip", drawHammerTip);
+  step("armPhoto", armPhoto);
+  step("wireMap", wireMap);
+  step("paintHeld", paintHeld);
+  step("live", () => {
+    const latest = toasts[toasts.length - 1];
+    if (latest) live.textContent = latest.text;
+  });
 }
 
 const outlineCache = new Map();
@@ -1133,7 +1145,13 @@ function runNode(node) {
   audio.unlock();
   let arg;
   if (action === "set-style") arg = { id: node.dataset.id, index: Number(node.dataset.index) };
-  handle(game.perform(action, arg));
+  try {
+    handle(game.perform(action, arg));
+  } catch (error) {
+    // A tap must never be lost to a side step. Log it and redraw what the game state says.
+    console.error("[ink] " + action, error);
+    show();
+  }
 }
 
 stage.addEventListener("pointerdown", (event) => {

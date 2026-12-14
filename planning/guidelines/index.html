@@ -25,7 +25,7 @@
   h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
   h3 { font-size: 0.95rem; font-weight: 600; margin: 0 0 6px; }
   p { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 14px; }
-  ul { padding-left: 1.2rem; margin-bottom: 14px; }
+  ul, ol { padding-left: 1.2rem; margin-bottom: 14px; }
   li { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 4px; }
 </style>
 </head>
@@ -55,7 +55,7 @@
       <h3>Room Archetypes</h3>
       <p>Living Room, Kitchen, Office, Conservatory, Bedroom and Outdoor.</p>
       <h3>Level Completion</h3>
-      <p>A level is complete when roughly 65 to 75% of its pieces are built, counted by piece. Leftover pieces become callbacks.</p>
+      <p>A room finishes at 75 to 100% complete, counted by piece, varying through a zone to allow a few callbacks. Leftover pieces become callbacks. The tutorial room is 100%, with no callbacks.</p>
       <h3>Zone Completion</h3>
       <p>When every level in a zone reaches its threshold, the next zone unlocks.</p>
       <h3>100% Hook Zones</h3>
@@ -76,9 +76,24 @@
       <p>XP from stars is cumulative.</p>
       <h3>Map Flow</h3>
       <p>Stars, then fog, then hammers, then open.</p>
+      <h3>Map Sections (Draft)</h3>
+      <ul>
+        <li>Section edges use plain, fairly uniform terrain (grass, water, forest) as a landing strip. The next section overlaps it slightly, collage style, with a couple of trees to sell the seam.</li>
+        <li>Fog overhangs that edge strip a bit more, so big green areas are not seen.</li>
+        <li>Fog is per zone. A section can hold several zones, each with its own fog bank, and a locked section is fully fogged. Unlocking a zone clears its fog plus a good area around it.</li>
+      </ul>
     </section>
     <section>
       <h2>Room Building Guidelines</h2>
+      <h3>Room Design Order</h3>
+      <ol>
+        <li>List the room's items.</li>
+        <li>Paint a mock-up master of the finished room.</li>
+        <li>Plan how it will be cut, back to front (don't cut yet).</li>
+        <li>Map the unlock tree from the cut plan: its back-to-front layering sets the build order.</li>
+        <li>Pitch it to the user.</li>
+      </ol>
+      <p>Where the layering allows, tree order follows it. Showpieces sit late in their branch, even when they sit at the back.</p>
       <h3>Hammer Discs</h3>
       <p>A spot shows a hammer disc until its order is done, then the finished piece appears as one image. Tapping a disc opens the board.</p>
       <h3>Swaps</h3>
@@ -94,6 +109,8 @@
       <p>A zone's aesthetic is separate from the artwork style. The art style always matches the game's art style. All items in a room share one aesthetic, with no mixing, such as modern with cosy. Every room's art matches its zone type.</p>
       <h3>Room Background</h3>
       <p>No multi-wall rooms: one backdrop and one ground piece, with all furniture fitting around those two. Place permanent elements, such as a window, with future item placement in mind.</p>
+      <h3>Room Variety</h3>
+      <p>Rooms vary their curtains, colours and window views.</p>
       <h3>Items And Furniture</h3>
       <p>When choosing items for a room, check that they suit the room and fit together in the layout, with no clashes or crowding, before the final art is made. Also consider how those items will be made: whether existing chains suit them or new ones are needed.</p>
       <p>Items belong in the room, never floating. Where one piece sits on another, each step is a full swap image: rug, then rug with table, then rug with table and teapot. Wall pieces get depth cues, such as shadows and a slight overlap. Cosy, not cartoony, with everything settled into the room.</p>
@@ -106,7 +123,8 @@
       <h3>Scale</h3>
       <p>Size items realistically to each other and to the room. A floor lamp or sofa is not tiny, and a coffee table does not take up half the room.</p>
       <h3>Characters In The Art</h3>
-      <p>Ink, Muffin, both or neither can appear in a room, placed wherever it works naturally. Characters are painted into the finished piece or a swap image (e.g. Muffin on the Sofa with cushions), never added as separate art.</p>
+      <p>Mix Ink, Muffin, both or neither across rooms, placed wherever it works naturally. Each pet sits on a cuttable swap piece, painted into it (e.g. Muffin on the Sofa with cushions), never added as separate art.</p>
+      <p>Muffin is an adult golden retriever, never puppy-like. Pets blend with the room, with no bolder outline.</p>
       <h3>Art Brief</h3>
       <p>Name the piece and every swap state, the room background, the style reference, each piece's position, the characters, and the Guidelines to follow. The hammer disc marker art already exists, so it is not part of the brief.</p>
       <h3>Review Gate</h3>
@@ -129,7 +147,7 @@
       <h3>Colours</h3>
       <p>Colours should complement the game's style. Avoid loads of the same colour on the board. Some overlap is fine. Items must read well at tile size, so think about how much detail an item needs.</p>
       <h3>Suitability</h3>
-      <p>Items must suit both their chain and any orders they feed. A sofa needing fabric makes sense. A timber crate producing wood makes sense. A sofa needing a plant does not. A plant made from two paint pots does not.</p>
+      <p>Items must suit both their chain and any orders they feed. A piece's needs match what it visibly is or holds. A sofa needing fabric makes sense. A timber crate producing wood makes sense. A sofa needing a plant does not. A plant made from two paint pots does not.</p>
       <h3>Reusability</h3>
       <p>Chains that carry forward into later levels and zones are a good thing. It is also fine for some chains to be needed less, or not again. This is a consideration, not a hard rule.</p>
       <h3>New Chains Per Zone</h3>

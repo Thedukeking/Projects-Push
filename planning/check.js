@@ -87,10 +87,8 @@
       if (level.threshold && total) {
         var pct = (level.threshold / total) * 100;
         share = level.threshold + " of " + total + " (" + Math.round(pct) + "%)";
-        if (pct < 70) {
-          warn(level.area, title + " opens at " + share + ", below the usual 70 to 90%.");
-        } else if (pct > 90 && pct < 100) {
-          warn(level.area, title + " opens at " + share + ", between 90% and 100%.");
+        if (pct < 75) {
+          warn(level.area, title + " opens at " + share + ", below the 75 to 100% rule.");
         } else if (pct === 100) {
           notes.push("Opens at 100% of its pieces.");
         }

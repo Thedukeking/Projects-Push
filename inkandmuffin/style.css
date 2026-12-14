@@ -1713,7 +1713,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .photo-win { position: absolute; left: 37.1px; top: 47.6px; width: 260px; height: 288.4px; overflow: hidden; background: #e9dcc4; }
 .photo-scene { position: absolute; left: 0; top: -48.3px; width: 390px; height: 634px; transform: scale(0.6667); transform-origin: top left; }
 .photo-scene .scene-root { position: absolute; inset: 0; }
-.photo-white { position: absolute; inset: 0; background: #fbfaf6; animation-name: photo-develop; }
 .photo-frame { position: absolute; left: 0; top: 0; width: 320px; height: 422.6px; max-width: none; filter: drop-shadow(0 7px 6px rgba(62, 40, 22, 0.4)); }
 .photo-cap {
   position: absolute; left: 24px; right: 24px; top: 336px; height: 80px;
@@ -1731,7 +1730,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .photo-on .photo-fx .photo-flash.flash-skip { animation: flash-skip 930ms ease-out both; animation-delay: 0ms; }
 @keyframes flash-skip { from { opacity: var(--fo, 0); } to { opacity: 0; } }
 @keyframes photo-dim { 0% { opacity: 0; } 40.16% { opacity: 0; } 50% { opacity: 1; } 82.34% { opacity: 1; } 92.19% { opacity: 0; } 100% { opacity: 0; } }
-@keyframes photo-develop { 0% { opacity: 1; } 52.66% { opacity: 1; } 70.31% { opacity: 0; } 100% { opacity: 0; } }
 @keyframes photo-card {
   0% { transform: translateY(700px) rotate(calc(var(--tilt) * 1.8)); }
   40.16% { transform: translateY(700px) rotate(calc(var(--tilt) * 1.8)); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
@@ -1748,10 +1746,33 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .roomdock .dock-row { flex: none; width: var(--gridw, 385px); max-width: 100%; }
 .roomdock .dockbox { background: #f3e6cf; }
 
-/* Floorplan: the zone's art and fog fill the screen. Only the gear sits on top, with the zone's name on a ribbon. */
-.screen.floorplan { background: #6ea34a; overflow: hidden; }
-.fp-cover { position: absolute; left: 50%; top: 50%; width: max(100%, 390px); aspect-ratio: 390 / 844; transform: translate(-50%, -50%); }
-.fp-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+/* Floorplan: the zone's art sits centred on the room page cream, sized from its own shape. The room fog may drift past it onto the cream. */
+.screen.floorplan { background: #f3e6cf; overflow: hidden; }
+.fp-slot { position: absolute; left: 0; right: 0; top: 118px; bottom: 92px; z-index: 1; container-type: size; display: flex; align-items: center; justify-content: center; }
+.fp-art { position: relative; flex: none; width: min(100cqw, calc(100cqh * var(--arn, 0.725))); aspect-ratio: var(--ar, 780 / 1076); }
+.fp-art .fp-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.fp-fog { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; z-index: 2; }
+
+/* Town map: the painting drags under a fixed level bar, gear and Menu button. Its edge fog moves with it. */
+.screen.town-map { background: #f1ecdc; overflow: hidden; }
+.tm-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; z-index: 1; }
+.tm-view.held { cursor: grabbing; }
+.tm-space { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.tm-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.tm-edge { z-index: 2; }
+.tm-disc { position: absolute; z-index: 3; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); }
+.tm-disc img { width: 44px; height: 44px; display: block; }
+.tm-disc b {
+  position: absolute; left: 50%; top: 46px; transform: translateX(-50%); white-space: nowrap;
+  font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 13px; line-height: 1; letter-spacing: 0.2px; color: #fffaf3;
+  text-shadow: 0 1px 0 #2b2118, 1px 0 0 #2b2118, -1px 0 0 #2b2118, 0 -1px 0 #2b2118, 0 2px 2px rgba(43, 33, 24, 0.35);
+}
+.tm-top { position: absolute; left: 0; right: 0; top: 0; z-index: 6; pointer-events: none; }
+.tm-top .top { background: none; }
+.tm-top .top-left { flex: none; width: 200px; }
+.tm-top .level-hold { width: 100%; }
+.tm-top .top button, .tm-top .top .level-hold { pointer-events: auto; }
+.tm-dock { z-index: 7; }
 .fp-disc { position: absolute; width: 11.2821%; aspect-ratio: 1; height: auto; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
 .fp-disc img { width: 100%; height: 100%; display: block; }
 .fp-banner { position: absolute; left: 50%; margin-left: -142px; top: 50px; width: 284px; height: 63px; z-index: 5; pointer-events: none; }
@@ -1765,8 +1786,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .fp-top { position: absolute; left: 0; right: 0; top: 0; z-index: 6; }
 .fp-top .top { background: none; }
 
-/* Town map: Coming Soon, with a Back button under it. */
-.town-back { flex: none; display: flex; justify-content: center; padding: 0 24px 48px; }
 
 /* Back buttons in the bottom rows: the Town Map Back plate, filling its cell and centred in the row. */
 /* Board bottom row Back: the same box as the Map and Recipes buttons, with a white face and the label centred. */

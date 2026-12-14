@@ -3,7 +3,7 @@ import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
   SETTINGS, builtCount, chainName, fitLabels, fmt, itemNeeds, rewardById, slotFits, chainArt, chainOpen, genName } from "./settings.js";
 import {
-  countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, tutorialView, unlocked, weekCountdown,
+  countdownText, discKind, jarIndex, lockText, paintOpen, previewRewardId, unlocked, weekCountdown,
 } from "./state.js";
 
 const TICK = `<i class="tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>`;
@@ -151,7 +151,7 @@ function layeredScene(state, interactive) {
     const kind = discKind(state, item.id);
     if (kind === "none" || kind === "style") return "";
     const at = LR_DISC[item.id] || { x: 195, y: 317 };
-    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" data-hl="disc-${item.id}" aria-label="${item.name}">${artImg(Assets.hammer, "")}</button>`;
+    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" aria-label="${item.name}">${artImg(Assets.hammer, "")}</button>`;
   }).join("") : "";
   return `<div class="scene-root">${parts.join("")}${discs}</div>`;
 }
@@ -209,7 +209,7 @@ function askIcon(state, ask, longest = 0.7) {
 
 function payBits(order, which = "main") {
   const bits = [];
-  if (which === "main" && !order.tutorial) bits.push(`<span class="pay xp">${img(Assets.level, "XP")}<span class="num">${fmt(SETTINGS.level.order)}</span></span>`);
+  if (which === "main") bits.push(`<span class="pay xp">${img(Assets.level, "XP")}<span class="num">${fmt(SETTINGS.level.order)}</span></span>`);
   if (order.paws) bits.push(`<span class="pay">${img(Assets.pawBag, "Paws")}<span class="num">${fmt(order.paws)}</span></span>`);
   if (order.coins) bits.push(`<span class="pay">${img(Assets.coin, "Coins")}<span class="num">${fmt(order.coins)}</span></span>`);
   if (order.giftTier) bits.push(`<span class="pay">${img(Assets.giftAt(order.giftTier), "Gift")}</span>`);
@@ -230,7 +230,7 @@ function orderCard(state, index, which = "main") {
   const left = order.until ? Math.max(0, Math.ceil((order.until - Date.now()) / 1000)) : 0;
   const clock = order.until ? `<span class="order-timer${left < 60 ? " soon" : ""}" data-until="${order.until}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>` : "";
   const spark = order.basketUp ? " spark" : "";
-  return `<button class="order asks-${order.items.length}${spark}" data-drop="order:${index}" data-act="${act}" data-hl="order-${index}" aria-label="Order for the ${name}">
+  return `<button class="order asks-${order.items.length}${spark}" data-drop="order:${index}" data-act="${act}" data-slot="${index}" aria-label="Order for the ${name}">
     <span class="name-row"><span class="piece-name">${name}</span></span>${clock}
     <span class="asks">${asks}</span>
     <span class="pays">${payBits(order, which)}</span>
@@ -257,7 +257,7 @@ function cellHtml(cell, index, open, which) {
   const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
   const key = wild ? "boost_wild" : chainArt(cell.chain, cell.tier);
   const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
-  return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-hl="pair-${cell.chain}-${cell.tier}">
+  return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}">
     ${fittedIcon(src, label, key)}
   </div>`;
 }
@@ -271,7 +271,7 @@ function giftLongest(tier) {
 function cellFace(cell, index, which) {
   if (cell.kind === "basket") {
     const name = genName(cell.chain, cell.level || 1);
-    return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}" data-hl="basket-${cell.chain}">
+    return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">
       ${img(Assets.basket(cell.chain, cell.level || 1), name)}
       <span class="paw-badge">${img(Assets.paw, "")}</span>
     </div>`;
@@ -293,6 +293,12 @@ function cellFace(cell, index, which) {
   return "";
 }
 
+// While the recycle question is open, the item being asked about is hidden from its spot.
+function onBin(state, area, index) {
+  const modal = state.modal;
+  return modal && modal.type === "recycle" && modal.from.area === area && modal.from.index === index ? " binning" : "";
+}
+
 function gridHtml(state, which) {
   const play = which === "daily" || which === "daybuild";
   const daily = play;
@@ -312,7 +318,7 @@ function gridHtml(state, which) {
       continue;
     }
     if (cell.kind) {
-      html += cellFace(cell, i, which);
+      html += cellFace(cell, i, which).replace('class="cell', `class="cell${onBin(state, "cell", i)}`);
       continue;
     }
     const wild = cell.chain === "wild";
@@ -331,11 +337,7 @@ function gridHtml(state, which) {
     const dust = iconFit("dust_bunny", 0.85);
     const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
-    const hint = !daily && state.hintIndex === i;
-    const dragLesson = !daily && state.tutorDrag === i;
-    const glow = !daily && Array.isArray(state.glow) ? state.glow.find((row) => row.index === i) : null;
-    const mark = glow ? glow.hl : hint ? "store-piece" : dragLesson ? "free-web" : cell.cobweb ? "web" : `pair-${cell.chain}-${cell.tier}`;
-    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${hint || dragLesson ? " hint" : ""}"${burst} data-drop="cell:${i}"${drag} data-hl="${mark}">${web}</div>`;
+    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${onBin(state, "cell", i)}"${burst} data-drop="cell:${i}"${drag}>${web}</div>`;
   }
   return html;
 }
@@ -359,13 +361,12 @@ function pieceOrderBody(state) {
     const badge = row.count > 1 ? `<span class="need-count num">×${row.count}</span>` : "";
     return `<div class="need-tile"><div class="need-icon">${boundsIcon(Assets.chain(row.chain, row.tier), name, 1)}${badge}</div><span class="need-name">${name}</span></div>`;
   }).join("");
-  const pulse = tutorialView(state) ? " tutor-pulse" : "";
   return `<div class="card piece-order" data-act="stop">
     <span class="piece-kicker">New Order</span>
     <h2>${item.name}</h2>
     <div class="need-grid need-${groups.length}">${tiles}</div>
     <p class="small">Fill this order to build it.</p>
-    <button class="plate green lg${pulse}" data-act="piece-order-go" data-hl="piece-go"><span class="btn-label">Let's Go</span></button>
+    <button class="plate green lg" data-act="piece-order-go"><span class="btn-label">Let's Go</span></button>
   </div>`;
 }
 
@@ -380,16 +381,9 @@ function builtBody(state) {
   </div>`;
 }
 
-function scrimAct(state) {
-  const tut = tutorialView(state);
-  if (tut && tut.lit) return "stop";
-  return "dismiss";
-}
-
 function modalHtml(state) {
   const modal = state.modal;
   if (!modal) return "";
-  const scrim = scrimAct(state);
   if (modal.type === "piece-order") return `<div class="scrim piece-scrim" data-act="stop">${pieceOrderBody(state)}</div>`;
   if (modal.type === "built") return `<div class="scrim" data-act="stop">${builtBody(state)}</div>`;
   if (modal.type === "chain") return `<div class="scrim" data-act="dismiss">${chainBody(state)}</div>`;
@@ -397,11 +391,11 @@ function modalHtml(state) {
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
   if (modal.type === "treat") return `<div class="scrim">${treatBody()}</div>`;
   if (modal.type === "celebrate") return `<div class="scrim" data-act="dismiss">${celebrateBody(state, modal)}</div>`;
-  if (modal.type === "spend") return `<div class="scrim" data-act="${scrim}">${spendBody(state)}</div>`;
+  if (modal.type === "spend") return `<div class="scrim" data-act="dismiss">${spendBody(state)}</div>`;
   if (modal.type === "order") return `<div class="scrim" data-act="dismiss">${orderBody(state)}</div>`;
   if (modal.type === "storage") return `<div class="scrim" data-act="dismiss">${storageBody(state)}</div>`;
   if (modal.type === "need-boost") return `<div class="scrim" data-act="dismiss">${needBoostBody(modal)}</div>`;
-  if (modal.type === "rewards") return `<div class="scrim" data-act="${scrim}">${rewardsBody(state)}</div>`;
+  if (modal.type === "rewards") return `<div class="scrim" data-act="dismiss">${rewardsBody(state)}</div>`;
   if (modal.type === "day-rewards") return dayRewardBody(state);
   if (modal.type === "pick-reward") return pickRewardBody(state);
   if (modal.type === "pick-confirm") return `<div class="scrim" data-act="stop">${pickConfirmBody(state)}</div>`;
@@ -410,6 +404,7 @@ function modalHtml(state) {
   if (modal.type === "boards") return `<div class="scrim" data-act="dismiss">${boardsBody(state)}</div>`;
   if (modal.type === "starter") return `<div class="scrim" data-act="stop">${starterBody()}</div>`;
   if (modal.type === "item") return `<div class="scrim" data-act="dismiss">${itemBody(modal)}</div>`;
+  if (modal.type === "recycle") return `<div class="scrim recycle-scrim${Date.now() - (modal.at || 0) < 700 ? " late" : ""}" data-act="dismiss">${recycleBody(modal)}</div>`;
   if (modal.type === "confirm") {
     return `<div class="scrim" data-act="dismiss"><div class="card" data-act="stop">
       <h2>${modal.title}</h2>
@@ -425,6 +420,28 @@ function modalHtml(state) {
   </div></div>`;
 }
 
+function recycleBody(modal) {
+  if (modal.locked) {
+    return `<div class="card" data-act="stop">
+    <h2>Recycling Doesn't Want This</h2>
+    <button class="plate green lg" data-act="dismiss"><span class="btn-label">Got It</span></button>
+  </div>`;
+  }
+  const gain = modal.gain || { paws: 0, coins: 0 };
+  const bits = [];
+  if (gain.paws) bits.push(`${img(Assets.paw, "Paws")}<span class="num">${fmt(gain.paws)}</span>`);
+  if (gain.coins) bits.push(`${img(Assets.coin, "Coins")}<span class="num">${fmt(gain.coins)}</span>`);
+  const line = bits.length
+    ? `<p class="recycle-line">Recycle ${modal.name} For</p><p class="costline">${bits.join("")}</p>`
+    : `<p class="recycle-line">Recycle ${modal.name}</p>`;
+  return `<div class="card" data-act="stop">
+    <h2>Are You Sure?</h2>
+    ${line}
+    <button class="plate green lg" data-act="recycle-yes"><span class="btn-label">Recycle</span></button>
+    <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Cancel</span></button>
+  </div>`;
+}
+
 function spendBody(state) {
   const modal = state.modal;
   let title = modal.title || "Spend this?";
@@ -436,7 +453,7 @@ function spendBody(state) {
   return `<div class="card" data-act="stop">
     <h2>${title}</h2>
     ${icons}
-    <button class="plate green lg${tutorialView(state)?.act === "spend-yes" ? " tutor-pulse" : ""}" data-act="spend-yes" data-hl="spend-yes"><span class="btn-label">Yes</span></button>
+    <button class="plate green lg" data-act="spend-yes"><span class="btn-label">Yes</span></button>
     <button class="plate cream lg" data-act="dismiss"><span class="btn-label">No</span></button>
   </div>`;
 }
@@ -494,7 +511,7 @@ function chainBody(state) {
   const blocks = ids.map((id) => {
     const chain = SETTINGS.chains[id];
     if (id === "bluepaint" && !paintOpen(state)) {
-      return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Brush Set is still shut.</p></section>`;
+      return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Blue Paint Bucket is still shut.</p></section>`;
     }
     const icons = chain.names.map((name, index) => {
       const tier = index + 1;
@@ -559,28 +576,10 @@ function celebrateBody(state, modal) {
   </div>`;
 }
 
-function tutorHtml(state) {
-  if (state.screen === "settings") return "";
-  const tut = tutorialView(state);
-  if (!tut || tut.gift) return "";
-  if (tut.id === "admire1b" || tut.id === "admire2b") return "";
-  const paras = tut.say.split("\n").filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
-  const btn = tut.btn ? `<button class="plate green lg" data-act="${tut.act}" data-hl="tutor-next"><span class="btn-label">${tut.btn}</span></button>` : "";
-  const sit = tut.id === "sofa-self" ? " sit" : "";
-  return `<div class="tutor-bubble${sit}">${paras}${btn}</div>`;
-}
-
-function admireBar(state) {
-  if (!state.admire || state.screen !== "room") return "";
-  const tut = tutorialView(state);
-  const guided = tut && (tut.id === "admire1b" || tut.id === "admire2b");
-  const note = guided ? `<p class="admire-note">${tut.say}</p>` : "";
-  const lit = guided ? " lit" : "";
-  return `<div class="admire-bar">${note}<button class="admire-x${lit}" data-act="admire-close" data-hl="admire-x" aria-label="Close"><span>X</span></button></div>`;
-}
-
 function toastHtml(toasts) {
-  return `<div class="toasts">${toasts.map((toast) => `<div class="toast">${toast.text}</div>`).join("")}</div>`;
+  const row = (list) => list.map((toast) => `<div class="toast">${toast.text}</div>`).join("");
+  // A middle toast sits a little below the middle of the screen so it is easy to see.
+  return `<div class="toasts">${row(toasts.filter((toast) => !toast.mid))}</div><div class="toasts mid">${row(toasts.filter((toast) => toast.mid))}</div>`;
 }
 
 function home(state) {
@@ -592,7 +591,7 @@ function home(state) {
       <i class="blink dog-a"></i><i class="blink dog-b"></i>
     </div></div>
     <div class="jar-stand${state.jar > 0 ? " ready" : ""}">
-      <button class="jar" data-act="pour" data-hl="paw-jar" aria-label="Paw jar, ${fmt(state.jar)} paws">
+      <button class="jar" data-act="pour" aria-label="Paw jar, ${fmt(state.jar)} paws">
         ${img(Assets.jar(jarIndex(state.jar)), "Paw jar", 'data-bind="jarimg"')}
       </button>
       <span class="jar-pill"><span class="num" data-bind="jarcount">${fmt(state.jar)}</span></span>
@@ -600,29 +599,12 @@ function home(state) {
     <div class="home-dock">
       <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
       <div class="home-grid">
-        ${SETTINGS.weeklyEnabled ? `<button class="homecard daily" data-act="go:daily" data-hl="menu-weekly">${img(Assets.iconDaily, "")}<b>Weekly Challenge</b></button>` : ""}
-        ${SETTINGS.dailyEnabled ? `<button class="homecard daybuild" data-act="go:daybuild" data-hl="menu-daily">${img(Assets.iconDailyBuild, "")}<b>Daily Build</b></button>` : ""}
+        ${SETTINGS.weeklyEnabled ? `<button class="homecard daily" data-act="go:daily">${img(Assets.iconDaily, "")}<b>Weekly Challenge</b></button>` : ""}
+        ${SETTINGS.dailyEnabled ? `<button class="homecard daybuild" data-act="go:daybuild">${img(Assets.iconDailyBuild, "")}<b>Daily Build</b></button>` : ""}
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
         <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
     </div>
-  </div>`;
-}
-
-function intro(state, layout) {
-  const step = state.introStep || 0;
-  const dots = [0, 1, 2, 3, 4].map((i) => `<i class="${i === step ? "on" : ""}"></i>`).join("");
-  let body = "";
-  if (step === 0) body = `<div class="intro-art wave">${img(Assets.classic("ink"), "Ink")}</div><h1>This is Ink.</h1>`;
-  else if (step === 1) body = `<div class="intro-art wag">${img(Assets.classic("muffin"), "Muffin")}</div><h1>And this is Muffin.</h1>`;
-  else if (step === 2) body = `<div class="bungalow-art" aria-hidden="true"><div class="roof"></div><div class="house"><div class="win"></div><div class="door"></div></div><div class="path"></div></div><h1>And this is their new house...</h1>`;
-  else if (step === 3) body = `<div class="mini-hold"><div class="scene">${sceneHtml(state, false)}</div></div><h1>A clean shell, ready to build.</h1>`;
-  else body = `<div class="intro-pair">${img(Assets.classic("ink"), "Ink")}${img(Assets.classic("muffin"), "Muffin")}</div><h1>Let's build it together!</h1>`;
-  return `<div class="screen intro" data-act="intro-next">
-    <div class="intro-bar">${iconBtn(Assets.iconHome, "Home", "go:home")}${iconBtn(Assets.iconCog, "Settings", "go:settings")}</div>
-    ${body}
-    <p class="small tap">Tap to continue</p>
-    <div class="dots">${dots}</div>
   </div>`;
 }
 
@@ -635,10 +617,10 @@ function room(state, layout) {
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
       <p class="small">Pieces Built: ${done} of ${total}</p>
     </div>
-    <div class="scene-fit" data-hl="room-space"><div class="scene-frame"><div class="scene">${sceneHtml(state, true)}</div></div></div>
+    <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, true)}</div></div></div>
     <footer class="dock">
-      <button class="plate cream dockbtn mapbtn" data-act="go:home" data-hl="main-menu" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
-      <button class="plate green boardgo" data-act="go:board" data-hl="go-board"><span class="btn-label">Go To Board</span></button>
+      <button class="plate cream dockbtn mapbtn" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
+      <button class="plate green boardgo" data-act="go:board"><span class="btn-label">Go To Board</span></button>
       <span class="dockbtn dock-spacer" aria-hidden="true"></span>
     </footer>
   </div>`;
@@ -652,7 +634,7 @@ function snowHtml(on) {
 function levelPill(state) {
   const need = SETTINGS.level.base + Math.max(0, (state.level || 1) - 1) * SETTINGS.level.step;
   const pct = Math.max(0, Math.min(100, ((state.xp || 0) / need) * 100));
-  return `<span class="level-hold" data-hl="level-badge"><span class="level-badge">${img(Assets.level, "Level")}<b>${state.level || 1}</b></span><i class="xpbar" aria-hidden="true"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
+  return `<span class="level-hold"><span class="level-badge">${img(Assets.level, "Level")}<b>${state.level || 1}</b></span><i class="xpbar" aria-hidden="true"><i style="width:${pct.toFixed(0)}%"></i></i></span>`;
 }
 
 function ordersFor(state, which) {
@@ -691,23 +673,29 @@ function dockBox(icon, label, attrs) {
 }
 
 function storageBox(state) {
-  const slots = state.storage.map((cell, i) => `<div class="slot" data-drop="store:${i}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier)) : ""}</div>`).join("");
-  return `<button class="dockbox storebox" data-drop="storage" data-act="storage-open" data-hl="storage" aria-label="Storage"><div class="slots">${slots}</div><b>Storage</b></button>`;
+  const slots = state.storage.map((cell, i) => `<div class="slot${onBin(state, "store", i)}" data-drop="store:${i}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier)) : ""}</div>`).join("");
+  return `<button class="dockbox storebox" data-drop="storage" data-act="storage-open" aria-label="Storage"><div class="slots">${slots}</div><b>Storage</b></button>`;
+}
+
+// The bin wiggles for a moment when something is dropped on it.
+function binWiggle(state) {
+  const modal = state.modal;
+  return modal && modal.type === "recycle" && Date.now() - (modal.at || 0) < 700 ? " wiggle" : "";
 }
 
 function boardDock(state, which) {
   const middle = which === "daybuild"
-    ? dockBox(Assets.giftClosed, "Rewards", 'data-act="open-day-rewards" data-hl="day-rewards"')
+    ? dockBox(Assets.giftClosed, "Rewards", 'data-act="open-day-rewards"')
     : which === "daily"
-      ? dockBox(Assets.giftClosed, "Rewards", 'data-act="open-rewards" data-hl="rewards"')
+      ? dockBox(Assets.giftClosed, "Rewards", 'data-act="open-rewards"')
       : dockBox(Assets.iconMap, "Map", 'data-act="go:house"');
   return `<div class="boarddock">
       <div class="dock-row two">
-        <div class="dockbox recyclebox" data-drop="recycle" data-hl="recycle" aria-label="Recycle">${img(Assets.recycleBin, "", 'class="dock-ic"')}<b>Recycle</b></div>
+        <div class="dockbox recyclebox${binWiggle(state)}" data-drop="recycle" aria-label="Recycle">${img(Assets.recycleBin, "", 'class="dock-ic"')}<b>Recycle</b></div>
         ${storageBox(state)}
       </div>
       <div class="dock-row three">
-        ${dockBox(Assets.roomHouse, "Room", 'data-act="go:room" data-hl="back-room"')}
+        ${dockBox(Assets.roomHouse, "Room", 'data-act="go:room"')}
         ${middle}
         ${dockBox(Assets.recipeBook, "Recipes", 'data-act="chain"')}
       </div>
@@ -720,7 +708,7 @@ function currencies(state, extra = "") {
 
 function board(state) {
   return `<div class="screen board">
-    ${topBar("", currencies(state, 'data-hl="paw-pill"'), levelPill(state))}
+    ${topBar("", currencies(state), levelPill(state))}
     ${topRow(state, "main")}
     <div class="boardwrap">${snowHtml(false)}<div class="grid">${gridHtml(state, "main")}</div></div>
     ${boardDock(state, "main")}
@@ -729,14 +717,14 @@ function board(state) {
 
 function basketBtn(id, name, open) {
   if (!open) {
-    return `<button class="basket shut" data-act="basket:${id}" data-hl="basket-${id}">${img(Assets.basket(id), name)}<b>${name}</b><span class="small">Locked</span></button>`;
+    return `<button class="basket shut" data-act="basket:${id}">${img(Assets.basket(id), name)}<b>${name}</b><span class="small">Locked</span></button>`;
   }
-  return `<button class="basket" data-act="basket:${id}" data-hl="basket-${id}">${img(Assets.basket(id), name)}<b>${name}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>`;
+  return `<button class="basket" data-act="basket:${id}">${img(Assets.basket(id), name)}<b>${name}</b><span class="cost">${img(Assets.paw, "")}<span class="num">-1</span></span></button>`;
 }
 
 function boostBtn(state, id, name, sub) {
   const count = state.boosts[id] || 0;
-  return `<button class="boost" data-act="use:${id}" data-hl="boost-${id}"><i class="count ${count ? "on" : "zero"}">${count}</i>${img(Assets.boost(id), name)}<b>${name}</b><span class="small">${sub}</span></button>`;
+  return `<button class="boost" data-act="use:${id}"><i class="count ${count ? "on" : "zero"}">${count}</i>${img(Assets.boost(id), name)}<b>${name}</b><span class="small">${sub}</span></button>`;
 }
 
 function shop(state) {
@@ -824,7 +812,7 @@ function wallsPanel(state) {
 }
 
 function shopCard(id, name, sub, price, note) {
-  return `<div class="shopcard" data-hl="boost-${id}">
+  return `<div class="shopcard">
     ${img(Assets.boost(id), name)}
     <b>${name}</b>
     <span class="small">${sub}</span>
@@ -892,7 +880,7 @@ function rewardsBody(state) {
       <div class="meter-points">${points}</div>
       <p class="meter-count">${done} of ${goal}</p>
     </div>
-    <p class="week-timer" data-hl="week-timer">${img(Assets.iconClock, "")}<span>Weekly Timer ${weekCountdown()}</span></p>
+    <p class="week-timer">${img(Assets.iconClock, "")}<span>Weekly Timer ${weekCountdown()}</span></p>
     <button class="prize" data-act="item:${reward.id}" aria-label="${reward.name}">
       ${img(reward.icon, reward.name)}
       <b>${reward.name}</b>
@@ -936,7 +924,7 @@ function pickGrid(state, mode) {
 function pickPanel(state, mode) {
   const title = mode === "pick" ? "Pick Your Reward" : "Rewards";
   const close = mode === "pick" ? "dismiss" : "dismiss";
-  const timer = mode === "browse" ? `<p class="week-timer" data-hl="day-timer">${img(Assets.iconClock, "")}<span>New orders in ${countdownText()}</span></p>` : "";
+  const timer = mode === "browse" ? `<p class="week-timer">${img(Assets.iconClock, "")}<span>New orders in ${countdownText()}</span></p>` : "";
   return `<div class="pick-panel" data-act="stop">
     <div class="pick-bar"><h2>${title}</h2><button class="pick-x" data-act="${close}">Close</button></div>
     ${timer}
@@ -1102,7 +1090,6 @@ export function render(state, layout, toasts = [], mapRooms = null) {
   let screen = "";
   if (state.screen === "room") screen = room(state, layout);
   else if (state.screen === "board") screen = board(state);
-  else if (state.screen === "intro") screen = intro(state, layout);
   else if (state.screen === "home") screen = home(state);
   else if (state.screen === "shop") screen = shop(state);
   else if (state.screen === "daily") screen = daily(state);
@@ -1110,7 +1097,7 @@ export function render(state, layout, toasts = [], mapRooms = null) {
   else if (state.screen === "house") screen = house(state, mapRooms);
   else if (state.screen === "settings") screen = settings(state);
   else screen = home(state);
-  return `${screen}${modalHtml(state)}${tutorHtml(state)}${toastHtml(toasts)}`;
+  return `${screen}${modalHtml(state)}${toastHtml(toasts)}`;
 }
 
 export function applyRecolour(root) {

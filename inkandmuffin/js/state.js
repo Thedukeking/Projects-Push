@@ -1,12 +1,13 @@
 import {
-  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
+  SETTINGS, baseCount, builtCount, chainMax, chainName, itemNeeds, fmt, genName, itemById, rewardById, roomItems, slotFits, yesterday, ymd,
 } from "./settings.js";
 import {
-  migrateCell, migrateDiscovered, shiftTier, ensureBaskets, convertCovers, rollBigGiftTier,
-  samePlay, playMerge, rollDrop, maybeBubble, bumpXp, seedLevel, expireTimed,
-  layBoard, nearestEmpty, migrateChains } from "./boardplay.js";
+  ensureBaskets, rollBigGiftTier,
+  samePlay, playMerge, rollDrop, maybeBubble, bumpXp, expireTimed,
+  layBoard, nearestEmpty } from "./boardplay.js";
 
 const KEY = "inkandmuffin.merge.v4";
+const SAVE_VERSION = 5;
 
 function money(n) {
   const value = Math.floor(Number(n));
@@ -33,44 +34,8 @@ function takeCoins(state, price) {
   return true;
 }
 
-const STEPS = [
-  { id: "intro", screen: "room", say: "This is your Living Room. It's a little plain right now, so let's brighten it up!", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
-  { id: "sofa-tap", item: "sofa", screen: "room", say: "Let's start with a sofa! Tap the hammer on the Sofa.", hl: "disc-sofa", expect: "open:sofa" },
-  { id: "sofa-order", item: "sofa", screen: "board", say: "This is what the Sofa needs. Tap Let's Go to add it to your orders.", hl: "piece-go", expect: "piece-order-go", lit: true },
-  { id: "board-intro", screen: "board", say: "This is the play board. The Sofa order is up top.", hl: "order-0", btn: "Next", expect: "tutor-next" },
-  { id: "basket1", screen: "board", say: "Tap the Yarn Basket. One paw drops a piece.", hl: "basket-yarn", expect: "basket-tap" },
-  { id: "paws", screen: "board", say: "Paws pay for pieces.", hl: "paw-pill", btn: "Next", expect: "tutor-next" },
-  { id: "basket2", screen: "board", say: "Tap the Yarn Basket again.", hl: "basket-yarn", expect: "basket-tap" },
-  { id: "merge-tip", screen: "board", say: "Drag two matching pieces together to make a bigger one.", hl: "tutor-next", btn: "Next", expect: "tutor-next" },
-  { id: "free-web", screen: "board", say: "Drag this Yarn Tuft onto the Dust Bunny. That removes the Dust Bunny!", hls: ["tuft-web", "tuft-loose"], expect: "web" },
-  { id: "store", screen: "board", say: "This is your Storage! Drag a piece into it to save for later.", hls: ["storage", "store-piece"], expect: "store" },
-  { id: "recycle", screen: "board", say: "Recycle clears a spare. Drag a piece onto it.", hls: ["recycle", "recycle-piece"], expect: "recycle" },
-  { id: "free", screen: "board", say: "Fill the Sofa order to build it. The house is yours!", hl: "tutor-next", btn: "Let's Go", expect: "tutorial-done" },
-];
-
-const SHOP = [
-  { say: "This is the Shop. Spend coins on Boosts.", hl: "tab-boosts", btn: "Next", expect: "shop-next" },
-  { say: `A Paw Pack is ${fmt(SETTINGS.shop.pawPack.coins)} coins. Buy one, or skip it for now.`, hl: "boost-pawpack", btn: "Skip", expect: "shop-skip" },
-  { say: "Furniture and Walls hold the styles. They are a small treat.", hl: "tab-furniture", btn: "Got It", expect: "shop-done" },
-];
-
-const DAYSTEPS = [
-  { id: "day-intro", say: "This is the Daily Build. Three chains today, and a reward when both orders are done.", hl: "", btn: "Next", expect: "day-next" },
-  { id: "day-orders", say: "Each pet wants three pieces. Finish both orders to pick your reward.", hl: "", btn: "Next", expect: "day-next" },
-  { id: "day-open", say: "Tap Rewards to browse the prizes.", hl: "day-rewards", expect: "open-day-rewards" },
-  { id: "day-timer", say: "Come back tomorrow for new orders.", hl: "day-timer", btn: "Next", expect: "day-next" },
-];
-
-const WEEKLY = [
-  { id: "week-intro", say: "This is the Weekly Challenge. Earn rare and exclusive rewards here.", hl: "", btn: "Next", expect: "weekly-next" },
-  { id: "week-orders", say: "Orders reset each day. Complete them to build your Weekly Streak.", hl: "", btn: "Next", expect: "weekly-next" },
-  { id: "week-rewards", say: "Tap Rewards to see your progress.", hl: "rewards", expect: "open-rewards" },
-  { id: "week-timer", say: "This is the Weekly Timer. Reach the prize before it runs out.", hl: "week-timer", btn: "Next", expect: "weekly-next" },
-];
-
 function ok() { return { ok: true, blocked: false }; }
 function fail() { return { ok: false, blocked: false }; }
-function block() { return { ok: false, blocked: true }; }
 
 function blankStages() {
   const stages = {};
@@ -127,13 +92,6 @@ function boxLootMap() {
 }
 
 function starterBoard() {
-  if (SETTINGS.tutorial.enabled) {
-    const board = Array(SETTINGS.board.cols * SETTINGS.board.rows).fill(null);
-    for (const web of SETTINGS.board.webs) {
-      if (web.index < board.length) board[web.index] = { chain: web.chain, tier: web.tier, cobweb: true };
-    }
-    return board;
-  }
   return layBoard("main");
 }
 
@@ -152,8 +110,7 @@ function freshDaily(now = Date.now()) {
 
 export function freshState() {
   return {
-    v: 4,
-    roomV: 3,
+    v: SAVE_VERSION,
     paws: SETTINGS.paw.cap,
     jar: 0,
     hammers: 0,
@@ -170,8 +127,6 @@ export function freshState() {
     chosen: {},
     ownedStyles: {},
     styleNew: false,
-    admire: false,
-    hintIndex: null,
     unlockedRooms: ["living"],
     furnTab: "decor",
     board: starterBoard(),
@@ -181,9 +136,8 @@ export function freshState() {
     orders: [],
     wave: [],
     daily: freshDaily(),
-    seen: { room: !SETTINGS.tutorial.enabled, board: !SETTINGS.tutorial.enabled, house: !SETTINGS.tutorial.enabled, dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false, weeklyIntro: false },
+    seen: { dailyDay: "", paint: false, finish: false, styleTip: false, starterGift: false },
     told: {},
-    tutorial: { step: 0, done: !SETTINGS.tutorial.enabled, script: 10 },
     level: 1,
     xp: 0,
     boardSkin: "classic",
@@ -191,12 +145,6 @@ export function freshState() {
     shifted: 11,
     foundBaskets: ["yarn"],
     styleMode: false,
-    tutorDrag: null,
-    shopTut: 0,
-    weeklyTut: 0,
-    starterArmed: false,
-    introDone: !SETTINGS.tutorial.enabled,
-    introStep: 0,
     finished: false,
     sound: true,
     music: true,
@@ -216,36 +164,14 @@ export function freshState() {
   };
 }
 
-// Blanket covers were removed. Any left in an old save turn into dust bunnies.
-function clearCovers(state) {
-  const main = [...new Set(["yarn", "buttons", ...ownedChains(state)])];
-  convertCovers(state.board, main);
-  if (state.daily) convertCovers(state.daily.board, SETTINGS.daily.chains);
-  if (state.daybuild) convertCovers(state.daybuild.board, SETTINGS.daily.chains);
-}
-
 function sanitize(raw) {
   const base = freshState();
-  if (!raw || raw.v !== 4 || !raw.stages) return base;
+  // This is a test build. A save from an older build is not carried over; the game starts fresh.
+  if (!raw || raw.v !== SAVE_VERSION || !raw.stages) return base;
   const state = { ...base, ...raw };
-  // The Paw Jar lesson is gone. A save taken part way through it just carries on.
-  delete state.pawJarStep;
-  delete state.pawJarReturn;
-  if (state.modal && state.modal.type === "pawjar") state.modal = null;
+  // A recycle question never survives a reload.
+  if (state.modal && state.modal.type === "recycle") state.modal = null;
   state.stages = { ...base.stages, ...raw.stages };
-  // The Living Room was rebuilt with new pieces. Older saves start the room again.
-  // Build steps were taken out: a piece is either built or not. Old part-built pieces start again.
-  if (raw.roomV !== 3) {
-    if (raw.roomV !== 2) {
-      state.stages = blankStages();
-      state.chosen = {};
-    }
-    for (const id of Object.keys(state.stages)) {
-      if (state.stages[id] != null && state.stages[id] < 3) state.stages[id] = null;
-    }
-    state.orders = (Array.isArray(raw.orders) ? raw.orders : []).filter((order) => order && order.room);
-    state.roomV = 3;
-  }
   // Orders only reach the board from a hammer tap.
   state.wave = [];
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
@@ -258,15 +184,13 @@ function sanitize(raw) {
   if (state.shopTab === "boosts") state.shopTab = "furniture";
   state.discovered = { ...base.discovered, ...raw.discovered };
   state.seen = { ...base.seen, ...raw.seen };
-  delete state.seen.pawJarTut;
   state.told = raw.told || {};
   state.excitedUntil = raw.excitedUntil || { ink: 0, muffin: 0 };
   state.boxes = SETTINGS.board.boxesEnabled && Array.isArray(raw.boxes) ? raw.boxes.slice() : [];
-  state.admire = false;
   state.cast = validCast(raw.cast) ? raw.cast.map((spot) => ({ id: spot.id, mirror: !!spot.mirror })) : base.cast.map((spot) => ({ ...spot }));
   state.pending = null;
   state.owned = Array.isArray(raw.owned) ? raw.owned : [];
-  state.queue = Array.isArray(raw.queue) ? raw.queue.filter((modal) => modal && modal.type !== "pawjar") : [];
+  state.queue = Array.isArray(raw.queue) ? raw.queue.filter((modal) => modal && modal.type !== "recycle") : [];
   const cells = SETTINGS.board.cols * SETTINGS.board.rows;
   state.storage = Array.isArray(raw.storage) && raw.storage.length === SETTINGS.storageSlots ? raw.storage.map((cell) => (cell && (cell.chain === "wild" || cell.kind === "sock") ? null : cell)) : base.storage;
   state.board = packBoard(raw.board, cells, state.storage);
@@ -296,7 +220,6 @@ function sanitize(raw) {
   state.roomId = typeof raw.roomId === "string" ? raw.roomId : "living";
   state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
-  state.tutorial = { ...base.tutorial, ...(raw.tutorial || {}) };
   state.rewards = Array.isArray(raw.rewards) ? raw.rewards.slice() : [];
   if (Array.isArray(raw.dailyItems)) {
     for (const id of raw.dailyItems) if (!state.rewards.includes(id)) state.rewards.push(id);
@@ -304,51 +227,10 @@ function sanitize(raw) {
   state.ownedBoards = Array.isArray(raw.ownedBoards) && raw.ownedBoards.length ? raw.ownedBoards.slice() : ["classic"];
   if (!state.ownedBoards.includes("classic")) state.ownedBoards.unshift("classic");
   state.boardSkin = state.ownedBoards.includes(state.boardSkin) ? state.boardSkin : "classic";
-  if ((raw.shifted || 0) < 11) {
-    const fixAsk = (ask) => (ask && ask.chain ? { ...ask, tier: shiftTier(ask.chain, ask.tier) } : ask);
-    const fixOrder = (order) => (order && order.items ? { ...order, items: order.items.map(fixAsk) } : order);
-    state.board = state.board.map(migrateCell);
-    state.storage = state.storage.map(migrateCell);
-    state.daily.board = (state.daily.board || []).map(migrateCell);
-    if (state.daybuild && state.daybuild.board) state.daybuild.board = state.daybuild.board.map(migrateCell);
-    state.orders = state.orders.map(fixOrder);
-    if (state.daily.orders) state.daily.orders = state.daily.orders.map(fixOrder);
-    if (state.daybuild && state.daybuild.orders) state.daybuild.orders = state.daybuild.orders.map(fixOrder);
-    state.discovered = migrateDiscovered(state.discovered);
-    ensureBaskets(state);
-    if (!raw.level) seedLevel(state);
-  }
-  clearCovers(state);
-  state.shifted = 11;
-  if (raw.chainPlan !== 1) migrateChains(state);
-  state.chainPlan = 1;
   state.level = state.level || 1;
   state.xp = state.xp || 0;
-  if (!SETTINGS.tutorial.enabled) {
-    state.tutorial.done = true;
-    state.introDone = true;
-    state.seen.board = true;
-    state.seen.room = true;
-    state.seen.house = true;
-  }
   scrub(state);
   seedSeen(state);
-  if (!state.introDone && state.screen !== "intro") {
-    state.screen = "home";
-  } else if (state.introDone && !state.tutorial.done) {
-    // The tutorial was rewritten for room orders. An unfinished older one starts again.
-    if ((state.tutorial.script || 0) < 10) {
-      state.tutorial.step = 0;
-      state.tutorial.script = 10;
-      state.modal = null;
-      state.repairId = null;
-    }
-    state.tutorial.step = Math.min(state.tutorial.step || 0, STEPS.length - 1);
-    const step = STEPS[state.tutorial.step] || STEPS[0];
-    state.screen = step.screen;
-    if (step.expect === "piece-order-go") state.modal = { type: "piece-order", itemId: step.item || "sofa" };
-    prepareStep(state);
-  }
   if (!SETTINGS.dailyEnabled && state.screen === "daybuild") state.screen = "home";
   rollDaily(state);
   syncRoomOrders(state);
@@ -380,7 +262,9 @@ export function countItem(state, chain, tier) {
 export function discKind(state, id) {
   const item = itemById(id);
   if (!item || (state.stages[id] ?? 0) >= 3 || !unlocked(state, id)) return "none";
-  return item.callback ? "grey" : "gold";
+  // Pieces with a callback have no hammer. A piece whose order is already on the board shows a grey hammer.
+  if (item.callback) return "none";
+  return (state.orders || []).some((order) => order && order.piece === id) ? "grey" : "gold";
 }
 
 export function progressCount(state) {
@@ -390,6 +274,8 @@ export function progressCount(state) {
 export function recycleGain(item) {
   if (!item) return { paws: 0, coins: 0 };
   if (item.chain === "wild") return { paws: SETTINGS.recycle.wildPaws, coins: 0 };
+  // Every generator pays the same extra Coins, whatever its chain or tier.
+  if (item.kind === "basket") return { paws: 0, coins: SETTINGS.recycle.genCoin };
   if (item.tier <= 2) return { paws: 0, coins: 0 };
   return {
     paws: Math.floor(baseCount(item.tier) / SETTINGS.recycle.pawsPer),
@@ -397,91 +283,11 @@ export function recycleGain(item) {
   };
 }
 
-function weeklyView(state) {
-  if (!state.weeklyTut || state.weeklyTut < 1 || state.weeklyTut > WEEKLY.length || state.screen !== "daily") return null;
-  const step = WEEKLY[state.weeklyTut - 1];
-  const hls = step.hl && step.hl !== "tutor-next" ? [step.hl] : [];
-  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: false, planTop: false, id: step.id, gift: false };
-}
-
-export function tutorialView(state) {
-  const day = dayView(state);
-  if (day) return day;
-  const weekly = weeklyView(state);
-  if (weekly) return weekly;
-  if (!state.introDone || state.tutorial.done) {
-    if (state.shopTut > 0 && state.shopTut < 4 && state.screen === "shop") {
-      const step = SHOP[state.shopTut - 1];
-      return { say: step.say, hl: step.hl, hls: step.hl ? [step.hl] : [], btn: step.btn, act: step.expect === "shop-skip" ? "shop-skip" : step.expect, lit: false, planTop: false, id: "", gift: false };
-    }
-    return null;
-  }
-  const step = STEPS[state.tutorial.step];
-  if (!step) return null;
-  const hls = step.hls || (step.hl && step.hl !== "tutor-next" ? [step.hl] : []);
-  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: !!step.lit, planTop: !!step.planTop, low: !!step.low, id: step.id, gift: !!step.gift };
-}
-
 export function lockText(id) {
   const item = itemById(id);
   const prev = item && itemById(item.unlockAfter);
   if (!item || !prev) return "This one opens a little later.";
   return `The ${item.name} opens when the ${prev.name} is Fixed.`;
-}
-
-function dayView(state) {
-  if (!state.daybuild || state.screen !== "daybuild") return null;
-  const stepNo = state.daybuild.tut;
-  if (stepNo < 1 || stepNo > DAYSTEPS.length) return null;
-  const step = DAYSTEPS[stepNo - 1];
-  const hls = step.hl ? [step.hl] : [];
-  return { say: step.say, hl: step.hl || "", hls, btn: step.btn || "", act: step.expect, lit: false, planTop: false, id: step.id, gift: false };
-}
-
-function currentExpect(state) {
-  if (!state.introDone) return "intro-next";
-  if (state.daybuild && state.daybuild.tut >= 1 && state.daybuild.tut <= DAYSTEPS.length && state.screen === "daybuild") {
-    return DAYSTEPS[state.daybuild.tut - 1].expect;
-  }
-  if (state.weeklyTut >= 1 && state.weeklyTut <= WEEKLY.length && state.screen === "daily") return WEEKLY[state.weeklyTut - 1].expect;
-  if (!state.tutorial.done) return STEPS[state.tutorial.step].expect;
-  if (state.shopTut > 0 && state.shopTut < 4 && state.screen === "shop") return SHOP[state.shopTut - 1].expect;
-  return null;
-}
-
-function isAllowed(state, action) {
-  const exp = currentExpect(state);
-  if (!state.introDone) {
-    return ["play", "intro-next", "go:settings", "go:home", "toggle:sound", "toggle:music", "mute", "dismiss", "ask-reset", "confirm-reset"].includes(action);
-  }
-  if (action === "go:settings" || action === "play") return true;
-  if (["ask-reset", "confirm-reset", "toggle:sound", "toggle:music", "mute"].includes(action)) return true;
-  if (action === "dismiss") {
-    if (state.weeklyTut === 4 && state.screen === "daily") return false;
-    if (state.screen === "settings" || (state.modal && state.modal.type === "confirm")) return true;
-    if (!exp || state.tutorial.done) return true;
-    if (exp === "piece-order-go") return false;
-    return true;
-  }
-  if (state.screen === "settings" && action === "go:home") return true;
-  if (!exp) return true;
-  if (action === "drop" && ["merge:yarn", "merge:sticks", "merge:timber", "deliver:0", "deliver:1", "recycle", "store", "web"].includes(exp)) return true;
-  if (exp === "basket-tap") return action.startsWith("cell-tap:");
-  if (exp === "shop-skip") return action === "shop-skip" || action === "ask-buy:pawpack" || action === "spend-yes";
-  if (exp === "shop-done") return action === "shop-done" || action === "tab:furniture";
-  if (exp === "weekly-next") return action === "weekly-next";
-  if (exp === "open-rewards") return action === "open-rewards";
-  if (exp === "open-day-rewards") return action === "open-day-rewards";
-  if (exp === "day-next") return action === "day-next";
-  return action === exp;
-}
-
-function matchesExpect(exp, action, arg, effects) {
-  if (!exp) return false;
-  if (exp === action) return true;
-  if (action === "drop" && dropTag(arg, effects) === exp) return true;
-  if (exp === "basket-tap" && action.startsWith("cell-tap:")) return (effects || []).some((fx) => fx && fx.spawn != null);
-  return false;
 }
 
 function addPaws(state, n) {
@@ -608,7 +414,6 @@ function makeDailyOrders(state, now = Date.now()) {
       who: castAt(state, index).id,
       items: pools[index].slice(0, spot.items),
       ...(full ? reward : { paws: Math.max(1, reward.paws - 2), coins: 0, hammers: 0 }),
-      tutorial: false,
     };
   });
 }
@@ -630,7 +435,6 @@ function noteDiscovery(state, chain, tier, effects) {
   if (!SETTINGS.chains[chain]) return;
   if (tier <= (state.discovered[chain] || 0)) return;
   state.discovered[chain] = tier;
-  if (!state.tutorial.done) return;
   noteLevels(state, bumpXp(state, SETTINGS.level.first));
   const name = chainName(chain, tier);
   // Early tiers of the main chains and the rare wood and yarn chains are recorded without a pop-up.
@@ -651,8 +455,6 @@ function enqueue(state, modal) {
 
 function flush(state) {
   if (state.modal) return;
-  if (!state.introDone || !state.tutorial.done) return;
-  if (state.shopTut > 0 && state.shopTut < 4) return;
   if (state.queue.length) state.modal = state.queue.shift();
 }
 
@@ -835,7 +637,7 @@ function makeOrder(state, slot) {
     const tier = lo + Math.floor(Math.random() * (hi - lo + 1));
     asks.push({ chain, tier, got: false });
   }
-  const big = state.tutorial.done && Math.random() < SETTINGS.orders.bigChance;
+  const big = Math.random() < SETTINGS.orders.bigChance;
   if (big) {
     const chain = chains[Math.floor(Math.random() * chains.length)];
     const seen = Math.max(1, state.discovered[chain] || 1);
@@ -848,168 +650,31 @@ function makeOrder(state, slot) {
   const coins = big ? SETTINGS.orders.bigCoins : (Math.random() < SETTINGS.orders.coinChance ? SETTINGS.orders.coinAmount : 0);
   const order = { id: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, who, items: asks, hammers, paws, coins, big };
   if (big && Math.random() < 0.5) order.giftTier = rollBigGiftTier();
-  if (!big && state.tutorial.done && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
-  if (!big && state.tutorial.done && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
+  if (!big && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
+  if (!big && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
   return order;
 }
 
-function readyWebLesson(state) {
-  ensureWeb(state, "yarn", 1);
-  const cols = SETTINGS.board.cols;
-  const boxes = new Set(state.boxes || []);
-  const web = state.board.findIndex((cell) => cell && cell.cobweb && cell.chain === "yarn" && cell.tier === 1);
-  if (web < 0) return;
-  const row = Math.floor(web / cols);
-  const col = web % cols;
-  const neighbors = [];
-  if (col > 0) neighbors.push(web - 1);
-  if (col < cols - 1) neighbors.push(web + 1);
-  if (row > 0) neighbors.push(web - cols);
-  if (row < SETTINGS.board.rows - 1) neighbors.push(web + cols);
-  let spot = neighbors.find((index) => !state.board[index] && !boxes.has(index));
-  if (spot == null) spot = state.board.findIndex((cell, index) => !cell && !boxes.has(index));
-  if (spot < 0) {
-    spot = state.board.findIndex((cell, index) => index !== web && !boxes.has(index) && !(cell && cell.cobweb));
-  }
-  if (spot < 0) return;
-  state.board[spot] = { chain: "yarn", tier: 1 };
-  state.tutorDrag = spot;
-  state.webIndex = web;
-  state.glow = [{ index: web, hl: "tuft-web" }, { index: spot, hl: "tuft-loose" }];
-  state.discovered.yarn = Math.max(state.discovered.yarn || 0, 1);
-}
-
-function prepareStep(state) {
-  if (state.tutorial.done) return;
-  const step = STEPS[state.tutorial.step];
-  if (!step) return;
-  state.hintIndex = null;
-  state.tutorDrag = null;
-  state.glow = null;
-  state.webIndex = null;
-  if (step.id === "free-web") readyWebLesson(state);
-  if (step.id === "recycle") {
-    if (!state.board.some((cell) => cell && !cell.cobweb)) ensureLoose(state, "yarn");
-    const index = state.board.findIndex((cell) => cell && !cell.cobweb);
-    if (index >= 0) state.glow = [{ index, hl: "recycle-piece" }];
-  }
-  if (step.id === "store") {
-    let index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn");
-    if (index < 0) {
-      ensureLoose(state, "yarn");
-      index = state.board.findIndex((cell) => cell && !cell.cobweb && cell.chain === "yarn");
-    }
-    state.hintIndex = index;
-    if (index >= 0) state.glow = [{ index, hl: "store-piece" }];
-    state.discovered.yarn = Math.max(state.discovered.yarn || 0, 2);
-  }
-}
-
-function ensureLoose(state, chain) {
-  if (state.board.some((cell) => cell && !cell.cobweb)) return;
-  const spot = mainNearest(state, chain);
-  if (spot >= 0) state.board[spot] = { chain, tier: 1 };
-}
-
-function ensureWeb(state, chain, tier) {
-  if (state.board.some((cell) => cell && cell.cobweb && cell.chain === chain && cell.tier === tier)) return;
-  const spot = mainNearest(state, chain);
-  if (spot >= 0) state.board[spot] = { chain, tier, cobweb: true };
-}
-
-function ensureMatch(state, chain, tier) {
-  if (state.board.some((cell) => cell && !cell.cobweb && cell.chain === chain && cell.tier === tier)) return;
-  const spot = mainNearest(state, chain);
-  if (spot >= 0) state.board[spot] = { chain, tier };
-}
-
-// Tutorial gifts: add one copy for each piece the build needs, even if one is already there.
-function finishTutorial(state) {
-  state.tutorial.done = true;
-  state.skipTreat = true;
-  state.discovered.yarn = Math.max(state.discovered.yarn || 0, 3);
-  state.discovered.timber = Math.max(state.discovered.timber || 0, 3);
-  state.seen.board = true;
-  state.seen.room = true;
-  state.seen.styleTip = true;
-}
-
-function advanceTutorial(state, effects) {
-  state.tutorial.step += 1;
-  if (state.tutorial.step >= STEPS.length) {
-    finishTutorial(state);
-    state.tutorial.step = STEPS.length - 1;
-    syncRoomOrders(state);
-    return;
-  }
-  prepareStep(state);
-  const step = STEPS[state.tutorial.step];
-  state.screen = step.screen;
-  if (step.expect !== "piece-order-go") state.modal = null;
-  effects.push({ advanced: step.id });
-}
-
 function onEnter(state, screen) {
-  if (screen === "board") syncRoomOrders(state);
-  if (!state.tutorial.done) return;
-  if (screen === "room" && !state.seen.room) {
-    state.seen.room = true;
-    enqueue(state, {
-      type: "info",
-      title: "Living Room",
-      text: "Tap a gold hammer to see what a piece needs. Fill its order on the board to build it.",
-    });
-  }
   if (screen === "board") {
     syncRoomOrders(state);
     ensureBaskets(state);
-  }
-  if (screen === "board" && !state.seen.board) {
-    state.seen.board = true;
-    enqueue(state, {
-      type: "info",
-      title: "The Board",
-      text: "Tap a basket, then drag two matching pieces together. Fill an order to earn XP.",
-    });
-  }
-  if (screen === "house" && !state.seen.house) {
-    state.seen.house = true;
-    enqueue(state, {
-      type: "info",
-      title: "Map",
-      text: state.finished
-        ? "The Kitchen is unlocked. Its furniture is still being painted."
-        : "The Living Room is open. Finish it and the next room unlocks.",
-    });
   }
   if (screen === "home") offerToday(state);
   if (screen === "board") offerTreat(state);
   if (screen === "daily") {
     rollDaily(state);
     ensurePresents(state.daily.board);
-    if (state.tutorial.done && !state.seen.weeklyIntro) {
-      state.seen.weeklyIntro = true;
-      state.weeklyTut = 1;
-      state.modal = null;
-    }
   }
   if (screen === "daybuild") {
     rollDaybuild(state);
     ensurePresents(state.daybuild.board);
-    const tutoring = state.daybuild.tut >= 1 && state.daybuild.tut <= DAYSTEPS.length;
-    if (state.tutorial.done && !state.seen.daybuildIntro) {
-      state.seen.daybuildIntro = true;
-      state.daybuild.tut = 1;
-      state.modal = null;
-    } else if (state.daybuild.pickWaiting && !tutoring) {
-      state.modal = { type: "pick-reward" };
-    }
+    if (state.daybuild.pickWaiting) state.modal = { type: "pick-reward" };
   }
 }
 
 function offerToday(state) {
   if (!SETTINGS.dailyEnabled) return;
-  if (!state.introDone || !state.tutorial.done) return;
   const day = dayKey();
   if (state.seen.todayReward === day) return;
   state.seen.todayReward = day;
@@ -1018,7 +683,7 @@ function offerToday(state) {
 }
 
 function offerTreat(state) {
-  if (!state.tutorial.done || state.skipTreat) return;
+  if (state.skipTreat) return;
   if (state.treatDay === dayKey()) return;
   if (state.modal && state.modal.type === "treat") return;
   if ((state.queue || []).some((modal) => modal.type === "treat")) return;
@@ -1034,8 +699,7 @@ function go(state, screen, effects) {
   state.repairId = null;
   state.armed = null;
   state.screen = screen;
-  if (SETTINGS.boostsEnabled && screen === "board" && state.tutorial.done && !state.seen.starterGift && (!SETTINGS.tutorial.enabled || state.starterArmed)) {
-    state.starterArmed = false;
+  if (SETTINGS.boostsEnabled && screen === "board" && !state.seen.starterGift) {
     state.seen.starterGift = true;
     state.boosts.split = (state.boosts.split || 0) + 1;
     state.boosts.wild = (state.boosts.wild || 0) + 1;
@@ -1177,7 +841,7 @@ function tapBasket(state, chain, effects) {
     return dailyBasket(state, effects, dropChain, whichFrom(state.screen));
   }
   if (chain === "bluepaint" && !paintOpen(state)) {
-    effects.push({ toast: "The Brush Set opens once the Picture is Getting There." });
+    effects.push({ toast: "The Blue Paint Bucket opens once the Picture is Getting There." });
     return fail();
   }
   if (state.paws < 1) {
@@ -1193,7 +857,7 @@ function tapBasket(state, chain, effects) {
   state.paws = Math.max(0, money(state.paws) - 1);
   let tier = 1;
   let lucky = false;
-  if (state.tutorial.done && Math.random() < SETTINGS.paw.luckyDropChance) {
+  if (Math.random() < SETTINGS.paw.luckyDropChance) {
     tier = 2;
     lucky = true;
   }
@@ -1314,7 +978,6 @@ function dayFinished(build) {
 function rollDaybuild(state, now = Date.now()) {
   const day = dayKey(now);
   const prev = state.daybuild;
-  const prevTut = prev && prev.tut;
   if (prev && prev.day === day && Array.isArray(prev.orders)) {
     if (prev.pickWaiting == null) prev.pickWaiting = false;
     return;
@@ -1329,7 +992,6 @@ function rollDaybuild(state, now = Date.now()) {
     pickWaiting: waiting,
     earned: "",
     board,
-    tut: prevTut || 0,
   };
 }
 
@@ -1389,15 +1051,9 @@ function drop(state, arg, effects) {
   if (!fromItem || fromItem.cobweb) return fail();
 
   if (arg.to.area === "recycle" || arg.to.area === "sell") {
-    writeFrom(state, which, arg.from, null);
-    const gain = recycleGain(fromItem);
-    if (gain.paws) addPaws(state, gain.paws, true);
-    addCoins(state, gain.coins);
-    const bits = [];
-    if (gain.paws) bits.push(`+${gain.paws} ${gain.paws === 1 ? "Paw" : "Paws"}`);
-    if (gain.coins) bits.push(`+${gain.coins} ${gain.coins === 1 ? "Coin" : "Coins"}`);
-    effects.push(bits.length ? { sound: "coin", toast: bits.join("  ") } : { sound: "pop" });
-    return ok();
+    // On the main board the player is asked first. The item stays where it is until they say yes.
+    if (which === "main" && (arg.from.area === "cell" || arg.from.area === "store")) return askRecycle(state, arg.from, fromItem, effects);
+    return recycleNow(state, which, arg.from, fromItem, effects);
   }
 
   if (arg.to.area === "order") {
@@ -1452,6 +1108,46 @@ function drop(state, arg, effects) {
   return fail();
 }
 
+function recycleName(item) {
+  if (item.kind === "basket") return genName(item.chain, item.level || 1);
+  if (item.kind === "gift") return "Gift Box";
+  if (item.chain === "wild") return "Wild Item";
+  return chainName(item.chain, item.tier);
+}
+
+// The last generator of a chain, counting the board and storage, cannot be recycled unless its chain is unlocked in settings.
+function lastGenerator(state, item) {
+  if (item.kind !== "basket" || SETTINGS.recycle.unlockedChains.includes(item.chain)) return false;
+  const held = [...state.board, ...state.storage].filter((cell) => cell && cell.kind === "basket" && cell.chain === item.chain);
+  return held.length <= 1;
+}
+
+function askRecycle(state, from, item, effects) {
+  const locked = lastGenerator(state, item);
+  state.modal = {
+    type: "recycle",
+    from: { area: from.area, index: from.index },
+    name: recycleName(item),
+    gain: locked ? { paws: 0, coins: 0 } : recycleGain(item),
+    locked,
+    at: Date.now(),
+  };
+  effects.push({ sound: locked ? "nope" : "tap" });
+  return ok();
+}
+
+function recycleNow(state, which, from, item, effects) {
+  writeFrom(state, which, from, null);
+  const gain = recycleGain(item);
+  if (gain.paws) addPaws(state, gain.paws, true);
+  addCoins(state, gain.coins);
+  const bits = [];
+  if (gain.paws) bits.push(`+${gain.paws} ${gain.paws === 1 ? "Paw" : "Paws"}`);
+  if (gain.coins) bits.push(`+${gain.coins} ${gain.coins === 1 ? "Coin" : "Coins"}`);
+  effects.push(bits.length ? { sound: "coin", toast: bits.join("  ") } : { sound: "pop" });
+  return ok();
+}
+
 function readFrom(state, which, from) {
   if (from.area === "cell") {
     const cells = cellsOf(state, which);
@@ -1503,8 +1199,8 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
       sound: "order",
       toast: "Order filled.",
       vibrate: 12,
-      fanfare: state.tutorial.done ? order.who : "",
-      line: state.tutorial.done ? cheerLine() : "",
+      fanfare: order.who,
+      line: cheerLine(),
       flies: rewardFlies(order, orderIndex, which),
     });
     const bag = which === "daybuild" ? state.daybuild.orders : state.daily.orders;
@@ -1539,16 +1235,15 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
   effects.push({
     sound: "order",
     vibrate: 12,
-    fanfare: state.tutorial.done ? order.who : "",
-    line: state.tutorial.done ? cheerLine() : "",
+    fanfare: order.who,
+    line: cheerLine(),
     flies: rewardFlies(order, orderIndex, which),
   });
   if (which === "main" && order.piece) {
     state.orders.splice(orderIndex, 1);
     buildPiece(state, order.piece, effects);
     syncRoomOrders(state);
-  } else if (order.tutorial) ordersOf(state, which)[orderIndex] = null;
-  else if (which === "main") syncRoomOrders(state);
+  } else if (which === "main") syncRoomOrders(state);
   else ordersOf(state, which)[orderIndex] = makeOrder(state, orderIndex);
   return ok();
 }
@@ -1758,21 +1453,16 @@ function buildPiece(state, id, effects) {
 
 function openPiece(state, id, effects) {
   const item = itemById(id);
-  if (!item || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
-  if (item.callback) {
-    state.modal = { type: "info", title: item.name, text: item.callback };
-    effects.push({ sound: "tap" });
+  if (!item || item.callback || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
+  // A grey hammer: this order is already on the board. Say so and stay in the room.
+  if ((state.orders || []).some((order) => order && order.piece === id)) {
+    effects.push({ sound: "tap", toast: "Order On The Board", mid: true });
     return ok();
   }
   go(state, "board", effects);
   syncRoomOrders(state);
   const pending = pendingPieces(state).map((row) => row.id);
-  if (!pending.length) {
-    // Already on the board: show where it sits.
-    const at = state.orders.findIndex((order) => order && order.piece === id);
-    if (at >= 0) effects.push({ landOrder: at });
-    return ok();
-  }
+  if (!pending.length) return ok();
   // Every newly opened piece is sent, the tapped one first.
   const line = pending.includes(id) ? [id, ...pending.filter((other) => other !== id)] : pending;
   state.wave = line.slice(1);
@@ -1830,51 +1520,8 @@ function catchUp(state, now, onBoard) {
   return true;
 }
 
-function restore(state, snap) {
-  for (const key of Object.keys(state)) delete state[key];
-  Object.assign(state, snap);
-}
-
-function after(state, action, arg, effects, result) {
-  if (result && result.ok && state.introDone && !state.tutorial.done) {
-    const exp = STEPS[state.tutorial.step] && STEPS[state.tutorial.step].expect;
-    if (matchesExpect(exp, action, arg, effects)) advanceTutorial(state, effects);
-  }
-  return result;
-}
-
 function apply(state, action, arg, effects) {
-  if (!isAllowed(state, action)) return block();
-
-  if (!state.introDone) {
-    if (action === "play") {
-      state.screen = "intro";
-      return ok();
-    }
-    if (action === "go:settings") return go(state, "settings", effects);
-    if (action === "go:home") return go(state, "home", effects);
-    if (action === "toggle:sound") { state.sound = !state.sound; return ok(); }
-    if (action === "toggle:music") { state.music = !state.music; effects.push({ music: true }); return ok(); }
-    if (action !== "intro-next") return block();
-    state.introStep += 1;
-    if (state.introStep >= 5) {
-      state.introDone = true;
-      state.screen = "room";
-      state.introStep = 4;
-      prepareStep(state);
-    }
-    return ok();
-  }
-
-  if (action === "play") {
-    if (!state.tutorial.done) {
-      const step = STEPS[state.tutorial.step] || STEPS[0];
-      state.screen = step.screen;
-      prepareStep(state);
-      return ok();
-    }
-    return go(state, "room", effects);
-  }
+  if (action === "play") return go(state, "room", effects);
 
   if (action === "piece-order-go") {
     const modal = state.modal;
@@ -1883,7 +1530,7 @@ function apply(state, action, arg, effects) {
     let slot = state.orders.findIndex((order) => order && order.piece === modal.itemId);
     if (slot < 0) slot = addPieceOrder(state, modal.itemId);
     effects.push({ landOrder: slot, sound: "tap" });
-    return after(state, action, arg, effects, ok());
+    return ok();
   }
 
   if (action === "piece-order-next") {
@@ -1895,6 +1542,17 @@ function apply(state, action, arg, effects) {
     return ok();
   }
 
+  if (action === "recycle-yes") {
+    const modal = state.modal;
+    if (!modal || modal.type !== "recycle" || modal.locked) return fail();
+    const item = readFrom(state, "main", modal.from);
+    state.modal = null;
+    if (!item || item.cobweb || lastGenerator(state, item)) return fail();
+    recycleNow(state, "main", modal.from, item, effects);
+    flush(state);
+    return ok();
+  }
+
   if (action === "see-it") {
     if (!state.modal || state.modal.type !== "built") return fail();
     state.modal = null;
@@ -1903,31 +1561,14 @@ function apply(state, action, arg, effects) {
     return ok();
   }
 
-  if (action === "admire") {
-    state.admire = false;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "admire-close") {
-    state.admire = false;
-    return after(state, action, arg, effects, ok());
-  }
-
-  if (action === "weekly-next") {
-    if (state.weeklyTut >= 1 && state.weeklyTut <= WEEKLY.length) state.weeklyTut += 1;
-    return ok();
-  }
-
   if (action === "open-rewards") {
     state.modal = { type: "rewards", animate: false };
-    if (state.weeklyTut === 3) state.weeklyTut = 4;
     return ok();
   }
 
   if (action === "open-day-rewards") {
     rollDaybuild(state);
     state.modal = { type: "day-rewards" };
-    if (state.daybuild && state.daybuild.tut === 3) state.daybuild.tut = 4;
     return ok();
   }
 
@@ -1972,11 +1613,6 @@ function apply(state, action, arg, effects) {
     return ok();
   }
 
-  if (action === "day-next") {
-    if (state.daybuild && state.daybuild.tut >= 1 && state.daybuild.tut <= 4) state.daybuild.tut += 1;
-    return ok();
-  }
-
   if (action.startsWith("item:")) {
     state.modal = { type: "item", id: action.slice(5) };
     return ok();
@@ -1989,15 +1625,6 @@ function apply(state, action, arg, effects) {
     if (price == null) return fail();
     state.pending = { kind: "buy", id };
     state.modal = { type: "spend", title: names[id] || "Boost", buyId: id, price };
-    return ok();
-  }
-
-  if (action === "go:home" && state.screen === "settings" && !state.tutorial.done) {
-    const step = STEPS[state.tutorial.step] || STEPS[0];
-    state.screen = step.screen;
-    state.modal = null;
-    state.repairId = null;
-    prepareStep(state);
     return ok();
   }
 
@@ -2032,16 +1659,14 @@ function apply(state, action, arg, effects) {
       return ok();
     }
     if (pending.kind === "buy") {
-      const bought = buy(state, pending.id, effects);
-      if (bought.ok && pending.id === "pawpack" && state.shopTut === 2) state.shopTut = 3;
-      return bought;
+      return buy(state, pending.id, effects);
     }
     if (pending.kind === "topup") return topup(state, effects);
     return fail();
   }
 
   if (action === "claim-treat") {
-    if (!state.tutorial.done || state.treatDay === dayKey()) return fail();
+    if (state.treatDay === dayKey()) return fail();
     state.treatDay = dayKey();
     state.skipTreat = false;
     addPaws(state, SETTINGS.dailyTreat.paws);
@@ -2051,18 +1676,6 @@ function apply(state, action, arg, effects) {
       vibrate: 12,
       fly: { kind: "paw", amount: SETTINGS.dailyTreat.paws, from: "treat" },
     });
-    return ok();
-  }
-
-  if (action === "tutorial-done") {
-    finishTutorial(state);
-    syncRoomOrders(state);
-    state.modal = null;
-    return ok();
-  }
-
-  if (action === "shop-next" || action === "shop-skip" || action === "shop-done" || (action === "tab:hats" && state.shopTut === 3)) {
-    state.shopTut = Math.min(4, state.shopTut + 1);
     return ok();
   }
 
@@ -2114,7 +1727,6 @@ function apply(state, action, arg, effects) {
     state.modal = { type: "info", title: action.slice(10), text: "This room is unlocked. The furniture is still being painted, so there is nothing to build in here yet." };
     result = ok();
   } else if (action.startsWith("basket:")) result = tapBasket(state, action.slice(7), effects);
-  else if (action === "tutor-next") result = ok();
   else if (action.startsWith("apply-style:")) {
     const bits = action.split(":");
     if (bits[2] === "reward") {
@@ -2141,24 +1753,7 @@ function apply(state, action, arg, effects) {
     state.furnTab = action.slice(5) === "pieces" ? "pieces" : "decor";
     result = ok();
   } else if (action === "pour") result = pour(state, effects);
-  else if (action === "drop") {
-    if (!state.tutorial.done) {
-      const snap = JSON.parse(JSON.stringify(state));
-      result = drop(state, arg || {}, effects);
-      const tag = dropTag(arg, effects);
-      const exp = STEPS[state.tutorial.step].expect;
-      const wrongStore = exp === "store" && snap.hintIndex != null && (!arg.from || arg.from.index !== snap.hintIndex);
-      const wrongWeb = exp === "web" && (snap.tutorDrag == null || !arg.from || arg.from.index !== snap.tutorDrag || snap.webIndex == null || !arg.to || arg.to.index !== snap.webIndex);
-      const wrongPiece = wrongStore || wrongWeb;
-      if (!result.ok || tag !== exp || wrongPiece) {
-        restore(state, snap);
-        effects.length = 0;
-        return result.ok ? block() : result;
-      }
-    } else {
-      result = drop(state, arg || {}, effects);
-    }
-  }
+  else if (action === "drop") result = drop(state, arg || {}, effects);
   else if (action.startsWith("order:")) {
     const index = Number(action.slice(6));
     const which = state.screen === "daily" ? "daily" : state.screen === "daybuild" ? "daybuild" : "main";
@@ -2187,6 +1782,12 @@ function apply(state, action, arg, effects) {
   else if (action === "topup") result = topup(state, effects);
   else if (action === "split-at" && SETTINGS.boostsEnabled) result = splitAt(state, arg, effects);
   else if (action === "dismiss") {
+    const ask = state.modal && state.modal.type === "recycle" ? state.modal : null;
+    // Cancelling a recycle puts the item back where it came from.
+    if (ask && ask.from.area === "cell") {
+      const held = state.board[ask.from.index];
+      if (held && !held.kind) state.pop = { which: "main", index: ask.from.index, until: Date.now() + 450, tier: held.tier };
+    }
     state.modal = null;
     flush(state);
     result = ok();
@@ -2227,23 +1828,7 @@ function apply(state, action, arg, effects) {
     result = go(state, "shop", effects);
   }
 
-  if (result.ok && !state.tutorial.done) {
-    const exp = STEPS[state.tutorial.step] && STEPS[state.tutorial.step].expect;
-    if (matchesExpect(exp, action, arg, effects)) advanceTutorial(state, effects);
-  }
-  if (result.ok && action === "buy:pawpack" && state.shopTut === 2) state.shopTut = 3;
   return result;
-}
-
-function dropTag(arg, effects) {
-  if (!arg || !arg.to) return "";
-  if (arg.to.area === "sell" || arg.to.area === "recycle") return "recycle";
-  if (effects.some((row) => row.web)) return "web";
-  if (arg.to.area === "order") return `deliver:${arg.to.index}`;
-  if (arg.to.area === "storage" || arg.to.area === "store") return "store";
-  const merged = effects.find((row) => row.mergeChain);
-  if (arg.to.area === "cell" && merged) return `merge:${merged.mergeChain}`;
-  return "move";
 }
 
 export function createGame(storage = globalThis.localStorage) {
@@ -2285,8 +1870,6 @@ export function createGame(storage = globalThis.localStorage) {
   }
 
   function debugBuildAll() {
-    state.introDone = true;
-    state.tutorial.done = true;
     state.screen = "room";
     state.modal = null;
     state.queue = [];
@@ -2321,4 +1904,4 @@ export function createGame(storage = globalThis.localStorage) {
   };
 }
 
-export { STEPS, SHOP, chainName, fmt };
+export { chainName, fmt };

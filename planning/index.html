@@ -2,10 +2,42 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="refresh" content="0; url=/planning/rooms/">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Planning</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    padding: 20px 16px 72px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; font-weight: 600; margin-bottom: 20px; }
+  section { background: #161622; border-radius: 12px; padding: 16px 18px 8px; margin-bottom: 16px; }
+  h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+  ul { padding-left: 1.2rem; margin-bottom: 14px; }
+  li { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 6px; }
+  a { color: #b9b9e6; }
+  strong { font-weight: 600; color: #f0f0f5; }
+</style>
 </head>
 <body>
-<p><a href="/planning/rooms/">Room Unlocks</a></p>
+  <div class="wrap">
+    <div id="plan-tabs"></div>
+    <h1>Planning</h1>
+    <section>
+      <h2>What Each Tab Is For</h2>
+      <ul>
+        <li><a href="/planning/process/"><strong>Process:</strong></a> the general order a design process takes.</li>
+        <li><a href="/planning/guidelines/"><strong>Guidelines:</strong></a> rules for the various elements of designing and building the game.</li>
+        <li><a href="/planning/check/"><strong>Check:</strong></a> verifies builds against the plan and guidelines.</li>
+        <li><a href="/planning/rooms/"><strong>Room Unlocks</strong></a> and <a href="/planning/recipes/"><strong>Recipes:</strong></a> track the game as it grows; used to run the Check and make decisions.</li>
+        <li><a href="/planning/archive/"><strong>Archive:</strong></a> a simple list of assets (mainly artwork) not in use but worth keeping for later.</li>
+      </ul>
+    </section>
+  </div>
+  <script src="/planning/tabs.js"></script>
 </body>
 </html>

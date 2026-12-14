@@ -81,7 +81,8 @@ export function rollDrop(chain, level) {
   const top = Math.min(chainMax(picked), (level || 1) + 1);
   if (top >= 3 && tierRoll < row.tier3[lv]) tier = 3;
   else if (top >= 2 && tierRoll < row.tier3[lv] + row.tier2[lv]) tier = 2;
-  return { chain: picked, tier };
+  // Never place a piece with no chain: it would sit on the board blank and stop the board drawing.
+  return { chain: picked || chain, tier };
 }
 
 export function nearestEmpty(cells, cols, from) {

@@ -28,6 +28,10 @@ function scrub(state) {
   state.jar = money(state.jar);
   // A photo that has outlived its own clock is cleared, so it can never stay over the room.
   if (state.photo && Date.now() - Number(state.photo.at || 0) > PHOTO_MS + 1500) state.photo = null;
+  // A piece with no chain can't be drawn or used. Drop it so its tile is free again.
+  const bad = (cell) => cell && !cell.kind && (!cell.chain || !SETTINGS.chains[cell.chain]);
+  if (Array.isArray(state.board) && state.board.some(bad)) state.board = state.board.map((cell) => (bad(cell) ? null : cell));
+  if (Array.isArray(state.storage) && state.storage.some(bad)) state.storage = state.storage.map((cell) => (bad(cell) ? null : cell));
 }
 
 function addCoins(state, n) {
@@ -71,6 +75,8 @@ function packBoard(old, slots, storage) {
       if (!cell || cell.present || cell.chain === "wild" || cell.kind === "sock") return;
       // Pieces from chains that are no longer in the game (the old Christmas chains) are dropped too.
       if (cell.chain && !SETTINGS.chains[cell.chain]) return;
+      // A piece saved with no chain (from an older drop fault) is dropped so the board can draw again.
+      if (!cell.kind && (!cell.chain || !SETTINGS.chains[cell.chain])) return;
       if (cell.need) {
         cell = { ...cell };
         delete cell.need;
@@ -327,9 +333,10 @@ export function countItem(state, chain, tier) {
 export function discKind(state, id) {
   const item = itemById(id);
   if (!item || (state.stages[id] ?? 0) >= 3 || !unlocked(state, id)) return "none";
-  // A callback whose chain has not arrived shows a grey hammer with a padlock. A piece whose order is already on the board shows a grey hammer.
+  // A callback whose chain has not arrived shows a grey hammer with a padlock. Every other open piece shows the gold hammer,
+  // even when its order is already on the board.
   if (callbackWaiting(item)) return "locked";
-  return (state.orders || []).some((order) => order && order.piece === id) ? "grey" : "gold";
+  return "gold";
 }
 
 export function progressCount(state) {
@@ -1255,9 +1262,13 @@ function openPiece(state, id, effects) {
     effects.push({ sound: "tap" });
     return ok();
   }
-  // A grey hammer: this order is already on the board. Say so and stay in the room.
-  if ((state.orders || []).some((order) => order && order.piece === id)) {
-    effects.push({ sound: "tap", hammerTip: { id, text: "Order On The Board" } });
+  // This piece's order is already on the board: go to the board and point that order out.
+  const onBoard = (state.orders || []).findIndex((order) => order && order.piece === id);
+  if (onBoard >= 0) {
+    go(state, "board", effects);
+    syncRoomOrders(state);
+    const slot = (state.orders || []).findIndex((order) => order && order.piece === id);
+    effects.push({ sound: "tap", highlightOrder: slot >= 0 ? slot : onBoard });
     return ok();
   }
   go(state, "board", effects);

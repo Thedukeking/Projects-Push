@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -463,6 +463,7 @@ function show() {
   armPieceOrder();
   drawHammerTip();
   armPhoto();
+  wireMap();
   paintHeld();
   const latest = toasts[toasts.length - 1];
   if (latest) live.textContent = latest.text;
@@ -765,6 +766,109 @@ function money(n) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+// ---- The town map: drag it about in any direction. It opens centred on the zone the player is in.
+let mapPan = null;
+let mapGesture = null;
+let mapGlide = 0;
+
+function mapBox() {
+  const view = stage.querySelector(".tm-view");
+  const space = view && view.querySelector(".tm-space");
+  if (!view || !space) return null;
+  const vw = view.clientWidth || 390;
+  const vh = view.clientHeight || 844;
+  const s = Math.max(1, vw / TOWN_MAP.w, vh / TOWN_MAP.h);
+  return { view, space, vw, vh, s, mw: TOWN_MAP.w * s, mh: TOWN_MAP.h * s };
+}
+
+function placeMap(box, x, y) {
+  const cx = Math.min(0, Math.max(box.vw - box.mw, x));
+  const cy = Math.min(0, Math.max(box.vh - box.mh, y));
+  mapPan = { x: cx, y: cy };
+  box.space.style.transform = "translate3d(" + cx.toFixed(1) + "px, " + cy.toFixed(1) + "px, 0) scale(" + box.s + ")";
+}
+
+function wireMap() {
+  if (game.state.screen !== "town") {
+    mapPan = null;
+    mapGesture = null;
+    cancelAnimationFrame(mapGlide);
+    return;
+  }
+  const box = mapBox();
+  if (!box) return;
+  if (!mapPan) {
+    const zone = TOWN_DISCS.find((row) => row.zone === (game.state.zone || 1)) || TOWN_DISCS[0];
+    placeMap(box, box.vw / 2 - zone.x * box.s, box.vh / 2 - zone.y * box.s);
+  } else {
+    placeMap(box, mapPan.x, mapPan.y);
+  }
+  box.view.addEventListener("pointerdown", mapDown);
+}
+
+function stageScale() {
+  const rect = stage.getBoundingClientRect();
+  return rect.width / (stage.offsetWidth || 390) || 1;
+}
+
+function mapDown(event) {
+  if (event.button > 0 || !mapPan) return;
+  cancelAnimationFrame(mapGlide);
+  const scale = stageScale();
+  mapGesture = { id: event.pointerId, sx: event.clientX, sy: event.clientY, x0: mapPan.x, y0: mapPan.y, scale, moved: false, samples: [{ x: event.clientX, y: event.clientY, t: performance.now() }] };
+  window.addEventListener("pointermove", mapMove);
+  window.addEventListener("pointerup", mapUp, true);
+  window.addEventListener("pointercancel", mapUp, true);
+}
+
+function mapMove(event) {
+  const g = mapGesture;
+  if (!g || event.pointerId !== g.id) return;
+  const dx = (event.clientX - g.sx) / g.scale;
+  const dy = (event.clientY - g.sy) / g.scale;
+  if (!g.moved && Math.hypot(dx, dy) < 6) return;
+  const box = mapBox();
+  if (!box) return;
+  if (!g.moved) {
+    g.moved = true;
+    box.view.classList.add("held");
+  }
+  placeMap(box, g.x0 + dx, g.y0 + dy);
+  g.samples.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+  if (g.samples.length > 6) g.samples.shift();
+}
+
+function mapUp(event) {
+  const g = mapGesture;
+  if (!g || event.pointerId !== g.id) return;
+  mapGesture = null;
+  window.removeEventListener("pointermove", mapMove);
+  window.removeEventListener("pointerup", mapUp, true);
+  window.removeEventListener("pointercancel", mapUp, true);
+  const box = mapBox();
+  if (box) box.view.classList.remove("held");
+  if (!g.moved) return;
+  // A drag is not a tap: the disc under the finger stays shut.
+  event.stopPropagation();
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 250);
+  const first = g.samples[0];
+  const last = g.samples[g.samples.length - 1];
+  const dt = Math.max(1, last.t - first.t);
+  if (!box || reducedMotion() || performance.now() - last.t > 80) return;
+  let vx = (last.x - first.x) / dt / g.scale * 16;
+  let vy = (last.y - first.y) / dt / g.scale * 16;
+  const glide = () => {
+    const now = mapBox();
+    if (!now || !mapPan || Math.hypot(vx, vy) < 0.3) return;
+    placeMap(now, mapPan.x + vx, mapPan.y + vy);
+    vx *= 0.92;
+    vy *= 0.92;
+    mapGlide = requestAnimationFrame(glide);
+  };
+  mapGlide = requestAnimationFrame(glide);
+}
+
 // ---- The Polaroid after a build. The game steps straight back to the room once the order is in.
 let photoKey = "";
 let photoTimer = 0;
@@ -792,6 +896,10 @@ function armPhoto() {
     if (held && !held.counting && !state.photoNext) startCount();
     return;
   }
+  // The photo is decoded before it rises, so it shows the whole way up.
+  stage.querySelectorAll(".photo-scene img").forEach((image) => {
+    if (image.decode) image.decode().catch(() => {});
+  });
   const gone = Date.now() - state.photo.at;
   countTimer = setTimeout(startCount, reducedMotion() ? 0 : Math.max(0, PHOTO_COUNT_MS - gone));
   const left = reducedMotion() ? 0 : Math.max(0, PHOTO_MS - gone);

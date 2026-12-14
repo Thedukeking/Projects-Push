@@ -200,7 +200,7 @@ function photoHtml(state) {
   return `<div class="photo-fx" data-act="photo-skip" aria-label="${caption}">
     <i class="photo-dim"></i>
     <div class="photo-card">
-      <div class="photo-win"><div class="photo-scene">${layeredScene(state, false)}</div><i class="photo-white"></i></div>
+      <div class="photo-win"><div class="photo-scene">${layeredScene(state, false)}</div></div>
       ${img(Assets.polaroid, "", 'class="photo-frame"')}
       <span class="photo-cap" style="font-size:${size}px">${caption}</span>
     </div>
@@ -909,15 +909,17 @@ function roomUnlocked(state, id) {
   return (state.revealedRooms || []).includes(prev) && !!state.finished && prev === "living";
 }
 
-// Where each room's disc sits on the Zone 1 floorplan, in screen points (390 x 844).
+// Where each room's disc sits on the Zone 1 floorplan, in pixels on the zone's floorplan art (zone.size).
 const FLOORPLAN_DISCS = {
-  living: { x: 259.7, y: 564.7 },
-  kitchen: { x: 316.2, y: 295.9 },
-  bedroom: { x: 207.2, y: 365.3 },
-  garden: { x: 73, y: 422 },
+  living: { x: 522, y: 772 },
+  kitchen: { x: 631, y: 289 },
+  bedroom: { x: 412, y: 289 },
+  garden: { x: 188, y: 538 },
 };
 // The fog follows unlocks: one stage per room open, in this order. The Bathroom is never built; its fog fades with its neighbours.
 const FOG_ORDER = ["living", "kitchen", "bedroom", "garden"];
+
+const pct = (part, whole) => `${(part / whole * 100).toFixed(4)}%`;
 
 function house(state) {
   const zone = currentZone(state);
@@ -927,33 +929,48 @@ function house(state) {
     stage += 1;
   }
   stage = Math.max(1, Math.min(FOG_ORDER.length, stage));
+  // The art sits in a slot sized from its own shape, so a taller floorplan fits the same way.
+  const [w, h] = zone.size || [780, 1076];
+  const pad = zone.fogPad || 0;
   const discs = Object.keys(FLOORPLAN_DISCS).map((id) => {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
-    const pos = `style="left:${(at.x / 390 * 100).toFixed(3)}%;top:${(at.y / 844 * 100).toFixed(3)}%"`;
+    const pos = `style="left:${pct(at.x, w)};top:${pct(at.y, h)}"`;
     return roomUnlocked(state, id)
       ? `<button class="fp-disc open" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" ${pos}>${img(Assets.discFloorplan, "")}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
+  // The fog image has a margin all round so it can drift past the art onto the cream.
+  const fogBox = `left:-${pct(pad, w)};top:-${pct(pad, h)};width:${pct(w + 2 * pad, w)};height:${pct(h + 2 * pad, h)}`;
   return `<div class="screen floorplan" data-stage="${stage}">
-    <div class="fp-cover">
-      <img class="fp-layer" src="${zone.art}" alt="">
-      <img class="fp-layer" src="${zone.fog}${stage}.webp" alt="">
+    <div class="fp-slot"><div class="fp-art" style="--ar:${w} / ${h};--arn:${(w / h).toFixed(5)}">
+      <img class="fp-layer" src="${zone.art}" alt="" draggable="false">
+      <img class="fp-fog" src="${zone.fog}${stage}.webp" alt="" draggable="false" style="${fogBox}">
       ${discs}
-    </div>
+    </div></div>
     <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
     <div class="fp-top">${topBar("", "", "")}</div>
     <footer class="dock roomdock fp-dock"><div class="dock-row three">${dockBox(Assets.iconMap, "Map", 'data-act="go:town"')}</div></footer>
   </div>`;
 }
 
-// The town map: not built yet, so it says Coming Soon, with a way back to where the player came from.
+// The town map: one painting the player drags around, with soft fog at its edges. Each zone has a disc that opens its floorplan.
+export const TOWN_MAP = { w: 740, h: 1021, art: "map/town_map.webp", edge: "map/town_fog_edge.webp" };
+export const TOWN_DISCS = [{ zone: 1, x: 279, y: 385 }];
+
 function town(state) {
-  const back = state.townFrom && state.townFrom !== "town" ? state.townFrom : "board";
-  return `<div class="screen paper town">
-    ${topBar("Map", "", levelPill(state))}
-    <div class="shop-soon"><div class="soon-card"><h1>Coming Soon</h1></div></div>
-    <div class="town-back"><button class="plate cream lg" data-act="town-back"><span class="btn-label">Back</span></button></div>
+  const discs = TOWN_DISCS.map((at) => {
+    const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
+    return `<button class="tm-disc" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}" style="left:${at.x}px;top:${at.y}px">${img(Assets.discFloorplan, "")}<b>${zone.name}</b></button>`;
+  }).join("");
+  return `<div class="screen town-map">
+    <div class="tm-view"><div class="tm-space" style="width:${TOWN_MAP.w}px;height:${TOWN_MAP.h}px">
+      <img class="tm-layer" src="${TOWN_MAP.art}" alt="" draggable="false">
+      <img class="tm-layer tm-edge" src="${TOWN_MAP.edge}" alt="" draggable="false">
+      ${discs}
+    </div></div>
+    <div class="tm-top">${topBar("", "", levelPill(state))}</div>
+    <footer class="dock roomdock fp-dock tm-dock"><div class="dock-row three">${dockBox(Assets.iconHome, "Menu", 'data-act="go:home"')}</div></footer>
   </div>`;
 }
 

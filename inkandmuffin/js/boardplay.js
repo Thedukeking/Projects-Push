@@ -205,14 +205,14 @@ function at(col, row, cols) {
 }
 
 // Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
-// Every corner holds four pairs, so its pieces can be merged once they are free. All of them are tier 1 or 2 from
-// chains open at Zone 1 Level 1 (yarn, buttons, timber, fixings, blue paint), so every bunny can be freed early.
+// Every corner holds four pairs, so its pieces can be merged once they are free. All of them are Yarn or Timber,
+// tier 1 or 2, the two chains the player starts with.
 const BUNNY_SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
 const BUNNY_PAIRS = [
-  [["yarn", 1], ["yarn", 2], ["timber", 1], ["fixings", 1]],
-  [["yarn", 1], ["yarn", 2], ["bluepaint", 1], ["buttons", 1]],
-  [["yarn", 1], ["timber", 2], ["bluepaint", 2], ["yarn", 2]],
-  [["yarn", 1], ["fixings", 2], ["buttons", 2], ["yarn", 2]],
+  [["yarn", 1], ["yarn", 2], ["timber", 1], ["timber", 2]],
+  [["timber", 1], ["yarn", 2], ["yarn", 1], ["timber", 2]],
+  [["yarn", 1], ["timber", 2], ["timber", 1], ["yarn", 2]],
+  [["timber", 1], ["yarn", 1], ["timber", 2], ["yarn", 2]],
 ];
 // Spots that share a pair sit side by side: outer row, inner row, corner edge, inner tip.
 const BUNNY_SLOTS = [0, 0, 2, 1, 1, 2, 3, 3];

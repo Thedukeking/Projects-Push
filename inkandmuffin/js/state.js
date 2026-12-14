@@ -1,5 +1,6 @@
 import {
   SETTINGS, baseCount, builtCount, chainMax, chainOpen, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
+  REACHED, ROOM, ROOM_IDS, allItems, callbackWaiting, chainArrives, roomById, roomOfItem, waitingChains,
 } from "./settings.js";
 import {
   ensureBaskets, rollBigGiftTier,
@@ -57,7 +58,7 @@ function safely(label, step) {
 
 function blankStages() {
   const stages = {};
-  for (const item of roomItems()) stages[item.id] = null;
+  for (const item of allItems()) stages[item.id] = null;
   return stages;
 }
 
@@ -114,6 +115,9 @@ function starterBoard() {
 }
 
 export function freshState() {
+  REACHED.area = 1;
+  REACHED.level = 1;
+  ROOM.id = "living";
   return {
     v: SAVE_VERSION,
     paws: SETTINGS.paw.cap,
@@ -132,6 +136,10 @@ export function freshState() {
     ownedStyles: {},
     styleNew: false,
     unlockedRooms: ["living"],
+    // Zone 1 level reached: each finished room opens the next level and its room.
+    reached: 1,
+    finishedRooms: [],
+    roomId: "living",
     furnTab: "decor",
     board: starterBoard(),
     boxes: boxIndexes(),
@@ -185,6 +193,8 @@ function sanitize(raw) {
   state.photo = null;
   state.photoNext = "";
   state.stages = { ...base.stages, ...raw.stages };
+  // Pieces that are no longer in any room (the old Teapot and Vase) drop out of the save.
+  for (const key of Object.keys(state.stages)) if (!(key in base.stages)) delete state.stages[key];
   // Orders only reach the board from a hammer tap.
   state.wave = [];
   state.chosen = { ...base.chosen, ...(raw.chosen || {}) };
@@ -215,9 +225,20 @@ function sanitize(raw) {
     state.orders = state.orders.filter((order) => !(order.piece === state.modal.itemId && !order.items.some((ask) => ask.got)));
   }
   state.orders.forEach((order) => { if (order) order.hammers = 0; });
-  state.roomId = typeof raw.roomId === "string" ? raw.roomId : "living";
+  // Rooms finished and the level reached. A save from before rooms had levels counts a finished Living Room as Level 2.
+  state.finishedRooms = Array.isArray(raw.finishedRooms) ? raw.finishedRooms.filter((id) => ROOM_IDS.includes(id)) : (raw.finished ? ["living"] : []);
+  state.finished = state.finishedRooms.includes("living");
+  state.reached = Math.max(1, Math.min(ROOM_IDS.length, Number(raw.reached) || 1, 99));
+  for (const id of state.finishedRooms) state.reached = Math.max(state.reached, Math.min(ROOM_IDS.length, roomById(id).level + 1));
+  state.unlockedRooms = state.unlockedRooms.filter((id) => ROOM_IDS.includes(id));
+  for (const id of ROOM_IDS) if (roomById(id).level <= state.reached && !state.unlockedRooms.includes(id)) state.unlockedRooms.push(id);
+  if (!state.unlockedRooms.includes("living")) state.unlockedRooms.unshift("living");
+  setReached(state);
+  state.roomId = typeof raw.roomId === "string" && state.unlockedRooms.includes(raw.roomId) ? raw.roomId : "living";
+  ROOM.id = state.roomId;
   state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
+  freshenOrders(state);
   // Daily Build and the Weekly board are gone. Their save fields are dropped and the rest of the save carries on.
   for (const key of ["daily", "daybuild", "dailyItems", "rewards"]) delete state[key];
   for (const key of Object.keys(state.discovered)) if (!SETTINGS.chains[key]) delete state.discovered[key];
@@ -240,6 +261,45 @@ function sanitize(raw) {
   dropEarlyGenerators(state);
   syncRoomOrders(state);
   return state;
+}
+
+// The game's reached level drives which chains are open (settings REACHED).
+export function setReached(state) {
+  REACHED.area = 1;
+  REACHED.level = Math.max(1, state.reached || 1);
+  ROOM.id = state.roomId || "living";
+}
+
+// An order from an older build whose piece now asks for different things is rebuilt, if nothing has gone in yet.
+// Orders for pieces that are gone, or whose chain has not arrived, come off the board.
+function freshenOrders(state) {
+  const fix = (list) => (Array.isArray(list) ? list : []).filter((order) => {
+    if (!order || !order.piece) return !!order;
+    const item = itemById(order.piece);
+    if (!item || callbackWaiting(item)) return false;
+    const want = itemNeeds(item).map((need) => `${need.chain}:${need.tier}`).join(",");
+    const have = (order.items || []).map((ask) => `${ask.chain}:${ask.tier}`).join(",");
+    if (want !== have && !(order.items || []).some((ask) => ask.got)) {
+      order.items = itemNeeds(item).map((need) => ({ chain: need.chain, tier: need.tier, got: false }));
+      order.paws = order.items.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
+    }
+    order.home = roomOfItem(order.piece) || order.home;
+    return true;
+  });
+  state.orders = fix(state.orders);
+  for (const key of Object.keys(state.parkedOrders || {})) {
+    state.parkedOrders[key] = fix(state.parkedOrders[key]);
+    if (!state.parkedOrders[key].length || !ROOM_IDS.includes(key)) delete state.parkedOrders[key];
+  }
+}
+
+// The locked hammer line: what the piece still needs, and where that arrives.
+export function waitText(id) {
+  const item = itemById(id);
+  const chains = waitingChains(item);
+  if (!chains.length) return "";
+  const names = chains.map((chain) => SETTINGS.chains[chain].name).join(" And ");
+  return `Needs ${names}, Unlocks In ${chainArrives(chains[0])}`;
 }
 
 export function unlocked(state, id) {
@@ -267,8 +327,8 @@ export function countItem(state, chain, tier) {
 export function discKind(state, id) {
   const item = itemById(id);
   if (!item || (state.stages[id] ?? 0) >= 3 || !unlocked(state, id)) return "none";
-  // Pieces with a callback have no hammer. A piece whose order is already on the board shows a grey hammer.
-  if (item.callback) return "none";
+  // A callback whose chain has not arrived shows a grey hammer with a padlock. A piece whose order is already on the board shows a grey hammer.
+  if (callbackWaiting(item)) return "locked";
   return (state.orders || []).some((order) => order && order.piece === id) ? "grey" : "gold";
 }
 
@@ -426,7 +486,7 @@ function orderWho(state, slot) {
 // Main board orders follow the room: one order for each kept piece that is open and not yet Perfect.
 // Pieces marked hidden in settings stay in the room but give no orders.
 function openOrderPieces(state) {
-  return roomItems().filter((item) => !item.hidden && !item.callback && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+  return roomItems().filter((item) => !item.hidden && !callbackWaiting(item) && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
 }
 
 function roomOrder(state, item, slot) {
@@ -497,7 +557,7 @@ function pendingPieces(state) {
 function addPieceOrder(state, id) {
   const item = itemById(id);
   const at = (state.orders || []).findIndex((order) => order && order.piece === id);
-  if (!item || at >= 0) return at;
+  if (!item || at >= 0 || callbackWaiting(item)) return at;
   state.orders.push(roomOrder(state, item, state.orders.length));
   grantBaskets(state, item);
   return state.orders.length - 1;
@@ -990,6 +1050,15 @@ function tapCell(state, index, effects) {
   return fail();
 }
 
+// From Zone 1 Level 4 the Wood Crate sometimes drops a Potted Tomato, until the player has a Seed Tray.
+function seedDrop(state, chain) {
+  const rule = SETTINGS.seedDrop;
+  if (!rule || chain !== rule.from || !chainOpen(rule.chain)) return null;
+  const hold = [...(state.board || []), ...(state.storage || [])];
+  if (hold.some((cell) => cell && cell.kind === "basket" && cell.chain === rule.chain)) return null;
+  return Math.random() < rule.chance ? { chain: rule.chain, tier: rule.tier } : null;
+}
+
 function dropFromBasket(state, index, effects) {
   const cells = playCells(state);
   const basket = cells && cells[index];
@@ -1006,7 +1075,7 @@ function dropFromBasket(state, index, effects) {
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
-  cells[spot] = rollDrop(basket.chain, basket.level);
+  cells[spot] = seedDrop(state, basket.chain) || rollDrop(basket.chain, basket.level);
   const made = cells[spot];
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
   state.pop = { which: "main", index: spot, until: Date.now() + 400, tier: made.tier || 1 };
@@ -1127,23 +1196,9 @@ function buildPiece(state, id, effects) {
   state.reactUntil = Date.now() + 900;
   effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
-  const target = SETTINGS.rooms.living.buildTarget || roomItems().length;
-  const done = builtCount(state.stages) >= target;
-  let cheerModal = null;
-  if (done && !state.finished) {
-    state.finished = true;
-    const gift = SETTINGS.roomClear;
-    addPaws(state, gift.paws);
-    addCoins(state, gift.coins);
-    if (!state.unlockedRooms.includes("kitchen")) state.unlockedRooms.push("kitchen");
+  const cheerModal = finishRoom(state, roomOfItem(id));
+  if (cheerModal) {
     state.queue = state.queue.filter((modal) => modal.type !== "info");
-    cheerModal = {
-      type: "celebrate",
-      coins: gift.coins,
-      paws: gift.paws,
-      title: "Living Room",
-      text: `The Living Room is finished. The Kitchen is unlocked on the Map. Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
-    };
     state.queue.push(cheerModal);
     effects.push({ sound: "win" });
   }
@@ -1155,9 +1210,51 @@ function buildPiece(state, id, effects) {
   effects.push({ built: id });
 }
 
+// A room is finished once its required pieces are built. That opens the next level: its room, its chains and generators.
+function finishRoom(state, roomId) {
+  const room = SETTINGS.rooms[roomId];
+  if (!room || (state.finishedRooms || []).includes(roomId)) return null;
+  if (builtCount(state.stages, roomId) < (room.buildTarget || room.items.length)) return null;
+  state.finishedRooms = [...(state.finishedRooms || []), roomId];
+  if (roomId === "living") state.finished = true;
+  const gift = SETTINGS.roomClear;
+  addPaws(state, gift.paws);
+  addCoins(state, gift.coins);
+  const next = ROOM_IDS.map((id) => ({ id, room: SETTINGS.rooms[id] })).find((row) => row.room.level === room.level + 1);
+  let line = "Every room in the Bungalow is finished.";
+  if (next) {
+    state.reached = Math.max(state.reached || 1, next.room.level);
+    if (!state.unlockedRooms.includes(next.id)) state.unlockedRooms.push(next.id);
+    setReached(state);
+    line = `The ${next.room.name} is unlocked on the Floorplan.`;
+  }
+  return {
+    type: "celebrate",
+    coins: gift.coins,
+    paws: gift.paws,
+    title: room.name,
+    text: `The ${room.name} is finished. ${line} Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
+  };
+}
+
+// Moving to another open room from the Floorplan. Its own orders come back to the board; the others wait.
+function enterRoom(state, id, effects) {
+  if (!ROOM_IDS.includes(id) || !(state.unlockedRooms || []).includes(id)) return fail();
+  state.roomId = id;
+  ROOM.id = id;
+  syncRoomOrders(state);
+  return go(state, "room", effects);
+}
+
 function openPiece(state, id, effects) {
   const item = itemById(id);
-  if (!item || item.callback || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
+  if (!item || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
+  // A callback whose chain has not arrived: show what it needs, and send no order.
+  if (callbackWaiting(item)) {
+    state.modal = { type: "piece-locked", itemId: id };
+    effects.push({ sound: "tap" });
+    return ok();
+  }
   // A grey hammer: this order is already on the board. Say so and stay in the room.
   if ((state.orders || []).some((order) => order && order.piece === id)) {
     effects.push({ sound: "tap", hammerTip: { id, text: "Order On The Board" } });
@@ -1226,6 +1323,7 @@ function apply(state, action, arg, effects) {
     const modal = state.modal;
     if (!modal || modal.type !== "piece-order") return fail();
     state.modal = null;
+    if (callbackWaiting(itemById(modal.itemId))) return fail();
     let slot = state.orders.findIndex((order) => order && order.piece === modal.itemId);
     if (slot < 0) slot = addPieceOrder(state, modal.itemId);
     effects.push({ landOrder: slot, sound: "tap" });
@@ -1383,14 +1481,12 @@ function apply(state, action, arg, effects) {
   else if (action.startsWith("locked:")) {
     state.modal = { type: "info", title: "Locked", text: lockText(action.slice(7)) };
     result = ok();
-  } else if (action.startsWith("soon:")) {
-    const order = ["Living Room", "Kitchen", "Bedroom", "Bathroom", "Garden"];
+  } else if (action.startsWith("room:")) result = enterRoom(state, action.slice(5), effects);
+  else if (action.startsWith("soon:")) {
+    const order = ROOM_IDS.map((id) => SETTINGS.rooms[id].name);
     const name = action.slice(5);
     const prev = order[Math.max(0, order.indexOf(name) - 1)] || "Living Room";
     state.modal = { type: "info", title: name, label: "Close", text: `The ${name} Unlocks When The ${prev} Is Finished` };
-    result = ok();
-  } else if (action.startsWith("room-wait:")) {
-    state.modal = { type: "info", title: action.slice(10), text: "This room is unlocked. The furniture is still being painted, so there is nothing to build in here yet." };
     result = ok();
   } else if (action.startsWith("basket:")) result = tapBasket(state, action.slice(7), effects);
   else if (action.startsWith("apply-style:")) {
@@ -1496,7 +1592,7 @@ function recover(state, action, effects) {
     effects.push({ sound: "tap" });
     return ok();
   }
-  if (action.startsWith("open:") && itemById(action.slice(5))) {
+  if (action.startsWith("open:") && itemById(action.slice(5)) && !callbackWaiting(itemById(action.slice(5)))) {
     state.screen = "board";
     state.modal = { type: "piece-order", itemId: action.slice(5) };
     return ok();
@@ -1558,24 +1654,10 @@ export function createGame(storage = globalThis.localStorage) {
     state.modal = null;
     state.queue = [];
     for (const item of roomItems()) {
-      if (!item.callback) buildPiece(state, item.id, []);
+      if (!callbackWaiting(item)) buildPiece(state, item.id, []);
     }
     state.modal = null;
     syncRoomOrders(state);
-    if (!state.finished && roomItems().every((row) => (state.stages[row.id] ?? 0) >= 3)) {
-      state.finished = true;
-      const gift = SETTINGS.roomClear;
-      addPaws(state, gift.paws);
-      addCoins(state, gift.coins);
-      if (!state.unlockedRooms.includes("kitchen")) state.unlockedRooms.push("kitchen");
-      enqueue(state, {
-        type: "celebrate",
-        coins: gift.coins,
-        paws: gift.paws,
-        title: "Living Room",
-        text: `The Living Room is finished. The Kitchen is unlocked on the Map. Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
-      });
-    }
     persist();
   }
 

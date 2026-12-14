@@ -406,7 +406,11 @@ function pieceOrderBody(state) {
   const tiles = groups.map((row) => {
     const name = chainName(row.chain, row.tier);
     const badge = row.count > 1 ? `<span class="need-count num">×${row.count}</span>` : "";
-    return `<div class="need-tile"><div class="need-icon">${boundsIcon(Assets.chain(row.chain, row.tier), name, 1)}${badge}</div><span class="need-name">${name}</span></div>`;
+    // Not found yet: the Recipe Book's own silhouette with its question mark. Found items keep their full colour art.
+    const art = known(state, row.chain, row.tier)
+      ? boundsIcon(Assets.chain(row.chain, row.tier), name, 1)
+      : `<span class="mystery" aria-label="Not Found Yet">${img(Assets.chain(row.chain, row.tier), "", 'class="sil"')}<i aria-hidden="true">?</i></span>`;
+    return `<div class="need-tile"><div class="need-icon">${art}${badge}</div><span class="need-name">${name}</span></div>`;
   }).join("");
   return `<div class="card piece-order" data-act="stop">
     <span class="piece-kicker">New Order</span>

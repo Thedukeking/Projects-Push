@@ -62,6 +62,11 @@ export const SETTINGS = {
     ],
   },
 
+  // Zones keyed by number. Players see the name; the game keeps the number. Each zone opens its own floorplan page.
+  zones: {
+    1: { name: "Bungalow", floorplan: "house", art: "map/zone1_floorplan.webp", fog: "map/zone1_fog_" },
+  },
+
   baskets: {
     yarn: "Yarn Basket",
     timber: "Wood Crate",

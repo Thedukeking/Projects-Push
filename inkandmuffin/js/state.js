@@ -161,6 +161,8 @@ export function freshState() {
     excitedUntil: { ink: 0, muffin: 0 },
     pop: null,
     reactUntil: 0,
+    photo: null,
+    photoNext: "",
   };
 }
 
@@ -169,8 +171,11 @@ function sanitize(raw) {
   // This is a test build. A save from an older build is not carried over; the game starts fresh.
   if (!raw || raw.v !== SAVE_VERSION || !raw.stages) return base;
   const state = { ...base, ...raw };
-  // A recycle question never survives a reload.
+  // A recycle question never survives a reload, and neither does a photo.
   if (state.modal && state.modal.type === "recycle") state.modal = null;
+  if (state.modal && state.modal.type === "built") state.modal = null;
+  state.photo = null;
+  state.photoNext = "";
   state.stages = { ...base.stages, ...raw.stages };
   // Orders only reach the board from a hammer tap.
   state.wave = [];
@@ -454,7 +459,7 @@ function enqueue(state, modal) {
 }
 
 function flush(state) {
-  if (state.modal) return;
+  if (state.modal || state.photo || state.photoNext) return;
   if (state.queue.length) state.modal = state.queue.shift();
 }
 
@@ -695,6 +700,7 @@ function go(state, screen, effects) {
   if (screen === "daybuild" && !SETTINGS.dailyEnabled) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   state.modal = null;
+  state.photo = null;
   state.wave = [];
   state.repairId = null;
   state.armed = null;
@@ -1051,9 +1057,8 @@ function drop(state, arg, effects) {
   if (!fromItem || fromItem.cobweb) return fail();
 
   if (arg.to.area === "recycle" || arg.to.area === "sell") {
-    // On the main board the player is asked first. The item stays where it is until they say yes.
-    if (which === "main" && (arg.from.area === "cell" || arg.from.area === "store")) return askRecycle(state, arg.from, fromItem, effects);
-    return recycleNow(state, which, arg.from, fromItem, effects);
+    // The player is asked first on every board. The item stays where it is until they say yes.
+    return askRecycle(state, which, arg.from, fromItem, effects);
   }
 
   if (arg.to.area === "order") {
@@ -1062,9 +1067,9 @@ function drop(state, arg, effects) {
 
   if ((arg.to.area === "storage" || arg.to.area === "store") && which === "main") {
     if (arg.from.area !== "cell") return fail();
-    let slot = arg.to.area === "store" ? arg.to.index : state.storage.findIndex((cell) => !cell);
-    if (state.storage[slot]) slot = state.storage.findIndex((cell) => !cell);
-    if (slot < 0 || state.storage[slot]) {
+    // Anywhere on the box will do: the piece goes in the first empty slot.
+    const slot = state.storage.findIndex((cell) => !cell);
+    if (slot < 0) {
       effects.push({ toast: "Storage is full." });
       return fail();
     }
@@ -1116,16 +1121,18 @@ function recycleName(item) {
 }
 
 // The last generator of a chain, counting the board and storage, cannot be recycled unless its chain is unlocked in settings.
-function lastGenerator(state, item) {
+function lastGenerator(state, item, which = "main") {
   if (item.kind !== "basket" || SETTINGS.recycle.unlockedChains.includes(item.chain)) return false;
-  const held = [...state.board, ...state.storage].filter((cell) => cell && cell.kind === "basket" && cell.chain === item.chain);
+  const cells = cellsOf(state, which) || [];
+  const held = [...cells, ...(which === "main" ? state.storage : [])].filter((cell) => cell && cell.kind === "basket" && cell.chain === item.chain);
   return held.length <= 1;
 }
 
-function askRecycle(state, from, item, effects) {
-  const locked = lastGenerator(state, item);
+function askRecycle(state, which, from, item, effects) {
+  const locked = lastGenerator(state, item, which);
   state.modal = {
     type: "recycle",
+    which,
     from: { area: from.area, index: from.index },
     name: recycleName(item),
     gain: locked ? { paws: 0, coins: 0 } : recycleGain(item),
@@ -1448,7 +1455,11 @@ function buildPiece(state, id, effects) {
     effects.push({ sound: "win" });
   }
 
-  state.modal = { type: "built", itemId: id };
+  // No pop-up: the game heads back to the room for the photo. Anything already showing waits its turn.
+  if (state.modal && state.modal.type !== "piece-order") state.queue.unshift(state.modal);
+  state.modal = null;
+  state.photoNext = id;
+  effects.push({ built: id });
 }
 
 function openPiece(state, id, effects) {
@@ -1456,7 +1467,7 @@ function openPiece(state, id, effects) {
   if (!item || item.callback || !unlocked(state, id) || (state.stages[id] ?? 0) >= 3) return fail();
   // A grey hammer: this order is already on the board. Say so and stay in the room.
   if ((state.orders || []).some((order) => order && order.piece === id)) {
-    effects.push({ sound: "tap", toast: "Order On The Board", mid: true });
+    effects.push({ sound: "tap", hammerTip: { id, text: "Order On The Board" } });
     return ok();
   }
   go(state, "board", effects);
@@ -1545,18 +1556,31 @@ function apply(state, action, arg, effects) {
   if (action === "recycle-yes") {
     const modal = state.modal;
     if (!modal || modal.type !== "recycle" || modal.locked) return fail();
-    const item = readFrom(state, "main", modal.from);
+    const which = modal.which || "main";
+    const item = readFrom(state, which, modal.from);
     state.modal = null;
-    if (!item || item.cobweb || lastGenerator(state, item)) return fail();
-    recycleNow(state, "main", modal.from, item, effects);
+    if (!item || item.cobweb || lastGenerator(state, item, which)) return fail();
+    recycleNow(state, which, modal.from, item, effects);
+    effects.push({ binWiggle: true });
     flush(state);
     return ok();
   }
 
-  if (action === "see-it") {
-    if (!state.modal || state.modal.type !== "built") return fail();
-    state.modal = null;
+  if (action === "photo-go") {
+    const id = state.photoNext;
+    if (!id) return fail();
+    state.photoNext = "";
     go(state, "room", effects);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    state.photo = { id, at: Date.now(), tilt: Number((side * (2 + Math.random() * 4)).toFixed(1)) };
+    effects.push({ sound: "photo" });
+    return ok();
+  }
+
+  if (action === "photo-skip" || action === "photo-done") {
+    if (!state.photo) return fail();
+    state.photo = null;
+    if (action === "photo-done") effects.push({ sound: "none" });
     flush(state);
     return ok();
   }

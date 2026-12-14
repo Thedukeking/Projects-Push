@@ -207,14 +207,14 @@ export const SETTINGS = {
       items: [
         { id: "sofa", name: "Sofa", art: "lr/sofa", unlockAfter: "", needs: [{ chain: "timber", tier: 3 }, { chain: "timber", tier: 3 }, { chain: "yarn", tier: 3 }, { chain: "buttons", tier: 1 }] },
         { id: "rug", name: "Rug", art: "lr/rug", unlockAfter: "sofa", needs: [{ chain: "yarn", tier: 3 }, { chain: "yarn", tier: 3 }] },
-        { id: "wall", name: "Wall Paint", art: "lr/bg_painted", unlockAfter: "sofa", needs: [{ chain: "bluepaint", tier: 3 }, { chain: "bluepaint", tier: 3 }] },
+        { id: "wall", name: "Wall Paint", caption: "Fresh Paint", art: "lr/bg_painted", unlockAfter: "sofa", needs: [{ chain: "bluepaint", tier: 3 }, { chain: "bluepaint", tier: 3 }] },
         { id: "lamp", name: "Lamp", art: "lr/lamp", unlockAfter: "sofa", needs: [{ chain: "yarn", tier: 5 }, { chain: "bluepaint", tier: 4 }] },
         { id: "table", name: "Coffee Table", art: "lr/rug_table", unlockAfter: "rug", needs: [{ chain: "timber", tier: 4 }, { chain: "timber", tier: 4 }, { chain: "fixings", tier: 1 }] },
         { id: "cushions", name: "Cushions", art: "lr/sofa_cushions_muffin", unlockAfter: "rug", needs: [{ chain: "yarn", tier: 4 }, { chain: "yarn", tier: 4 }, { chain: "buttons", tier: 1 }] },
         { id: "painting", name: "Painting", art: "lr/painting", unlockAfter: "wall", needs: [{ chain: "bluepaint", tier: 4 }, { chain: "timber", tier: 4 }] },
         { id: "bookcase", name: "Bookcase", art: "lr/bookcase", unlockAfter: "wall", needs: [{ chain: "timber", tier: 6 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }, { chain: "fixings", tier: 2 }] },
         // Callbacks: these need pieces from later rooms, so they stay closed for now.
-        { id: "vase", name: "Vase of Flowers", art: "lr/bookcase_vase", unlockAfter: "bookcase", needs: [{ chain: "flowers", tier: 2 }, { chain: "bluepaint", tier: 4 }] },
+        { id: "vase", name: "Vase of Flowers", caption: "The Flowers", art: "lr/bookcase_vase", unlockAfter: "bookcase", needs: [{ chain: "flowers", tier: 2 }, { chain: "bluepaint", tier: 4 }] },
         { id: "teapot", name: "Teapot", art: "lr/rug_table_teapot", unlockAfter: "table", needs: [{ chain: "kitchenware", tier: 3 }] },
       ],
     },

@@ -1,4 +1,4 @@
-const CACHE = "ink-muffin-merge-v34";
+const CACHE = "ink-muffin-merge-v35";
 
 self.addEventListener("install", () => self.skipWaiting());
 

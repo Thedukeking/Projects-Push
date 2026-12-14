@@ -230,14 +230,11 @@ export function layBoard() {
       board[at(c, r, cols)] = { chain, tier: Math.min(tier, chainMax(chain)), cobweb: true };
     });
   });
-  // The Yarn Basket starts in the middle of the board, with a few pieces just above it.
+  // The Yarn Basket and the Wood Crate start in the middle of the board, one tile apart.
   const mc = Math.floor((cols - 1) / 2);
   const mr = Math.floor((rows - 1) / 2);
-  board[at(mc, mr, cols)] = { kind: "basket", chain: "yarn", level: 1 };
-  board[at(mc - 1, mr - 1, cols)] = { chain: "yarn", tier: 1 };
-  board[at(mc, mr - 1, cols)] = { chain: "yarn", tier: 1 };
-  board[at(mc + 1, mr - 1, cols)] = { chain: "yarn", tier: 2 };
-  board[at(mc, mr - 2, cols)] = { chain: "yarn", tier: 1 };
+  board[at(mc - 1, mr, cols)] = { kind: "basket", chain: "yarn", level: 1 };
+  board[at(mc + 1, mr, cols)] = { kind: "basket", chain: "timber", level: 1 };
   return board;
 }
 

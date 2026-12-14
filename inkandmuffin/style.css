@@ -1642,18 +1642,18 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .top h1:not(:empty) { flex: 1; padding: 0 4px; }
 .top .level-hold { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; min-width: 0; padding-left: 2px; }
 .top .level-hold { gap: 7px; }
-.level-badge { position: relative; width: 51px; height: 46px; margin: -9px 0; flex: none; display: block; }
-.level-badge .lv-badge { position: absolute; left: 0; top: 0; width: 51px; height: 46px; object-fit: contain; }
+.level-badge { position: relative; width: 38px; height: 34px; margin: 0; flex: none; display: block; }
+.level-badge .lv-badge { position: absolute; left: 0; top: 0; width: 38px; height: 34px; object-fit: contain; }
 .level-badge b {
   position: absolute; inset: 0; z-index: 2;
   display: flex; align-items: center; justify-content: center;
   padding-top: 1px;
-  font-family: Fredoka, sans-serif; font-weight: 700; font-size: 21px; line-height: 1; letter-spacing: 0;
-  color: #fff6e2; -webkit-text-stroke: 1.6px #463c10; paint-order: stroke fill; text-shadow: none;
+  font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: 0;
+  color: #fff6e2; -webkit-text-stroke: 1.2px #463c10; paint-order: stroke fill; text-shadow: none;
 }
-.level-badge.digits-2 b { font-size: 20px; }
-.level-badge.digits-3 b { font-size: 16px; -webkit-text-stroke-width: 1.3px; }
-.level-badge.digits-4 b { font-size: 12.5px; -webkit-text-stroke-width: 1.1px; }
+.level-badge.digits-2 b { font-size: 15px; }
+.level-badge.digits-3 b { font-size: 12px; -webkit-text-stroke-width: 1px; }
+.level-badge.digits-4 b { font-size: 9.5px; -webkit-text-stroke-width: 0.85px; }
 .top .level-hold .xpbar {
   position: relative; flex: 1 1 auto; width: auto; min-width: 36px; height: 13px;
   border-radius: 99px; background: #fffaf3; border: 2px solid #2b2118; overflow: hidden; box-sizing: border-box;
@@ -1692,9 +1692,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes tip-out { from { opacity: 1; } to { opacity: 0; } }
 
-/* Polaroid after a build. Every part runs on one 5.2s clock; --d picks the clock up after a redraw. */
+/* Polaroid after a build. Every part runs on one 6.4s clock (PHOTO_MS in state.js); --d picks the clock up after a redraw. */
 .photo-on .photo-fx, .photo-on .photo-fx * , .photo-on .photo-before, .photo-on .photo-after, .photo-on .scene .disc {
-  animation-duration: 5200ms; animation-timing-function: linear; animation-fill-mode: both; animation-delay: var(--d, 0ms);
+  animation-duration: 6400ms; animation-timing-function: linear; animation-fill-mode: both; animation-delay: var(--d, 0ms);
 }
 .photo-fx { position: absolute; inset: 0; z-index: 60; overflow: hidden; }
 .photo-on .scene .disc { animation-name: photo-discs; }
@@ -1717,18 +1717,45 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   font-family: Caveat, cursive; font-weight: 600; line-height: 1; color: #3a344e;
   text-shadow: 1px 1.5px 0 rgba(90, 60, 40, 0.22);
 }
-@keyframes photo-discs { 0% { opacity: 1; } 13.46% { opacity: 1; } 18.27% { opacity: 0; } 90.38% { opacity: 0; } 98.08% { opacity: 1; } 100% { opacity: 1; } }
-@keyframes photo-before { 0% { visibility: visible; } 19.42% { visibility: visible; } 19.62% { visibility: hidden; } 100% { visibility: hidden; } }
-@keyframes photo-after { 0% { visibility: hidden; } 19.42% { visibility: hidden; } 19.62% { visibility: visible; } 100% { visibility: visible; } }
-@keyframes photo-flash { 0% { opacity: 0; } 19.13% { opacity: 0; } 19.23% { opacity: 1; } 22.12% { opacity: 1; animation-timing-function: cubic-bezier(.35, 0, .65, 1); } 43.27% { opacity: 0; } 100% { opacity: 0; } }
-@keyframes photo-dim { 0% { opacity: 0; } 23.08% { opacity: 0; } 34.62% { opacity: 1; } 77.88% { opacity: 1; } 88.46% { opacity: 0; } 100% { opacity: 0; } }
-@keyframes photo-develop { 0% { opacity: 1; } 38.46% { opacity: 1; } 65.38% { opacity: 0; } 100% { opacity: 0; } }
+/* 0-1.5s the room as it was. 1.5s an instant flash, fading over 1.6s. 2.57s the photo rises (0.8s) and settles.
+   5.27s it slides off while the counters tick. The room discs come back once it has gone. */
+@keyframes photo-discs { 0% { opacity: 1; } 17.19% { opacity: 1; } 21.88% { opacity: 0; } 95.31% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes photo-before { 0% { visibility: visible; } 23.59% { visibility: visible; } 23.75% { visibility: hidden; } 100% { visibility: hidden; } }
+@keyframes photo-after { 0% { visibility: hidden; } 23.59% { visibility: hidden; } 23.75% { visibility: visible; } 100% { visibility: visible; } }
+@keyframes photo-flash { 0% { opacity: 0; } 23.28% { opacity: 0; } 23.44% { opacity: 1; } 48.44% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes photo-dim { 0% { opacity: 0; } 40.16% { opacity: 0; } 50% { opacity: 1; } 82.34% { opacity: 1; } 92.19% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes photo-develop { 0% { opacity: 1; } 52.66% { opacity: 1; } 70.31% { opacity: 0; } 100% { opacity: 0; } }
 @keyframes photo-card {
   0% { transform: translateY(700px) rotate(calc(var(--tilt) * 1.8)); }
-  24.04% { transform: translateY(700px) rotate(calc(var(--tilt) * 1.8)); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
-  38.46% { transform: translateY(0) rotate(var(--tilt)); }
-  77.88% { transform: translateY(0) rotate(var(--tilt)); animation-timing-function: cubic-bezier(.5, 0, .8, .4); }
-  90.38% { transform: translate(560px, -30px) rotate(calc(var(--tilt) + 14deg)); }
+  40.16% { transform: translateY(700px) rotate(calc(var(--tilt) * 1.8)); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  52.66% { transform: translateY(-6px) rotate(var(--tilt)); animation-timing-function: ease-in-out; }
+  57.03% { transform: translateY(0) rotate(var(--tilt)); }
+  82.34% { transform: translateY(0) rotate(var(--tilt)); animation-timing-function: cubic-bezier(.5, 0, .8, .4); }
+  94.84% { transform: translate(560px, -30px) rotate(calc(var(--tilt) + 14deg)); }
   100% { transform: translate(560px, -30px) rotate(calc(var(--tilt) + 14deg)); }
 }
 .screen.board > .top .pills { position: static; transform: none; margin: 0; gap: 4px; }
+
+/* Room screen bottom row: the board's layout, buttons centred in the bar on the backdrop cream. */
+.dock.roomdock { justify-content: center; padding: 0 8px; }
+.roomdock .dock-row { flex: none; width: var(--gridw, 385px); max-width: 100%; }
+.roomdock .dockbox { background: #f3e6cf; }
+
+/* Floorplan: the zone's art and fog fill the screen. Only the gear sits on top, with the zone's name on a ribbon. */
+.screen.floorplan { background: #6ea34a; overflow: hidden; }
+.fp-layer { position: absolute; left: 0; top: 0; width: 390px; height: 844px; display: block; pointer-events: none; user-select: none; }
+.fp-disc { position: absolute; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
+.fp-disc img { width: 44px; height: 44px; display: block; }
+.fp-banner { position: absolute; left: 53px; top: 50px; width: 284px; height: 63px; z-index: 5; pointer-events: none; }
+.fp-ribbon { width: 284px; height: auto; display: block; filter: drop-shadow(0 3px 2px rgba(50, 30, 10, 0.35)); }
+.fp-title {
+  position: absolute; left: 47px; top: 0; width: 190px; height: 64px; box-sizing: border-box; padding-top: 2px;
+  display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  font-family: Fredoka, sans-serif; font-weight: 700; font-size: 27px; line-height: 1; letter-spacing: 0.3px; color: #4a2a14;
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.75);
+}
+.fp-top { position: absolute; left: 0; right: 0; top: 0; z-index: 6; }
+.fp-top .top { background: none; }
+
+/* Town map: Coming Soon, with a Back button under it. */
+.town-back { flex: none; display: flex; justify-content: center; padding: 0 24px 48px; }

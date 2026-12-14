@@ -42,6 +42,11 @@ export const Assets = {
   iconStyle: "img/ui/icon_style.webp",
   iconCamera: "img/ui/icon_camera.webp",
   iconMap: "img/ui/icon_map.webp",
+  iconFloorplan: "img/ui/icon_floorplan.webp",
+  iconBackToBoard: "img/ui/icon_back_to_board.webp",
+  discPadlock: "img/ui/disc_padlock.webp",
+  discFloorplan: "img/ui/disc_floorplan.webp",
+  bannerFrame: "img/ui/banner_frame.webp",
   outline(kind) {
     return `img/ui/outline_${kind}.webp`;
   },

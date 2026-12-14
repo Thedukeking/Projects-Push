@@ -70,7 +70,7 @@ export function createAudio(getPrefs) {
     nope() { tone(220, 0.08, "sine", 0.04); },
     jar() { tone(420, 0.08, "sine", 0.05); tone(640, 0.12, "triangle", 0.04, 0.06); },
     // A soft shutter click, timed with the camera flash.
-    photo() { setTimeout(() => { noise(0.05, 0.07); tone(1600, 0.03, "square", 0.015, 0.02); }, 230); },
+    photo() { setTimeout(() => { noise(0.05, 0.07); tone(1600, 0.03, "square", 0.015, 0.02); }, 1480); },
   };
 
   function startMusic() {

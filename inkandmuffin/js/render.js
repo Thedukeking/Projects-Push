@@ -3,8 +3,10 @@ import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
   SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName } from "./settings.js";
 import {
-  discKind, jarIndex, lockText, paintOpen, unlocked,
+  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked,
 } from "./state.js";
+
+export { PHOTO_COUNT_MS, PHOTO_MS };
 
 const TICK = `<i class="tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>`;
 const LOCK = `<svg class="locksvg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
@@ -164,10 +166,7 @@ function sceneHtml(state, interactive) {
   return layeredScene(state, interactive);
 }
 
-// The Polaroid after a build: one timeline, so a redraw picks up where it was.
-export const PHOTO_MS = 5200;
-// The counters start ticking up when the photo begins to slide away.
-export const PHOTO_COUNT_MS = 4050;
+// The Polaroid after a build runs on one timeline (see state.js), so a redraw picks up where it was.
 
 function photoCaption(item) {
   if (!item) return "";
@@ -619,7 +618,7 @@ function home(state) {
       <button class="plate green hero" data-act="play"><span class="btn-label">Play</span></button>
       <div class="home-grid">
         <button class="homecard shop" data-act="go:shop">${img(Assets.iconShop, "")}<b>Shop</b></button>
-        <button class="homecard house" data-act="go:house">${img(Assets.iconMap, "")}<b>Map</b></button>
+        <button class="homecard house" data-act="go:town">${img(Assets.iconMap, "")}<b>Map</b></button>
       </div>
     </div>
   </div>`;
@@ -636,10 +635,12 @@ function room(state, layout) {
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, true)}</div></div></div>
     ${photoHtml(state)}
-    <footer class="dock">
-      <button class="plate cream dockbtn mapbtn" data-act="go:home" aria-label="Main Menu">${img(Assets.iconHome, "")}<span class="btn-label">Main Menu</span></button>
-      <button class="plate green boardgo" data-act="go:board"><span class="btn-label">Go To Board</span></button>
-      <span class="dockbtn dock-spacer" aria-hidden="true"></span>
+    <footer class="dock roomdock">
+      <div class="dock-row three">
+        ${dockBox(Assets.iconFloorplan, "Floorplan", 'data-act="floorplan"')}
+        ${dockBox(Assets.iconMap, "Map", 'data-act="go:town"')}
+        ${dockBox(Assets.iconBackToBoard, "Back To Board", 'data-act="go:board"')}
+      </div>
     </footer>
   </div>`;
 }
@@ -696,7 +697,7 @@ function storageBox(state) {
 }
 
 function boardDock(state, which) {
-  const middle = dockBox(Assets.iconMap, "Map", 'data-act="go:house"');
+  const middle = dockBox(Assets.iconMap, "Map", 'data-act="go:town"');
   return `<div class="boarddock">
       <div class="dock-row two">
         <div class="dockbox recyclebox" data-drop="recycle" aria-label="Recycle">${img(Assets.recycleBin, "", 'class="dock-ic"')}<b>Recycle</b></div>
@@ -886,38 +887,55 @@ const ROOM_ORDER = ["living", "kitchen", "bedroom", "bathroom", "garden"];
 
 function roomUnlocked(state, id) {
   if (id === "living") return true;
+  if ((state.unlockedRooms || []).includes(id)) return true;
   const index = ROOM_ORDER.indexOf(id);
   const prev = ROOM_ORDER[index - 1];
   if (prev === "living") return !!state.finished;
   return (state.revealedRooms || []).includes(prev) && !!state.finished && prev === "living";
 }
 
-function house(state, mapRooms) {
-  const rooms = mapRooms && mapRooms.rooms ? mapRooms.rooms : {};
-  const mists = [];
-  const labels = [];
-  for (const id of ROOM_ORDER) {
-    const spec = rooms[id] || {};
-    const rect = spec.rect || { x: 10, y: 10, w: 30, h: 20 };
-    const badge = spec.badge || { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
-    const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
-    const open = roomUnlocked(state, id);
-    if (!open && id !== "living") {
-      mists.push(`<img class="map-mist" data-room="${id}" src="map/mist_${id}.webp" alt="">`);
-    }
-    labels.push(`<b class="map-name" style="left:${badge.x}%;top:${badge.y}%;width:${rect.w}%">${meta.name}</b>`);
-    labels.push(open
-      ? `<button class="map-hammer" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" style="left:${badge.x}%;top:${badge.y}%">${img(Assets.roomHouse, "")}</button>`
-      : `<button class="map-lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" style="left:${badge.x}%;top:${badge.y}%">${LOCK}</button>`);
+// Where each room's disc sits on the Zone 1 floorplan, in screen points (390 x 844).
+const FLOORPLAN_DISCS = {
+  living: { x: 259.7, y: 564.7 },
+  kitchen: { x: 316.2, y: 295.9 },
+  bedroom: { x: 207.2, y: 365.3 },
+  garden: { x: 73, y: 422 },
+};
+// The fog follows unlocks: one stage per room open, in this order. The Bathroom is never built; its fog fades with its neighbours.
+const FOG_ORDER = ["living", "kitchen", "bedroom", "garden"];
+
+function house(state) {
+  const zone = currentZone(state);
+  let stage = 0;
+  for (const id of FOG_ORDER) {
+    if (!roomUnlocked(state, id)) break;
+    stage += 1;
   }
-  return `<div class="screen map-screen">
+  stage = Math.max(1, Math.min(FOG_ORDER.length, stage));
+  const discs = Object.keys(FLOORPLAN_DISCS).map((id) => {
+    const at = FLOORPLAN_DISCS[id];
+    const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
+    const pos = `style="left:${at.x}px;top:${at.y}px"`;
+    return roomUnlocked(state, id)
+      ? `<button class="fp-disc open" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" ${pos}>${img(Assets.discFloorplan, "")}</button>`
+      : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
+  }).join("");
+  return `<div class="screen floorplan" data-stage="${stage}">
+    <img class="fp-layer" src="${zone.art}" alt="">
+    <img class="fp-layer" src="${zone.fog}${stage}.webp" alt="">
+    ${discs}
+    <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
+    <div class="fp-top">${topBar("", "", "")}</div>
+  </div>`;
+}
+
+// The town map: not built yet, so it says Coming Soon, with a way back to where the player came from.
+function town(state) {
+  const back = state.townFrom && state.townFrom !== "town" ? state.townFrom : "board";
+  return `<div class="screen paper town">
     ${topBar("Map", "", levelPill(state))}
-    <div class="map-hold"><div class="map-stage">
-      <img class="map-base" src="map/map_base.webp" alt="">
-      ${mists.join("")}
-      <img class="map-fog" src="map/fog_edge.webp" alt="">
-      ${labels.join("")}
-    </div></div>
+    <div class="shop-soon"><div class="soon-card"><h1>Coming Soon</h1></div></div>
+    <div class="town-back"><button class="plate cream lg" data-act="go:${back}"><span class="btn-label">Back</span></button></div>
   </div>`;
 }
 
@@ -942,7 +960,8 @@ export function render(state, layout, toasts = [], mapRooms = null) {
   else if (state.screen === "board") screen = board(state);
   else if (state.screen === "home") screen = home(state);
   else if (state.screen === "shop") screen = shop(state);
-  else if (state.screen === "house") screen = house(state, mapRooms);
+  else if (state.screen === "house") screen = house(state);
+  else if (state.screen === "town") screen = town(state);
   else if (state.screen === "settings") screen = settings(state);
   else screen = home(state);
   return `${screen}${modalHtml(state)}${toastHtml(toasts)}`;

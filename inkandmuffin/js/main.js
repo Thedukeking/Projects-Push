@@ -6,7 +6,8 @@ import { createGame, jarIndex } from "./state.js";
 
 applyAssetVars();
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
-const mapRooms = await fetch(new URL("../map/rooms.json", import.meta.url)).then((res) => res.json()).catch(() => ({ rooms: {} }));
+// The old floorplan positions (map/rooms.json) are archived; the floorplan page has its own disc positions.
+const mapRooms = null;
 const game = createGame();
 const audio = createAudio(() => ({ sound: game.state.sound, music: game.state.music }));
 

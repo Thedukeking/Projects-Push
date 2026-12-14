@@ -9,6 +9,12 @@ import {
 const KEY = "inkandmuffin.merge.v4";
 const SAVE_VERSION = 5;
 
+// The Polaroid after a build, on one clock: the room as it was for 1.5s, an instant flash that fades over 1.6s,
+// the photo rises when the flash is about two thirds gone, settles, then slides off while the counters tick.
+export const PHOTO_MS = 6400;
+export const PHOTO_SLIDE_MS = 5270;
+export const PHOTO_COUNT_MS = PHOTO_SLIDE_MS;
+
 function money(n) {
   const value = Math.floor(Number(n));
   return Number.isFinite(value) && value > 0 ? value : 0;
@@ -128,7 +134,9 @@ export function freshState() {
     boardSkin: "classic",
     ownedBoards: ["classic"],
     shifted: 11,
-    foundBaskets: ["yarn"],
+    foundBaskets: ["yarn", "timber"],
+    zone: 1,
+    townFrom: "board",
     styleMode: false,
     finished: false,
     sound: true,
@@ -151,7 +159,7 @@ export function freshState() {
   };
 }
 
-const SCREENS = ["home", "room", "board", "shop", "house", "settings"];
+const SCREENS = ["home", "room", "board", "shop", "house", "town", "settings"];
 const GONE_MODALS = ["rewards", "day-rewards", "pick-reward", "pick-confirm", "today", "item"];
 
 function sanitize(raw) {
@@ -213,6 +221,8 @@ function sanitize(raw) {
   state.boardSkin = state.ownedBoards.includes(state.boardSkin) ? state.boardSkin : "classic";
   state.level = state.level || 1;
   state.xp = state.xp || 0;
+  state.zone = SETTINGS.zones[raw.zone] ? Number(raw.zone) : 1;
+  state.townFrom = SCREENS.includes(raw.townFrom) && raw.townFrom !== "town" ? raw.townFrom : "board";
   scrub(state);
   seedSeen(state);
   syncRoomOrders(state);
@@ -538,9 +548,16 @@ function offerTreat(state) {
   enqueue(state, { type: "treat" });
 }
 
+// The zone the player is in now. Its floorplan page and display name come from settings.
+export function currentZone(state) {
+  return SETTINGS.zones[state.zone] || SETTINGS.zones[1];
+}
+
 function go(state, screen, effects) {
   if (!SCREENS.includes(screen)) return fail();
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
+  // The town map's Back button returns to the screen it was opened from.
+  if (screen === "town" && state.screen !== "town") state.townFrom = state.screen;
   state.modal = null;
   state.photo = null;
   state.wave = [];
@@ -1200,10 +1217,17 @@ function apply(state, action, arg, effects) {
     return ok();
   }
 
-  if (action === "photo-skip" || action === "photo-done") {
+  if (action === "photo-skip") {
+    // A tap jumps straight to the photo sliding off.
+    if (!state.photo) return fail();
+    if (Date.now() - state.photo.at < PHOTO_SLIDE_MS) state.photo = { ...state.photo, at: Date.now() - PHOTO_SLIDE_MS };
+    return ok();
+  }
+
+  if (action === "photo-done") {
     if (!state.photo) return fail();
     state.photo = null;
-    if (action === "photo-done") effects.push({ sound: "none" });
+    effects.push({ sound: "none" });
     flush(state);
     return ok();
   }
@@ -1302,7 +1326,8 @@ function apply(state, action, arg, effects) {
       effects.push({ sound: "buy" });
       result = ok();
     }
-  } else if (action.startsWith("go:")) result = go(state, action.slice(3), effects);
+  } else if (action === "floorplan") result = go(state, currentZone(state).floorplan || "house", effects);
+  else if (action.startsWith("go:")) result = go(state, action.slice(3), effects);
   else if (action.startsWith("open:")) result = openPiece(state, action.slice(5), effects);
   else if (action.startsWith("locked:")) {
     state.modal = { type: "info", title: "Locked", text: lockText(action.slice(7)) };

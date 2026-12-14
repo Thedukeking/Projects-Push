@@ -160,6 +160,9 @@ export const SETTINGS = {
     tier3: [0.03, 0.07, 0.12],
     tier2: [0.12, 0.2, 0.26],
   },
+  // How each generator reaches the board. "order": in a moving box when the order that needs it is placed (Blue Paint, with Wall Paint).
+  // "level": in a moving box when its level opens (the Kitchen Cupboard). The Seed Tray is in neither list: it is only ever merged from Plants.
+  movingBoxes: { bluepaint: "order", kitchenware: "level" },
   basketChains: {
     yarn: ["yarn", "buttons"],
     timber: ["timber", "fixings"],
@@ -194,7 +197,7 @@ export const SETTINGS = {
         { id: "cushions", name: "Cushions", art: "lr/sofa_cushions_muffin", unlockAfter: "rug", needs: [{ chain: "yarn", tier: 4 }, { chain: "yarn", tier: 4 }, { chain: "buttons", tier: 1 }] },
         { id: "painting", name: "Painting", art: "lr/painting", unlockAfter: "wall", needs: [{ chain: "bluepaint", tier: 4 }, { chain: "timber", tier: 4 }] },
         { id: "bookcase", name: "Bookcase", art: "lr/bookcase", unlockAfter: "wall", needs: [{ chain: "timber", tier: 6 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }, { chain: "fixings", tier: 2 }] },
-        // Callbacks: these need pieces from later rooms, so they stay closed for now.
+        // Callbacks: their orders ask for chains from later levels, so they wait until those chains open. An order never hands over a generator.
         { id: "vase", name: "Vase of Flowers", caption: "The Flowers", art: "lr/bookcase_vase", unlockAfter: "bookcase", needs: [{ chain: "flowers", tier: 2 }, { chain: "bluepaint", tier: 4 }] },
         { id: "teapot", name: "Teapot", art: "lr/rug_table_teapot", unlockAfter: "table", needs: [{ chain: "kitchenware", tier: 3 }] },
       ],

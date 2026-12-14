@@ -22,7 +22,7 @@ export const SETTINGS = {
   reveal: {
     minTier: 6,
     // Chains whose early tiers are noted in Recipes without a pop-up.
-    quietBelow: { yarn: 4, timber: 4, bluepaint: 4, buttons: 3, fixings: 3 },
+    quietBelow: { yarn: 4, timber: 4, bluepaint: 4, buttons: 3, fixings: 3, frames: 4, candles: 4 },
     paws: 10,
   },
 
@@ -159,6 +159,23 @@ export const SETTINGS = {
     side: { first: 0.15, step: 0.05, cap: 0.3 },
     tier3: [0.03, 0.07, 0.12],
     tier2: [0.12, 0.2, 0.26],
+    // Finds: a rare third chain with no generator of its own. The share is for a generator's first tier and gains
+    // step for each tier above, up to cap. The main chain takes what is left (Yarn Basket: Yarn 77, Buttons 15, Candles 8).
+    find: {
+      yarn: { chain: "candles", first: 0.08 },
+      timber: { chain: "frames", first: 0.06 },
+      kitchenware: { chain: "candles", first: 0.08 },
+    },
+    findStep: 0.01,
+    findCap: 0.12,
+    // Soft pity: a find that an open room order still needs, not dropped in this many taps, gets its odds multiplied.
+    pity: { taps: 30, boost: 1.5 },
+  },
+  // Side chain tops that open when tapped and spill these pieces (chain, tier) into free squares near them.
+  // They need a free square for every piece, else the player is asked to make room.
+  openables: {
+    fixings: { tier: 6, spill: [["timber", 3], ["fixings", 3], ["frames", 3], ["timber", 2]] },
+    buttons: { tier: 6, spill: [["yarn", 3], ["buttons", 3], ["candles", 3], ["yarn", 2]] },
   },
   // How each generator reaches the board. "order": in a moving box when the order that needs it is placed (Blue Paint, with Wall Paint).
   // "level": in a moving box when its level opens (the Kitchen Cupboard). The Seed Tray is in neither list: it is only ever merged from Plants.
@@ -194,7 +211,7 @@ export const SETTINGS = {
       paintUnlockItem: "wall",
       paintUnlockStage: 1,
       folder: "z1/living",
-      layers: {painting: [76, 242, 95, 114], lamp: [19, 347, 94, 331], bookcase: [456, 243, 164, 439], sofa: [57, 481, 484, 266], sofa_cushions_muffin: [57, 481, 484, 266], rug: [0, 652, 630, 270], rug_table: [0, 652, 630, 270]},
+      layers: {painting: [76, 242, 95, 114], lamp: [19, 347, 94, 331], bookcase: [456, 243, 164, 439], sofa: [57, 481, 484, 266], sofa_cushions_muffin: [57, 481, 484, 266], rug: [0, 652, 630, 270], rug_table: [0, 652, 630, 270], rug_table_candles: [0, 603, 630, 319]},
       scene: {
         backs: [[["curtains"],"bg_curtains"],[["wall"],"bg_painted"],[[],"bg_plain"]],
         layers: [
@@ -202,19 +219,19 @@ export const SETTINGS = {
           [[["bookcase"],"bookcase"]],
           [[["lamp"],"lamp"]],
           [[["sofa","cushions"],"sofa_cushions_muffin"],[["sofa"],"sofa"]],
-          [[["rug","table"],"rug_table"],[["rug"],"rug"]],
+          [[["rug","table"],"rug_table_candles"],[["rug"],"rug"]],
         ],
       },
       items: [
         { id: "sofa", name: "Sofa", art: "z1/living/sofa_cushions_muffin", unlockAfter: "", disc: { x: 185, y: 371 }, needs: [{ chain: "timber", tier: 3 }, { chain: "timber", tier: 3 }, { chain: "yarn", tier: 3 }] },
-        { id: "rug", name: "Rug", art: "z1/living/rug_table", unlockAfter: "sofa", disc: { x: 68, y: 545 }, needs: [{ chain: "yarn", tier: 3 }, { chain: "yarn", tier: 3 }] },
+        { id: "rug", name: "Rug", art: "z1/living/rug_table_candles", unlockAfter: "sofa", disc: { x: 68, y: 545 }, needs: [{ chain: "yarn", tier: 3 }, { chain: "yarn", tier: 3 }] },
         { id: "wall", name: "Wall Paint", caption: "Fresh Paint", art: "z1/living/bg_painted", unlockAfter: "sofa", disc: { x: 195, y: 65 }, needs: [{ chain: "bluepaint", tier: 3 }, { chain: "bluepaint", tier: 3 }] },
         { id: "curtains", name: "Curtains", art: "z1/living/bg_curtains", unlockAfter: "wall", disc: { x: 145, y: 155 }, needs: [{ chain: "yarn", tier: 4 }, { chain: "yarn", tier: 4 }, { chain: "buttons", tier: 1 }] },
         { id: "cushions", name: "Cushions", art: "z1/living/sofa_cushions_muffin", unlockAfter: "curtains", disc: { x: 102, y: 347 }, needs: [{ chain: "yarn", tier: 4 }, { chain: "buttons", tier: 2 }] },
-        { id: "painting", name: "Painting", art: "z1/living/painting", unlockAfter: "wall", disc: { x: 76, y: 185 }, needs: [{ chain: "bluepaint", tier: 4 }, { chain: "timber", tier: 4 }] },
+        { id: "painting", name: "Painting", art: "z1/living/painting", unlockAfter: "wall", disc: { x: 76, y: 185 }, needs: [{ chain: "bluepaint", tier: 4 }, { chain: "frames", tier: 3 }, { chain: "timber", tier: 3 }] },
         { id: "bookcase", name: "Bookcase", art: "z1/living/bookcase", unlockAfter: "painting", disc: { x: 333, y: 286 }, needs: [{ chain: "timber", tier: 6 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }, { chain: "fixings", tier: 2 }] },
         { id: "lamp", name: "Lamp", art: "z1/living/lamp", unlockAfter: "wall", disc: { x: 41, y: 317 }, needs: [{ chain: "yarn", tier: 5 }, { chain: "bluepaint", tier: 4 }] },
-        { id: "table", name: "Coffee Table", art: "z1/living/rug_table", unlockAfter: "rug", disc: { x: 195, y: 470 }, needs: [{ chain: "timber", tier: 4 }, { chain: "timber", tier: 4 }, { chain: "fixings", tier: 1 }] },
+        { id: "table", name: "Coffee Table", art: "z1/living/rug_table_candles", unlockAfter: "rug", disc: { x: 195, y: 470 }, needs: [{ chain: "timber", tier: 4 }, { chain: "timber", tier: 4 }, { chain: "candles", tier: 3 }, { chain: "fixings", tier: 1 }] },
       ],
     },
     kitchen: {
@@ -222,11 +239,11 @@ export const SETTINGS = {
       level: 2,
       buildTarget: 8,
       folder: "z1/kitchen",
-      layers: {shelf: [46, 191, 145, 145], herb: [246, 350, 150, 72], cupboards: [154, 125, 474, 514], range: [2, 357, 192, 285], table: [243, 400, 313, 389], table_bread: [243, 400, 313, 389], table_jug: [243, 400, 313, 389], table_bread_jug: [243, 400, 313, 389], chairs_ink: [70, 487, 536, 375]},
+      layers: {shelf: [46, 191, 145, 145], shelf_candles: [46, 191, 145, 145], herb: [246, 350, 150, 72], cupboards: [154, 125, 474, 514], range: [2, 357, 192, 285], table: [243, 400, 313, 389], table_bread: [243, 400, 313, 389], table_jug: [243, 400, 313, 389], table_bread_jug: [243, 400, 313, 389], chairs_ink: [70, 487, 536, 375]},
       scene: {
         backs: [[["kit_curt"],"bg_curtains"],[["kit_wall"],"bg_painted"],[[],"bg_plain"]],
         layers: [
-          [[["kit_shelf"],"shelf"]],
+          [[["kit_shelf"],"shelf_candles"]],
           [[["kit_herb"],"herb"]],
           [[["kit_cup"],"cupboards"]],
           [[["kit_range"],"range"]],
@@ -238,7 +255,7 @@ export const SETTINGS = {
         { id: "kit_wall", name: "Wall Paint", caption: "Fresh Paint", art: "z1/kitchen/bg_painted", unlockAfter: "", disc: { x: 59, y: 68 }, needs: [{ chain: "bluepaint", tier: 4 }, { chain: "bluepaint", tier: 4 }] },
         { id: "kit_curt", name: "Curtains", art: "z1/kitchen/bg_curtains", unlockAfter: "kit_wall", disc: { x: 143, y: 167 }, needs: [{ chain: "yarn", tier: 5 }, { chain: "buttons", tier: 3 }] },
         { id: "kit_herb", name: "Herb Box", art: "z1/kitchen/herb", unlockAfter: "kit_curt", callback: true, disc: { x: 199, y: 238 }, needs: [{ chain: "plants", tier: 2 }, { chain: "plants", tier: 2 }] },
-        { id: "kit_shelf", name: "Tea Shelf", art: "z1/kitchen/shelf", unlockAfter: "kit_wall", disc: { x: 73, y: 163 }, needs: [{ chain: "kitchenware", tier: 2 }, { chain: "kitchenware", tier: 2 }, { chain: "timber", tier: 4 }] },
+        { id: "kit_shelf", name: "Tea Shelf", art: "z1/kitchen/shelf_candles", unlockAfter: "kit_wall", disc: { x: 73, y: 163 }, needs: [{ chain: "kitchenware", tier: 2 }, { chain: "kitchenware", tier: 2 }, { chain: "timber", tier: 3 }, { chain: "candles", tier: 3 }] },
         { id: "kit_cup", name: "Cupboards", art: "z1/kitchen/cupboards", unlockAfter: "", disc: { x: 322, y: 155 }, needs: [{ chain: "kitchenware", tier: 4 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 3 }] },
         { id: "kit_range", name: "Range Cooker", art: "z1/kitchen/range", unlockAfter: "kit_cup", disc: { x: 61, y: 310 }, needs: [{ chain: "timber", tier: 6 }, { chain: "kitchenware", tier: 5 }, { chain: "baking", tier: 3 }, { chain: "bluepaint", tier: 5 }] },
         { id: "kit_table", name: "Kitchen Table", art: "z1/kitchen/table_bread_jug", unlockAfter: "kit_cup", disc: { x: 266, y: 427 }, needs: [{ chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }] },
@@ -252,13 +269,13 @@ export const SETTINGS = {
       level: 3,
       buildTarget: 8,
       folder: "z1/bedroom",
-      layers: {mirror: [111, 250, 77, 132], wardrobe: [0, 145, 122, 533], bed: [38, 398, 556, 409], bed_quilt_ink: [38, 398, 556, 409], bedside: [480, 412, 122, 238], bedside_lamp: [480, 412, 122, 238], rug: [28, 723, 602, 241], rug_dogbed: [28, 723, 602, 241], dogbed: [298, 723, 332, 234]},
+      layers: {mirror: [111, 250, 77, 132], wardrobe: [0, 145, 122, 533], bed: [38, 398, 556, 409], bed_quilt_ink: [38, 398, 556, 409], bedside: [480, 412, 122, 238], bedside_lamp: [480, 412, 122, 238], bedside_candles: [480, 412, 122, 238], bedside_lamp_candles: [480, 412, 122, 238], rug: [28, 723, 602, 241], rug_dogbed: [28, 723, 602, 241], dogbed: [298, 723, 332, 234]},
       scene: {
         backs: [[["bed_curt"],"bg_curtains"],[["bed_wall"],"bg_wallpaper"],[[],"bg_plain"]],
         layers: [
           [[["bed_mirror"],"mirror"]],
           [[["bed_ward"],"wardrobe"]],
-          [[["bed_side","bed_lamp"],"bedside_lamp"],[["bed_side"],"bedside"]],
+          [[["bed_side","bed_lamp"],"bedside_lamp_candles"],[["bed_side"],"bedside_candles"]],
           [[["bed_bed","bed_quilt"],"bed_quilt_ink"],[["bed_bed"],"bed"]],
           [[["bed_rug","bed_muffin"],"rug_dogbed"],[["bed_rug"],"rug"],[["bed_muffin"],"dogbed"]],
         ],
@@ -267,12 +284,12 @@ export const SETTINGS = {
         { id: "bed_wall", name: "Wallpaper", caption: "Fresh Wallpaper", art: "z1/bedroom/bg_wallpaper", unlockAfter: "", disc: { x: 279, y: 74 }, needs: [{ chain: "wallpaper", tier: 2 }, { chain: "wallpaper", tier: 2 }, { chain: "bluepaint", tier: 4 }] },
         { id: "bed_curt", name: "Curtains", art: "z1/bedroom/bg_curtains", unlockAfter: "bed_wall", disc: { x: 145, y: 167 }, needs: [{ chain: "yarn", tier: 5 }, { chain: "wallpaper", tier: 3 }] },
         { id: "bed_ward", name: "Wardrobe", art: "z1/bedroom/wardrobe", unlockAfter: "bed_curt", disc: { x: 38, y: 248 }, needs: [{ chain: "timber", tier: 6 }, { chain: "timber", tier: 6 }, { chain: "fixings", tier: 4 }, { chain: "wallpaper", tier: 3 }, { chain: "bluepaint", tier: 5 }] },
-        { id: "bed_mirror", name: "Mirror", art: "z1/bedroom/mirror", unlockAfter: "bed_ward", disc: { x: 92, y: 196 }, needs: [{ chain: "bluepaint", tier: 6 }, { chain: "fixings", tier: 2 }] },
+        { id: "bed_mirror", name: "Mirror", art: "z1/bedroom/mirror", unlockAfter: "bed_ward", disc: { x: 92, y: 196 }, needs: [{ chain: "frames", tier: 4 }, { chain: "bluepaint", tier: 6 }, { chain: "fixings", tier: 2 }] },
         { id: "bed_bed", name: "Bed", art: "z1/bedroom/bed_quilt_ink", unlockAfter: "", disc: { x: 260, y: 291 }, needs: [{ chain: "timber", tier: 5 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 2 }] },
         { id: "bed_quilt", name: "Quilt", art: "z1/bedroom/bed_quilt_ink", unlockAfter: "bed_bed", disc: { x: 186, y: 396 }, needs: [{ chain: "yarn", tier: 5 }, { chain: "yarn", tier: 5 }, { chain: "buttons", tier: 3 }] },
         { id: "bed_muffin", name: "Muffin's Bed", art: "z1/bedroom/rug_dogbed", unlockAfter: "bed_quilt", disc: { x: 282, y: 514 }, needs: [{ chain: "yarn", tier: 6 }, { chain: "timber", tier: 4 }] },
-        { id: "bed_side", name: "Bedside Table", art: "z1/bedroom/bedside_lamp", unlockAfter: "bed_bed", disc: { x: 335, y: 347 }, needs: [{ chain: "timber", tier: 5 }, { chain: "fixings", tier: 3 }] },
-        { id: "bed_lamp", name: "Bedside Lamp", art: "z1/bedroom/bedside_lamp", unlockAfter: "bed_side", disc: { x: 331, y: 288 }, needs: [{ chain: "bluepaint", tier: 4 }, { chain: "kitchenware", tier: 2 }] },
+        { id: "bed_side", name: "Bedside Table", art: "z1/bedroom/bedside_lamp_candles", unlockAfter: "bed_bed", disc: { x: 335, y: 347 }, needs: [{ chain: "timber", tier: 5 }, { chain: "candles", tier: 3 }, { chain: "fixings", tier: 3 }] },
+        { id: "bed_lamp", name: "Bedside Lamp", art: "z1/bedroom/bedside_lamp_candles", unlockAfter: "bed_side", disc: { x: 331, y: 288 }, needs: [{ chain: "bluepaint", tier: 4 }, { chain: "kitchenware", tier: 2 }] },
         { id: "bed_rug", name: "Bedroom Rug", art: "z1/bedroom/rug_dogbed", unlockAfter: "bed_bed", disc: { x: 124, y: 520 }, needs: [{ chain: "yarn", tier: 4 }, { chain: "yarn", tier: 4 }, { chain: "buttons", tier: 2 }] },
       ],
     },
@@ -281,7 +298,7 @@ export const SETTINGS = {
       level: 4,
       buildTarget: 8,
       folder: "z1/garden",
-      layers: {washing: [408, 423, 146, 101], birdhouse: [550, 436, 74, 178], arch: [210, 302, 210, 306], tree: [0, 120, 246, 497], tree_hammock: [0, 120, 246, 497], path: [98, 612, 269, 339], flowerbed: [0, 598, 234, 236], veg: [360, 594, 270, 130], bench: [435, 639, 195, 311]},
+      layers: {washing: [408, 423, 146, 101], birdhouse: [550, 436, 74, 178], arch: [210, 302, 210, 306], tree: [0, 120, 246, 497], tree_hammock: [0, 120, 246, 497], path: [98, 612, 269, 339], path_lantern: [98, 612, 269, 339], flowerbed: [0, 598, 234, 236], veg: [360, 594, 270, 130], bench: [435, 639, 195, 311]},
       scene: {
         backs: [[["gar_fence"],"bg_painted"],[[],"bg_plain"]],
         layers: [
@@ -289,7 +306,7 @@ export const SETTINGS = {
           [[["gar_bird"],"birdhouse"]],
           [[["gar_rose"],"arch"]],
           [[["gar_apple","gar_ham"],"tree_hammock"],[["gar_apple"],"tree"]],
-          [[["gar_path"],"path"]],
+          [[["gar_path"],"path_lantern"]],
           [[["gar_flower"],"flowerbed"]],
           [[["gar_veg"],"veg"]],
           [[["gar_bench"],"bench"]],
@@ -300,7 +317,7 @@ export const SETTINGS = {
         { id: "gar_wash", name: "Washing Line", art: "z1/garden/washing", unlockAfter: "gar_fence", disc: { x: 297, y: 285 }, needs: [{ chain: "yarn", tier: 6 }, { chain: "buttons", tier: 3 }] },
         { id: "gar_bird", name: "Bird House", art: "z1/garden/birdhouse", unlockAfter: "gar_fence", disc: { x: 363, y: 322 }, needs: [{ chain: "timber", tier: 4 }, { chain: "fixings", tier: 2 }, { chain: "bluepaint", tier: 3 }] },
         { id: "gar_rose", name: "Rose Arch", art: "z1/garden/arch", unlockAfter: "gar_bird", disc: { x: 195, y: 223 }, needs: [{ chain: "timber", tier: 6 }, { chain: "flowers", tier: 3 }, { chain: "flowers", tier: 3 }] },
-        { id: "gar_path", name: "Path", art: "z1/garden/path", unlockAfter: "", disc: { x: 142, y: 514 }, needs: [{ chain: "timber", tier: 5 }, { chain: "timber", tier: 5 }, { chain: "fixings", tier: 3 }] },
+        { id: "gar_path", name: "Path", art: "z1/garden/path_lantern", unlockAfter: "", disc: { x: 142, y: 514 }, needs: [{ chain: "timber", tier: 5 }, { chain: "timber", tier: 5 }, { chain: "candles", tier: 4 }, { chain: "fixings", tier: 3 }] },
         { id: "gar_flower", name: "Flower Bed", art: "z1/garden/flowerbed", unlockAfter: "gar_path", disc: { x: 56, y: 446 }, needs: [{ chain: "plants", tier: 2 }, { chain: "plants", tier: 2 }, { chain: "flowers", tier: 1 }] },
         { id: "gar_veg", name: "Veg Patch", art: "z1/garden/veg", unlockAfter: "gar_flower", disc: { x: 310, y: 405 }, needs: [{ chain: "plants", tier: 5 }, { chain: "kitchenware", tier: 4 }] },
         { id: "gar_apple", name: "Apple Tree", art: "z1/garden/tree_hammock", unlockAfter: "gar_flower", disc: { x: 68, y: 186 }, needs: [{ chain: "plants", tier: 5 }, { chain: "plants", tier: 5 }, { chain: "plants", tier: 5 }, { chain: "timber", tier: 6 }, { chain: "timber", tier: 6 }] },
@@ -372,6 +389,8 @@ export const SETTINGS = {
     baking: { name: "Baking", kind: "side", of: "kitchenware", unlock: { area: 1, level: 2 }, names: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"], art: ["baking_butter_dish", "baking_flour_bag", "baking_dough", "baking_cake_tin", "baking_loaf_tin", "baking_bread_loaf"] },
     plants: { name: "Plants", kind: "main", gen: 6, unlock: { area: 1, level: 4 }, names: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"], art: ["plants_seedling", "plants_herb_pot", "plants_lettuce", "plants_potted_tomato", "plants_veg_trug", "gen_seed_tray", "gen_potting_bench", "gen_garden_shed"] },
     flowers: { name: "Flowers", kind: "side", of: "plants", unlock: { area: 1, level: 4 }, names: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"], art: ["flowers_daisy", "flowers_posy", "flowers_tulip_bunch", "flowers_rose_bunch", "flowers_hanging_basket", "flowers_flower_barrow"] },
+    frames: { name: "Frames", kind: "find", unlock: { area: 1, level: 1 }, names: ["Postcard", "Photo Print", "Small Frame", "Large Frame", "Wall Mirror", "Gallery Wall"], art: ["frames_postcard", "frames_photo_print", "frames_small_frame", "frames_large_frame", "frames_wall_mirror", "frames_gallery_wall"] },
+    candles: { name: "Candles", kind: "find", unlock: { area: 1, level: 1 }, names: ["Tea Light", "Candle", "Candle Trio", "Lantern", "Candelabra"], art: ["candles_tea_light", "candles_candle", "candles_candle_trio", "candles_lantern", "candles_candelabra"] },
     books: { name: "Books", kind: "main", gen: 6, unlock: { area: 2, level: 1 }, names: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"], art: [null, null, null, null, null, null, null, null] },
     writing: { name: "Writing", kind: "side", of: "books", unlock: { area: 2, level: 1 }, names: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"], art: [null, null, null, null, null] },
   },
@@ -509,6 +528,21 @@ export function genName(chain, level = 1) {
 export function sideRate(level = 1) {
   const row = SETTINGS.drops.side;
   return Math.min(row.cap, row.first + row.step * (Math.max(1, level) - 1));
+}
+
+// A generator's rare find (a chain with no generator), and its share by generator level. Null when it has none or it is not open.
+export function findFor(gen, level = 1) {
+  const row = (SETTINGS.drops.find || {})[gen];
+  if (!row || !chainOpen(row.chain)) return null;
+  const rate = Math.min(SETTINGS.drops.findCap, row.first + SETTINGS.drops.findStep * (Math.max(1, level) - 1));
+  return { chain: row.chain, rate };
+}
+
+// A side chain top tier that opens when tapped (Toolbox, Sewing Tin).
+export function openableOf(cell) {
+  if (!cell || cell.kind || !cell.chain || cell.cobweb) return null;
+  const row = (SETTINGS.openables || {})[cell.chain];
+  return row && row.tier === cell.tier ? row : null;
 }
 
 export function dropChains(gen) {

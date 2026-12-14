@@ -1,7 +1,7 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, itemById, roomById, ROOM_IDS } from "./settings.js";
+  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
 import {
   PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText,
 } from "./state.js";
@@ -52,6 +52,15 @@ function iconFit(key, longest = 0.7) {
   const oy = (b.y + b.h / 2 - b.ch / 2) / b.ch;
   return { fit: Number(fit.toFixed(3)), x: Number((-ox * fit * 100).toFixed(2)), y: Number((-oy * fit * 100).toFixed(2)) };
 }
+
+// Board pieces: the visible part of the art fills 84% of the tile at Tier 1, rising to 92% at Tier 6 and up.
+// Generators fill 86%. The art is trimmed to its visible bounds, so a piece never crosses its tile edge.
+function tierFill(tier) {
+  const t = Math.max(1, Math.min(6, tier || 1));
+  return Number((0.84 + (t - 1) * 0.016).toFixed(3));
+}
+const GEN_FILL = 0.86;
+const DUST_FILL = 0.96;
 
 function fittedIcon(src, alt, key, longest) {
   const fit = iconFit(key, longest);
@@ -316,8 +325,13 @@ function giftLongest(tier) {
 function cellFace(cell, index, which) {
   if (cell.kind === "basket") {
     const name = genName(cell.chain, cell.level || 1);
+    // The generator art is sized from its visible bounds too. It stays a direct child so the bob and squash animations keep working.
+    const tier = genTier(cell.chain, cell.level || 1);
+    const key = (tier && chainArt(cell.chain, tier)) || `basket_${cell.chain}`;
+    const fit = iconFit(key, GEN_FILL);
+    const size = `style="width:${(fit.fit * 100).toFixed(2)}%;height:${(fit.fit * 100).toFixed(2)}%;left:${fit.x}%;top:${fit.y}%"`;
     return `<div class="cell basket-cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">
-      ${img(Assets.basket(cell.chain, cell.level || 1), name)}
+      ${img(Assets.basket(cell.chain, cell.level || 1), name, size)}
       <span class="paw-badge">${img(Assets.paw, "")}</span>
     </div>`;
   }
@@ -330,10 +344,10 @@ function cellFace(cell, index, which) {
   if (cell.kind === "gift") {
     const tier = cell.tier || 1;
     const key = tier >= 3 ? "gift_3" : tier === 2 ? "gift_2" : "gift_closed";
-    return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.giftAt(tier), "Gift Box", key, giftLongest(tier))}</div>`;
+    return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.giftAt(tier), "Gift Box", key, tierFill(tier))}</div>`;
   }
   if (cell.kind === "bubble") {
-    return `<div class="cell bubbled" data-drop="cell:${index}" data-act="cell-tap:${index}">${boundsIcon(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier), 0.7)}</div>`;
+    return `<div class="cell bubbled" data-drop="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier), chainArt(cell.chain, cell.tier), tierFill(cell.tier))}</div>`;
   }
   return "";
 }
@@ -382,11 +396,13 @@ function gridHtml(state) {
       continue;
     }
     const drag = cell.cobweb ? "" : ` data-drag="cell:${i}"`;
-    const piece = fittedIcon(src, label, wild ? "boost_wild" : chainArt(cell.chain, Math.max(1, cell.tier)));
-    const dust = iconFit("dust_bunny", 0.85);
+    // A Toolbox or Sewing Tin opens with a tap.
+    const tap = openableOf(cell) ? ` data-act="cell-tap:${i}"` : "";
+    const piece = fittedIcon(src, label, wild ? "boost_wild" : chainArt(cell.chain, Math.max(1, cell.tier)), tierFill(cell.tier));
+    const dust = iconFit("dust_bunny", DUST_FILL);
     const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
-    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${onBin(state, "cell", i)}"${burst} data-drop="cell:${i}"${drag}>${web}</div>`;
+    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${onBin(state, "cell", i)}"${burst} data-drop="cell:${i}"${drag}${tap}>${web}</div>`;
   }
   return html;
 }

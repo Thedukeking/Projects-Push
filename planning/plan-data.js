@@ -20,6 +20,8 @@ var PLAN = {
     { pieceId: "BED_WINDOW", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Window Box: needs Flowers, from the Seed Tray in Zone 1 - Level 4." },
     { pieceId: "GAR_HAM", chainId: "books", area: 2, level: 1, label: "Books", fromId: "books", note: "Reading Hammock: needs Books, from the Shelf Of Books in Zone 2." }
   ],
+  // Names players see. Mechanics and building keep the zone number.
+  zoneNames: { 1: "Bungalow" },
   levels: [
     {
       area: 1, level: 1, name: "Living Room", chart: "a1l1", threshold: 7, startOpen: 1,

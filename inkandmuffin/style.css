@@ -365,6 +365,22 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .disc.grey { background: #d9d3c8; }
 .disc.grey img { filter: grayscale(1) brightness(0.55); }
 .disc.lock { background: #ece7dc; color: #2b2118; }
+.disc.locked { background: #d9d3c8; }
+.disc.locked img { filter: grayscale(1) brightness(0.55); opacity: 0.85; }
+.disc-lock {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fbf6ec;
+  border: 2px solid #2b2118;
+  color: #2b2118;
+  display: grid;
+  place-items: center;
+}
+.disc-lock .locksvg { width: 11px; height: 11px; stroke-width: 3; }
 .locksvg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 @keyframes bob {
   0%, 100% { transform: translate(-50%, -50%); }
@@ -1578,6 +1594,11 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .need-4 .need-icon { width: 62px; height: 62px; }
 .need-4 .need-icon .bounds-fit { width: 50px; height: 50px; }
 .need-4 .need-icon .mystery img { width: 50px; height: 50px; }
+.card.piece-order.locked .piece-kicker { color: #7a7268; display: inline-flex; align-items: center; gap: 5px; }
+.card.piece-order.locked .piece-kicker .locksvg { width: 13px; height: 13px; }
+.card.piece-order.locked .need-icon { background: #ece7dc; }
+.card.piece-order.locked .need-count { background: #d9d3c8; }
+.wait-line { font-family: Fredoka, sans-serif; font-weight: 600; color: #5a4a3a; margin: 0 0 12px; }
 .order-ghost { position: fixed; margin: 0; z-index: 90; pointer-events: none; transform-origin: top left; }
 
 .shop-soon { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 24px 80px; }
@@ -1775,6 +1796,10 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .tm-dock { z-index: 7; }
 .fp-disc { position: absolute; width: 11.2821%; aspect-ratio: 1; height: auto; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
 .fp-disc img { width: 100%; height: 100%; display: block; }
+.fp-disc.current { box-shadow: 0 0 0 3px #f2c14d, 0 0 10px 3px rgba(242, 193, 77, 0.75); }
+.fp-done { position: absolute; right: -6%; bottom: -6%; width: 42%; aspect-ratio: 1; display: grid; place-items: center; }
+.fp-done .tick { width: 100%; height: 100%; border-radius: 50%; background: #3fae4f; border: 2px solid #fffaf3; box-shadow: 0 1px 2px rgba(43, 33, 24, 0.35); display: grid; place-items: center; }
+.fp-done .tick svg { width: 70%; height: 70%; }
 .fp-banner { position: absolute; left: 50%; margin-left: -142px; top: 50px; width: 284px; height: 63px; z-index: 5; pointer-events: none; }
 .fp-ribbon { width: 284px; height: auto; display: block; filter: drop-shadow(0 3px 2px rgba(50, 30, 10, 0.35)); }
 .fp-title {

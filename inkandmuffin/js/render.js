@@ -1,9 +1,9 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName } from "./settings.js";
+  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, itemById, roomById, ROOM_IDS } from "./settings.js";
 import {
-  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked,
+  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText,
 } from "./state.js";
 
 export { PHOTO_COUNT_MS, PHOTO_MS };
@@ -124,37 +124,34 @@ export function fitVisibleIcons(root) {
   });
 }
 
-// Living Room layers. Each built piece is one painted cut-out, stacked over the backdrop.
+// Room layers. Each built piece is one painted cut-out, stacked over the room's backdrop, in the room's own draw order.
 // Boxes are in art pixels (630 x 1024), which is the scene (390 x 634) at 1.615x.
-const LR_SCALE = 390 / 630;
-const LR_DISC = {
-  wall: { x: 71, y: 99 }, painting: { x: 76, y: 158 }, lamp: { x: 41, y: 260 }, sofa: { x: 186, y: 313 },
-  rug: { x: 195, y: 452 }, table: { x: 192, y: 396 }, teapot: { x: 186, y: 358 }, cushions: { x: 102, y: 298 },
-  bookcase: { x: 335, y: 248 }, vase: { x: 329, y: 115 },
-};
+const ROOM_SCALE = 390 / 630;
 
-function lrLayer(name, z) {
-  const box = SETTINGS.rooms.living.layers[name];
+function roomLayer(room, name, z) {
+  const box = room.layers[name];
   if (!box) return "";
-  const [x, y, w, h] = box.map((n) => (n * LR_SCALE).toFixed(1));
-  return `<img class="lr-layer" data-piece="${name}" src="img/room/lr/${name}.webp" alt="" draggable="false" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}">`;
+  const [x, y, w, h] = box.map((n) => (n * ROOM_SCALE).toFixed(1));
+  return `<img class="lr-layer" data-piece="${name}" src="img/room/${room.folder}/${name}.webp" alt="" draggable="false" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}">`;
 }
 
 // without: a piece drawn as not built yet, for the room as it was before the photo flash.
 function layeredScene(state, interactive, without = "", cls = "") {
+  const room = roomById(state.roomId);
   const built = (id) => id !== without && (state.stages[id] ?? 0) >= 3;
-  const back = built("wall") ? "bg_painted" : "bg_plain";
-  const parts = [`<img class="lr-layer lr-back" src="img/room/lr/${back}.webp" alt="" draggable="false" style="left:0;top:0;width:390px;height:634px;z-index:1">`];
-  if (built("painting")) parts.push(lrLayer("painting", 2));
-  if (built("bookcase")) parts.push(lrLayer(built("vase") ? "bookcase_vase" : "bookcase", 3));
-  if (built("lamp")) parts.push(lrLayer("lamp", 4));
-  if (built("sofa")) parts.push(lrLayer(built("cushions") ? "sofa_cushions_muffin" : "sofa", 5));
-  if (built("rug")) parts.push(lrLayer(built("table") ? (built("teapot") ? "rug_table_teapot" : "rug_table") : "rug", 6));
-  const discs = interactive ? SETTINGS.rooms.living.items.map((item) => {
+  const pick = (group) => (group.find(([needs]) => needs.every(built)) || [])[1];
+  const back = pick(room.scene.backs) || room.scene.backs[room.scene.backs.length - 1][1];
+  const parts = [`<img class="lr-layer lr-back" src="img/room/${room.folder}/${back}.webp" alt="" draggable="false" style="left:0;top:0;width:390px;height:634px;z-index:1">`];
+  room.scene.layers.forEach((group, index) => {
+    const art = pick(group);
+    if (art) parts.push(roomLayer(room, art, index + 2));
+  });
+  const discs = interactive ? room.items.map((item) => {
     const kind = discKind(state, item.id);
     if (kind === "none" || kind === "style") return "";
-    const at = LR_DISC[item.id] || { x: 195, y: 317 };
-    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" aria-label="${item.name}">${artImg(Assets.hammer, "")}</button>`;
+    const at = item.disc || { x: 195, y: 317 };
+    const lock = kind === "locked" ? `<i class="disc-lock" aria-hidden="true">${LOCK}</i>` : "";
+    return `<button class="disc ${kind}" style="left:${at.x}px;top:${at.y}px" data-act="open:${item.id}" aria-label="${item.name}${kind === "locked" ? " Locked" : ""}">${artImg(Assets.hammer, "")}${lock}</button>`;
   }).join("") : "";
   return `<div class="scene-root${cls}">${parts.join("")}${discs}</div>`;
 }
@@ -288,9 +285,9 @@ function orderCard(state, index, which = "main") {
 // Each order card is titled with the room piece it is working towards.
 function pieceName(state, order, index, which) {
   if (which === "main") {
-    const own = order.piece && (SETTINGS.rooms.living.items || []).find((item) => item.id === order.piece);
+    const own = order.piece && itemById(order.piece);
     if (own) return own.name;
-    const open = (SETTINGS.rooms.living.items || []).filter((item) => !item.hidden && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+    const open = (roomById(state.roomId).items || []).filter((item) => !item.hidden && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
     if (open.length) return open[index % open.length].name;
   }
   const ask = order.items && order.items[0];
@@ -390,13 +387,14 @@ function gridHtml(state) {
 }
 
 function roomPiece(id) {
-  return SETTINGS.rooms.living.items.find((row) => row.id === id);
+  return itemById(id);
 }
 
 // The pop-up shown after tapping a hammer: what the piece needs, before it becomes an order.
 function pieceOrderBody(state) {
   const item = roomPiece(state.modal.itemId);
   if (!item) return "";
+  const locked = state.modal.type === "piece-locked";
   const groups = [];
   for (const need of itemNeeds(item)) {
     const same = groups.find((row) => row.chain === need.chain && row.tier === need.tier);
@@ -407,23 +405,27 @@ function pieceOrderBody(state) {
     const name = chainName(row.chain, row.tier);
     const badge = row.count > 1 ? `<span class="need-count num">×${row.count}</span>` : "";
     // Not found yet: the Recipe Book's own silhouette with its question mark. Found items keep their full colour art.
-    const art = known(state, row.chain, row.tier)
+    // On a locked callback, chains already here show in full; the chain still to arrive is a silhouette.
+    const art = (locked ? chainOpen(row.chain) : known(state, row.chain, row.tier))
       ? boundsIcon(Assets.chain(row.chain, row.tier), name, 1)
       : `<span class="mystery" aria-label="Not Found Yet">${img(Assets.chain(row.chain, row.tier), "", 'class="sil"')}<i aria-hidden="true">?</i></span>`;
     return `<div class="need-tile"><div class="need-icon">${art}${badge}</div><span class="need-name">${name}</span></div>`;
   }).join("");
-  return `<div class="card piece-order" data-act="stop">
-    <span class="piece-kicker">New Order</span>
+  return `<div class="card piece-order${locked ? " locked" : ""}" data-act="stop">
+    <span class="piece-kicker">${locked ? `${LOCK}Coming Later` : "New Order"}</span>
     <h2>${item.name}</h2>
     <div class="need-grid need-${groups.length}">${tiles}</div>
-    <p class="small">Fill this order to build it.</p>
-    <button class="plate green lg" data-act="piece-order-go"><span class="btn-label">Let's Go</span></button>
+    <p class="small${locked ? " wait-line" : ""}">${locked ? waitText(item.id) : "Fill this order to build it."}</p>
+    ${locked
+      ? `<button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button>`
+      : `<button class="plate green lg" data-act="piece-order-go"><span class="btn-label">Let's Go</span></button>`}
   </div>`;
 }
 
 function modalHtml(state) {
   const modal = state.modal;
   if (!modal) return "";
+  if (modal.type === "piece-locked") return `<div class="scrim piece-scrim" data-act="dismiss">${pieceOrderBody(state)}</div>`;
   if (modal.type === "piece-order") return `<div class="scrim piece-scrim" data-act="stop">${pieceOrderBody(state)}</div>`;
   if (modal.type === "chain") return `<div class="scrim" data-act="dismiss">${chainBody(state)}</div>`;
   if (modal.type === "outofpaws") return `<div class="scrim" data-act="dismiss">${outBody(state)}</div>`;
@@ -640,13 +642,14 @@ function home(state) {
 }
 
 function room(state, layout) {
-  const done = builtCount(state.stages);
-  const total = SETTINGS.rooms.living.items.length;
+  const here = roomById(state.roomId);
+  const done = builtCount(state.stages, state.roomId);
+  const total = here.items.length;
   return `<div class="screen room${photoVars(state)}">
     ${topBar("", currencies(state), levelPill(state))}
     <div class="progress-block">
       <div class="bar"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
-      <p class="small room-line"><b>${SETTINGS.rooms.living.name}</b> - ${done} of ${total} Built</p>
+      <p class="small room-line"><b>${here.name}</b> - ${done} of ${total} Built</p>
     </div>
     <div class="scene-fit"><div class="scene-frame"><div class="scene">${sceneHtml(state, true)}</div></div></div>
     ${photoHtml(state)}
@@ -898,15 +901,10 @@ function starterBody() {
   </div>`;
 }
 
-const ROOM_ORDER = ["living", "kitchen", "bedroom", "bathroom", "garden"];
-
+// A room opens when the room before it is finished (state.unlockedRooms).
 function roomUnlocked(state, id) {
   if (id === "living") return true;
-  if ((state.unlockedRooms || []).includes(id)) return true;
-  const index = ROOM_ORDER.indexOf(id);
-  const prev = ROOM_ORDER[index - 1];
-  if (prev === "living") return !!state.finished;
-  return (state.revealedRooms || []).includes(prev) && !!state.finished && prev === "living";
+  return ROOM_IDS.includes(id) && (state.unlockedRooms || []).includes(id);
 }
 
 // Where each room's disc sits on the Zone 1 floorplan, in pixels on the zone's floorplan art (zone.size).
@@ -932,12 +930,13 @@ function house(state) {
   // The art sits in a slot sized from its own shape, so a taller floorplan fits the same way.
   const [w, h] = zone.size || [780, 1076];
   const pad = zone.fogPad || 0;
+  const done = (id) => (state.finishedRooms || []).includes(id);
   const discs = Object.keys(FLOORPLAN_DISCS).map((id) => {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
     const pos = `style="left:${pct(at.x, w)};top:${pct(at.y, h)}"`;
     return roomUnlocked(state, id)
-      ? `<button class="fp-disc open" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" ${pos}>${img(Assets.discFloorplan, "")}</button>`
+      ? `<button class="fp-disc open${id === state.roomId ? " current" : ""}${done(id) ? " done" : ""}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${img(Assets.discFloorplan, "")}${done(id) ? `<span class="fp-done">${TICK}</span>` : ""}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
   // The fog image has a margin all round so it can drift past the art onto the cream.

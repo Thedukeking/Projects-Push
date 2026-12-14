@@ -922,10 +922,11 @@ function armPhoto() {
 
 // Room art, the photo frame and the caption font are loaded early so the photo never waits on them.
 function warmRoom() {
-  const layers = Object.keys(SETTINGS.rooms.living.layers || {});
-  for (const name of [...layers, "bg_plain", "bg_painted"]) {
+  const room = SETTINGS.rooms[game.state.roomId] || SETTINGS.rooms.living;
+  const backs = room.scene.backs.map((row) => row[1]);
+  for (const name of [...Object.keys(room.layers || {}), ...backs]) {
     const image = new Image();
-    image.src = `img/room/lr/${name}.webp`;
+    image.src = `img/room/${room.folder}/${name}.webp`;
   }
   const frameArt = new Image();
   frameArt.src = Assets.polaroid;

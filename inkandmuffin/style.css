@@ -1701,7 +1701,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .photo-on .photo-before { animation-name: photo-before; z-index: 2; }
 .photo-on .photo-after { animation-name: photo-after; }
 .photo-dim { position: absolute; inset: 0; background: rgba(43, 33, 24, 0.22); animation-name: photo-dim; }
-.photo-flash { position: absolute; inset: 0; background: #fffdf6; animation-name: photo-flash; }
+.photo-flash { position: absolute; inset: 0; background: #fffdf6; animation-name: photo-flash; pointer-events: none; }
 .photo-card {
   position: absolute; left: 50%; top: 186px; width: 320px; height: 422.6px; margin-left: -160px;
   transform-origin: 50% 50%; animation-name: photo-card;
@@ -1722,9 +1722,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 @keyframes photo-discs { 0% { opacity: 1; } 17.19% { opacity: 1; } 21.88% { opacity: 0; } 95.31% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes photo-before { 0% { visibility: visible; } 23.59% { visibility: visible; } 23.75% { visibility: hidden; } 100% { visibility: hidden; } }
 @keyframes photo-after { 0% { visibility: hidden; } 23.59% { visibility: hidden; } 23.75% { visibility: visible; } 100% { visibility: visible; } }
-@keyframes photo-flash { 0% { opacity: 0; } 23.28% { opacity: 0; } 23.44% { opacity: 1; animation-timing-function: ease-out; } 96.88% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes photo-flash { 0% { opacity: 0; } 23.28% { opacity: 0; } 23.44% { opacity: 1; } 82.34% { opacity: 1; animation-timing-function: ease-out; } 96.88% { opacity: 0; } 100% { opacity: 0; } }
 /* A tap to skip: the flash fades out smoothly over the slide-off instead of jumping ahead on the clock. */
-.photo-on .photo-fx .photo-flash.flash-skip { animation: flash-skip 850ms ease-out both; animation-delay: 0ms; }
+.photo-on .photo-fx .photo-flash.flash-skip { animation: flash-skip 930ms ease-out both; animation-delay: 0ms; }
 @keyframes flash-skip { from { opacity: var(--fo, 0); } to { opacity: 0; } }
 @keyframes photo-dim { 0% { opacity: 0; } 40.16% { opacity: 0; } 50% { opacity: 1; } 82.34% { opacity: 1; } 92.19% { opacity: 0; } 100% { opacity: 0; } }
 @keyframes photo-develop { 0% { opacity: 1; } 52.66% { opacity: 1; } 70.31% { opacity: 0; } 100% { opacity: 0; } }
@@ -1765,4 +1765,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .town-back { flex: none; display: flex; justify-content: center; padding: 0 24px 48px; }
 
 /* Back buttons in the bottom rows: the Town Map Back plate, filling its cell and centred in the row. */
-.dock-back { height: 70px; width: 100%; }
+/* Board bottom row Back: the same box as the Map and Recipes buttons, with a white face and the label centred. */
+.dockbox.dock-back { background: #ffffff; }
+.dockbox.dock-back b { font-size: 20px; line-height: 1; margin: 0; }

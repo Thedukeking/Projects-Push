@@ -173,10 +173,11 @@ function photoCaption(item) {
   return item.caption || `The ${item.name}`;
 }
 
-// Flash opacity on the photo clock: full at 1.5s, easing out to 0 at 6.2s.
+// Flash opacity on the photo clock: full from 1.5s, held until the slide-off at 5.27s, easing out to 0 at 6.2s.
 function flashAt(ms) {
   if (ms < 1500) return 0;
-  const x = Math.min(1, (ms - 1500) / 4700);
+  if (ms < 5270) return 1;
+  const x = Math.min(1, (ms - 5270) / 930);
   return Math.pow(1 - x, 1.6);
 }
 
@@ -714,7 +715,7 @@ function boardDock(state, which) {
         ${storageBox(state)}
       </div>
       <div class="dock-row three">
-        <button class="plate cream lg dock-back" data-act="nav-back" aria-label="Back"><span class="btn-label">Back</span></button>
+        <button class="dockbox dock-back" data-act="nav-back" aria-label="Back"><b>Back</b></button>
         ${middle}
         ${dockBox(Assets.recipeBook, "Recipes", 'data-act="chain"')}
       </div>

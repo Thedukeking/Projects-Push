@@ -403,7 +403,9 @@ function launchSpawn(effect, screen) {
   const dx = b.left - a.left;
   const dy = b.top - a.top;
   const lift = Math.min(46, 18 + Math.hypot(dx, dy) * 0.16);
-  const hold = { index: effect.spawn, screen, until: Date.now() + 520, done: false };
+  // A spill (Toolbox, Sewing Tin) staggers its pieces with spawnDelay.
+  const wait = Math.max(0, effect.spawnDelay || 0);
+  const hold = { index: effect.spawn, screen, until: Date.now() + 520 + wait, done: false };
   arriving.push(hold);
   art.style.visibility = "hidden";
   const generator = from.querySelector(":scope > img");
@@ -446,10 +448,10 @@ function launchSpawn(effect, screen) {
     { transform: "translate(0px, 0px) scale(0.5)", easing: "ease-out" },
     { transform: "translate(" + dx * 0.5 + "px, " + (dy * 0.5 - lift) + "px) scale(1.12)", offset: 0.45, easing: "ease-in" },
     { transform: "translate(" + dx + "px, " + dy + "px) scale(1)" },
-  ], { duration: 250, delay: 70, fill: "both" });
+  ], { duration: 250, delay: 70 + wait, fill: "both" });
   fly.onfinish = finish;
   fly.oncancel = finish;
-  setTimeout(finish, 520);
+  setTimeout(finish, 520 + wait);
 }
 
 // Each step after a redraw is on its own, so one that throws cannot leave the screen half drawn or stop the rest.
@@ -655,6 +657,29 @@ function spawnGift(at) {
   img.style.height = `${at.height}px`;
   document.body.appendChild(img);
   setTimeout(() => img.remove(), 560);
+}
+
+// A Toolbox or Sewing Tin swells and pops open on its square as its pieces fly out.
+function spawnBurst(burst) {
+  if (reducedMotion()) return;
+  const box = document.createElement("div");
+  box.className = "open-burst";
+  box.style.left = `${burst.at.left}px`;
+  box.style.top = `${burst.at.top}px`;
+  box.style.width = `${burst.at.width}px`;
+  box.style.height = `${burst.at.height}px`;
+  const art = burst.art ? burst.art.cloneNode(true) : null;
+  if (art) box.appendChild(art);
+  document.body.appendChild(box);
+  const run = box.animate ? box.animate([
+    { transform: "scale(1) rotate(0deg)", opacity: 1 },
+    { transform: "scale(1.18, 0.9) rotate(-6deg)", opacity: 1, offset: 0.3 },
+    { transform: "scale(1.22) rotate(5deg)", opacity: 1, offset: 0.55 },
+    { transform: "scale(0.4) rotate(0deg)", opacity: 0 },
+  ], { duration: 320, easing: "ease-out", fill: "forwards" }) : null;
+  const done = () => box.remove();
+  if (run) run.onfinish = done;
+  setTimeout(done, 600);
 }
 
 function spawnWipe(wipe) {
@@ -1092,12 +1117,18 @@ function handle(res) {
   const flights = [];
   const wipes = [];
   const opened = [];
+  const bursts = [];
   let played = false;
   for (const effect of res.effects || []) {
     if (effect.blocker && effect.index != null) {
       const grid = stage.querySelector(".grid");
       const cell = grid && grid.children[effect.index];
       if (cell) wipes.push({ kind: effect.blocker, which: effect.which, at: cell.getBoundingClientRect() });
+    }
+    if (effect.openBurst && effect.openBurst.index != null) {
+      const grid = stage.querySelector(".grid");
+      const cell = grid && grid.children[effect.openBurst.index];
+      if (cell) bursts.push({ at: cell.getBoundingClientRect(), art: cell.querySelector(".icon-fit") });
     }
     if (effect.present && effect.index != null) {
       const grid = stage.querySelector(".grid");
@@ -1138,6 +1169,7 @@ function handle(res) {
   showOrderHighlight();
   if (landing) landOrder(landing.landOrder, fromBox, ghost);
   for (const wipe of wipes) spawnWipe(wipe);
+  for (const burst of bursts) spawnBurst(burst);
   for (const at of opened) spawnGift(at);
   launchFlights(flights);
   for (const effect of res.effects || []) {

@@ -1,4 +1,4 @@
-import { SETTINGS, chainMax, dropChains, genLevels, sideRate } from "./settings.js";
+import { SETTINGS, chainMax, dropChains, findFor, genLevels, sideRate } from "./settings.js";
 
 export function needXp(level) {
   return SETTINGS.level.base + Math.max(0, (level || 1) - 1) * SETTINGS.level.step;
@@ -66,14 +66,19 @@ function freeSpot(state, prefer) {
   return best;
 }
 
-export function rollDrop(chain, level) {
+// findBoost: the soft pity multiplier for this generator's find (1 when it is not due).
+export function rollDrop(chain, level, findBoost = 1) {
   const row = SETTINGS.drops;
   const lv = Math.max(0, Math.min(2, (level || 1) - 1));
   const pair = dropChains(chain);
   const roll = Math.random();
   if (roll < row.sock[lv]) return { kind: "sock", tier: 1 };
-  const useMain = !pair[1] || Math.random() >= sideRate(level);
-  const picked = useMain ? pair[0] : pair[1];
+  // One roll splits the find, the side chain and the main chain. A side chain that is not open yet leaves its share to the main chain.
+  const find = findFor(chain, level);
+  const findRate = find ? Math.min(0.5, find.rate * Math.max(1, findBoost)) : 0;
+  const side = pair[1] ? sideRate(level) : 0;
+  const pick = Math.random();
+  const picked = pick < findRate ? find.chain : pick < findRate + side ? pair[1] : pair[0];
   // Guidelines: every generator drops from Tier 1 upward and higher tiers widen the range.
   // A Tier 7 generator (level 1) drops tiers 1 and 2; each level above adds one more tier.
   let tier = 1;
@@ -206,14 +211,15 @@ function at(col, row, cols) {
 }
 
 // Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
-// Every corner holds four pairs, so its pieces can be merged once they are free. All of them are Yarn or Timber,
-// tier 1 or 2, the two chains the player starts with.
+// Every corner holds four pairs, so its pieces can be merged once they are free.
 const BUNNY_SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
+// Each corner swaps one Yarn or Timber pair for a Tier 1 pair of an early side or find chain, so 12 Yarn and Timber pairs
+// stay and Buttons, Fixings, Candles and Frames each start with one pair.
 const BUNNY_PAIRS = [
-  [["yarn", 1], ["yarn", 2], ["timber", 1], ["timber", 2]],
-  [["timber", 1], ["yarn", 2], ["yarn", 1], ["timber", 2]],
-  [["yarn", 1], ["timber", 2], ["timber", 1], ["yarn", 2]],
-  [["timber", 1], ["yarn", 1], ["timber", 2], ["yarn", 2]],
+  [["yarn", 1], ["buttons", 1], ["timber", 1], ["timber", 2]],
+  [["timber", 1], ["yarn", 2], ["yarn", 1], ["fixings", 1]],
+  [["candles", 1], ["timber", 2], ["timber", 1], ["yarn", 2]],
+  [["frames", 1], ["yarn", 1], ["timber", 2], ["yarn", 2]],
 ];
 // Spots that share a pair sit side by side: outer row, inner row, corner edge, inner tip.
 const BUNNY_SLOTS = [0, 0, 2, 1, 1, 2, 3, 3];

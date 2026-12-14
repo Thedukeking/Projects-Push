@@ -1,6 +1,6 @@
 import {
   SETTINGS, baseCount, builtCount, chainMax, chainOpen, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
-  REACHED, ROOM, ROOM_IDS, allItems, callbackWaiting, chainArrives, roomById, roomOfItem, waitingChains,
+  REACHED, ROOM, ROOM_IDS, allItems, callbackWaiting, chainArrives, roomById, roomOfItem, waitingChains, findFor, openableOf,
 } from "./settings.js";
 import {
   ensureBaskets, rollBigGiftTier,
@@ -136,7 +136,9 @@ export function freshState() {
     owned: [],
     pawPackDay: "",
     pawPackBought: 0,
-    discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0 },
+    discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0, frames: 0, candles: 0 },
+    // Generator taps since each find chain last dropped, for the soft pity.
+    findTaps: {},
     stages: blankStages(),
     chosen: {},
     ownedStyles: {},
@@ -212,6 +214,7 @@ function sanitize(raw) {
   state.hammers = 0;
   if (state.shopTab === "boosts") state.shopTab = "furniture";
   state.discovered = { ...base.discovered, ...raw.discovered };
+  state.findTaps = raw.findTaps && typeof raw.findTaps === "object" ? { ...raw.findTaps } : {};
   state.seen = { ...base.seen, ...raw.seen };
   state.told = raw.told || {};
   state.excitedUntil = raw.excitedUntil || { ink: 0, muffin: 0 };
@@ -1054,7 +1057,50 @@ function tapCell(state, index, effects) {
     return ok();
   }
   if (cell.kind === "bubble") return claimBubble(state, index, effects);
+  if (openableOf(cell)) return openSpill(state, index, effects);
   return fail();
+}
+
+// A Toolbox or Sewing Tin opens and spills its pieces into the free squares nearest to it. Its own square is left empty.
+function openSpill(state, index, effects) {
+  const cells = playCells(state);
+  const row = openableOf(cells[index]);
+  if (!row) return fail();
+  const cols = playSize(state).cols;
+  const look = cells.slice();
+  look[index] = { kind: "hold" };
+  for (const box of state.boxes || []) look[box] = look[box] || { kind: "hold" };
+  const spots = [];
+  for (let i = 0; i < row.spill.length; i += 1) {
+    const spot = nearestEmpty(look, cols, index);
+    if (spot < 0) break;
+    spots.push(spot);
+    look[spot] = { kind: "hold" };
+  }
+  if (spots.length < row.spill.length) {
+    effects.push({ toast: `Make Room: It Needs ${row.spill.length} Free Squares`, full: true, sound: "nope" });
+    return fail();
+  }
+  effects.push({ openBurst: { index, chain: cells[index].chain, tier: cells[index].tier } });
+  cells[index] = null;
+  row.spill.forEach(([chain, tier], n) => {
+    const spot = spots[n];
+    const piece = { chain, tier: Math.min(tier, chainMax(chain)) };
+    cells[spot] = piece;
+    noteDiscovery(state, piece.chain, piece.tier, effects);
+    effects.push({ spawn: spot, spawnFrom: index, spawnDelay: 90 + n * 70 });
+  });
+  effects.push({ sound: "win", vibrate: 12 });
+  return ok();
+}
+
+// Find chains that an open order on the board still needs.
+function neededFinds(state) {
+  const need = new Set();
+  for (const order of state.orders || []) {
+    for (const ask of (order && order.items) || []) if (!ask.got && SETTINGS.chains[ask.chain] && SETTINGS.chains[ask.chain].kind === "find") need.add(ask.chain);
+  }
+  return need;
 }
 
 // From Zone 1 Level 4 the Wood Crate sometimes drops a Potted Tomato, until the player has a Seed Tray.
@@ -1082,8 +1128,13 @@ function dropFromBasket(state, index, effects) {
     return fail();
   }
   state.paws = Math.max(0, money(state.paws) - 1);
-  cells[spot] = seedDrop(state, basket.chain) || rollDrop(basket.chain, basket.level);
+  // Soft pity: a find an open order needs, unseen for a while, gets better odds from this generator.
+  const find = findFor(basket.chain, basket.level);
+  const taps = state.findTaps || (state.findTaps = {});
+  const due = find && neededFinds(state).has(find.chain) && (taps[find.chain] || 0) >= SETTINGS.drops.pity.taps;
+  cells[spot] = seedDrop(state, basket.chain) || rollDrop(basket.chain, basket.level, due ? SETTINGS.drops.pity.boost : 1);
   const made = cells[spot];
+  if (find) taps[find.chain] = made.chain === find.chain ? 0 : (taps[find.chain] || 0) + 1;
   if (made.chain) noteDiscovery(state, made.chain, made.tier, effects);
   state.pop = { which: "main", index: spot, until: Date.now() + 400, tier: made.tier || 1 };
   effects.push({ sound: "pop", spawn: spot, spawnFrom: index });

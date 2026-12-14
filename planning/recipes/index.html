@@ -57,15 +57,7 @@
   <script>
     var plan = window.PLAN;
     var host = document.getElementById("chains");
-    var daily = false;
     plan.chains.forEach(function (chain) {
-      if (chain.kind === "daily" && !daily) {
-        daily = true;
-        var head = document.createElement("h3");
-        head.className = "section";
-        head.textContent = "Daily And Seasonal Chains";
-        host.appendChild(head);
-      }
       var title = document.createElement("h2");
       title.appendChild(document.createTextNode(chain.name));
       if (chain.toPlan) {

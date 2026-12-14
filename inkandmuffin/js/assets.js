@@ -17,22 +17,8 @@ function roomFile(name) {
 // Real Build 4 files are in img/. These remain until wallpaper and tile art arrives.
 export const Placeholders = {};
 // Temporary stand-ins until the painted Build 7 files arrive.
-Placeholders["img/ui/icon_daily_build.webp"] = { src: "img/ui/icon_daily.webp" };
 Placeholders["img/ui/paint_splat.webp"] = { src: "img/ui/cobweb.webp" };
 Placeholders["img/ui/frozen.webp"] = { src: "img/ui/cobweb.webp" };
-Placeholders["img/icons/snow_1.webp"] = { src: "img/icons/ginger_1.webp" };
-Placeholders["img/icons/snow_2.webp"] = { src: "img/icons/ginger_2.webp" };
-Placeholders["img/icons/snow_3.webp"] = { src: "img/icons/ginger_3.webp" };
-Placeholders["img/icons/snow_4.webp"] = { src: "img/icons/ginger_4.webp" };
-Placeholders["img/icons/snow_5.webp"] = { src: "img/icons/ginger_5.webp" };
-Placeholders["img/icons/snow_6.webp"] = { src: "img/icons/ginger_6.webp" };
-Placeholders["img/icons/basket_snow.webp"] = { src: "img/icons/basket_ginger.webp" };
-Placeholders["img/room/room_xmas_wreath.webp"] = { src: "img/room/picture_style_cosy.webp" };
-Placeholders["img/room/room_xmas_rug.webp"] = { src: "img/room/rug_style_cosy.webp" };
-Placeholders["img/room/room_xmas_petbed.webp"] = { src: "img/room/petbed_style_cosy.webp" };
-Placeholders["img/ui/item_xmas_wreath.webp"] = { src: "img/icons/xmas_7.webp" };
-Placeholders["img/ui/item_xmas_rug.webp"] = { src: "img/icons/xmas_7.webp" };
-Placeholders["img/ui/item_xmas_petbed.webp"] = { src: "img/icons/xmas_7.webp" };
 Placeholders["map/map_base.webp"] = { src: "img/ui/home_bg.webp" };
 Placeholders["map/fog_edge.webp"] = { src: "img/ui/outline_wide.webp" };
 for (const room of ["living", "kitchen", "bedroom", "bathroom", "garden"]) {
@@ -84,8 +70,7 @@ export const Assets = {
   basket(id, level = 1) {
     const tier = genTier(id, level);
     if (tier && chainArt(id, tier)) return `img/icons/${chainArt(id, tier)}.webp`;
-    const file = id === "xmas" ? "daily" : id;
-    return `img/icons/basket_${file}.webp`;
+    return `img/icons/basket_${id}.webp`;
   },
   boost(id) {
     return `img/icons/boost_${id}.webp`;
@@ -99,26 +84,22 @@ export const Assets = {
   },
   oddSock: "img/icons/odd_sock.webp",
   sockPair: "img/icons/sock_pair.webp",
-  levelPill: "img/ui/level_pill.webp",
+  levelBadge: "img/ui/level_badge.webp",
   levelSparkle: "img/ui/level_sparkle.webp",
   xp: "img/ui/icon_xp.webp",
   polaroid: "img/ui/polaroid_frame.webp",
-  boardXmas: "img/ui/board_bg_xmas.webp",
   homeBg: "img/ui/home_bg.webp",
   iconHome: "img/ui/icon_home.webp",
   iconCog: "img/ui/icon_cog.webp",
   iconRecycle: "img/ui/icon_recycle.webp",
   iconRecipe: "img/ui/icon_recipe_book.webp",
   iconShop: "img/ui/icon_shop.webp",
-  iconDaily: "img/ui/icon_daily.webp",
-  iconDailyBuild: "img/ui/icon_daily_build.webp",
   dustBunny: "img/ui/dust_bunny.webp",
   frozen: "img/ui/frozen.webp",
   boardBg: "img/ui/board_bg.webp",
   cheer(who) { return `img/pets/${who}_cheer.webp`; },
   nap(who) { return `img/pets/${who}_nap.webp`; },
   walk(who) { return `img/pets/${who}_walk.webp`; },
-  iconClock: "img/ui/icon_clock.webp",
   iconLockBox: "img/ui/icon_lock_box.webp",
   cobweb: "img/ui/cobweb.webp",
   dailyTreat: "img/ui/daily_treat.webp",

@@ -19,11 +19,6 @@ export const SETTINGS = {
     mergeAmount: 10,
   },
 
-  rewards: {
-    perfectPaws: 30,
-    perfectCoins: 20,
-  },
-
   reveal: {
     minTier: 6,
     // Chains whose early tiers are noted in Recipes without a pop-up.
@@ -147,22 +142,6 @@ export const SETTINGS = {
     ],
   },
 
-  // Weekly Challenge is off for now. Flip this to bring the menu entry back.
-  weeklyEnabled: false,
-  // Daily Build and its Christmas chains are switched off. Code and art stay in place.
-  dailyEnabled: false,
-
-  daily: {
-    cols: 7,
-    rows: 9,
-    chains: ["xmas", "ginger", "snow"],
-    streakDays: 5,
-    weekLength: 7,
-    orderReward: { paws: 16, coins: 2 },
-    reward: "tree",
-    presents: 0,
-  },
-
   dailyTreat: {
     paws: 100,
   },
@@ -182,9 +161,6 @@ export const SETTINGS = {
     bluepaint: ["bluepaint", "wallpaper"],
     kitchenware: ["kitchenware", "baking"],
     plants: ["plants", "flowers"],
-    xmas: ["xmas"],
-    ginger: ["ginger"],
-    snow: ["snow"],
   },
   sockCoins: 4,
   bubble: { chance: 0.1, seconds: 60, coins: 5 },
@@ -284,78 +260,7 @@ export const SETTINGS = {
     flowers: { name: "Flowers", kind: "side", of: "plants", unlock: { area: 1, level: 4 }, names: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"], art: ["flowers_daisy", "flowers_posy", "flowers_tulip_bunch", "flowers_rose_bunch", "flowers_hanging_basket", "flowers_flower_barrow"] },
     books: { name: "Books", kind: "main", gen: 6, unlock: { area: 2, level: 1 }, names: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"], art: [null, null, null, null, null, null, null, null] },
     writing: { name: "Writing", kind: "side", of: "books", unlock: { area: 2, level: 1 }, names: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"], art: [null, null, null, null, null] },
-    xmas: { name: "Christmas", names: ["Ribbon", "Bow", "Bauble", "Candy Cane", "Christmas Stocking", "Small Present", "Wrapped Present", "Present Pile", "Santa's Sack", "Christmas Tree"] },
-    ginger: { name: "Gingerbread", names: ["Dough", "Cookie Cutter", "Baking Tray", "Gingerbread Man", "Iced Gingerbread Man", "Plate Of Gingerbread", "Gingerbread House", "Gingerbread Village"] },
-    snow: { name: "Snow", names: ["Snowflake", "Snowball", "Snowball Pile", "Small Snowman", "Snowman", "Snowman With Scarf", "Snow Family", "Igloo"] },
   },
-
-  // Same type only. A smaller size fits this size and every larger size of that type.
-  slotSizes: {
-    sofa: ["2 Seater", "3 Seater"],
-    table: ["Small", "Medium", "Large"],
-    bookcase: ["Small", "Medium", "Large"],
-    rug: ["Small", "Medium", "Large"],
-    petbed: ["Small", "Medium", "Large"],
-    picture: ["Small", "Medium", "Large"],
-    curtains: ["Small", "Medium", "Large"],
-    wall: ["Back"],
-    floor: ["Room"],
-  },
-
-  slotLabels: {
-    sofa: { "2 Seater": "2 Seater Sofa", "3 Seater": "3 Seater Sofa" },
-    table: { Small: "Small Side Table", Medium: "Medium Side Table", Large: "Large Side Table" },
-    bookcase: { Small: "Small Bookcase", Medium: "Medium Bookcase", Large: "Large Bookcase" },
-    rug: { Small: "Small Round Rug", Medium: "Medium Round Rug", Large: "Large Round Rug" },
-    petbed: { Small: "Small Pet Bed", Medium: "Medium Pet Bed", Large: "Large Pet Bed" },
-    picture: { Small: "Small Picture", Medium: "Medium Picture", Large: "Large Picture" },
-    curtains: { Small: "Small Curtains", Medium: "Medium Curtains", Large: "Large Curtains" },
-    wall: { Back: "Back Wall" },
-    floor: { Room: "Room Floor" },
-  },
-
-  // Daily pick. Swap the rows below to change the prizes.
-  pickList: [
-    { kind: "item", id: "tree" },
-    { kind: "item", id: "wreath" },
-    { kind: "item", id: "festive-rug" },
-    { kind: "item", id: "xmas-bed" },
-  ],
-
-  rewards: [
-    {
-      id: "tree",
-      name: "Christmas Tree",
-      art: "img/room/room_xmas_tree.webp",
-      icon: "img/icons/xmas_10.webp",
-      fits: [{ type: "bookcase", size: "Medium" }],
-      blurb: "A festive tree for a bookcase slot.",
-    },
-    {
-      id: "wreath",
-      name: "Christmas Wreath",
-      art: "img/room/room_xmas_wreath.webp",
-      icon: "img/icons/item_xmas_wreath.webp",
-      fits: [{ type: "picture", size: "Small" }],
-      blurb: "A wreath for a picture slot.",
-    },
-    {
-      id: "festive-rug",
-      name: "Festive Rug",
-      art: "img/room/room_xmas_rug.webp",
-      icon: "img/icons/item_xmas_rug.webp",
-      fits: [{ type: "rug", size: "Small" }],
-      blurb: "A festive rug for a round rug slot.",
-    },
-    {
-      id: "xmas-bed",
-      name: "Christmas Pet Bed",
-      art: "img/room/room_xmas_petbed.webp",
-      icon: "img/icons/item_xmas_petbed.webp",
-      fits: [{ type: "petbed", size: "Small" }],
-      blurb: "A festive bed for a pet bed slot.",
-    },
-  ],
 
   styles: [
     { id: "cosy", name: "Cosy" },
@@ -447,7 +352,7 @@ export function genTier(chain, level = 1) {
 export function genName(chain, level = 1) {
   const tier = genTier(chain, level);
   if (tier) return chainName(chain, tier);
-  return SETTINGS.baskets[chain] || (chain === "xmas" ? "Christmas Basket" : chain === "ginger" ? "Cookie Tin" : chain === "snow" ? "Snow Bucket" : "Basket");
+  return SETTINGS.baskets[chain] || "Basket";
 }
 
 // Share of a generator's drops that come from its side chain, by generator level (1 = its first tier).
@@ -462,31 +367,6 @@ export function dropChains(gen) {
 
 export function chainName(chain, tier) {
   return SETTINGS.chains[chain].names[tier - 1] || "Piece";
-}
-
-export function rewardById(id) {
-  return SETTINGS.rewards.find((row) => row.id === id);
-}
-
-export function fitLabels(fits) {
-  const names = [];
-  for (const fit of fits || []) {
-    const sizes = SETTINGS.slotSizes[fit.type] || [];
-    const labels = SETTINGS.slotLabels[fit.type] || {};
-    const start = sizes.indexOf(fit.size);
-    if (start < 0) continue;
-    for (let i = start; i < sizes.length; i++) names.push(labels[sizes[i]] || `${sizes[i]} ${fit.type}`);
-  }
-  return names;
-}
-
-export function slotFits(item, reward) {
-  if (!item || !item.slot || !reward) return false;
-  return (reward.fits || []).some((fit) => {
-    if (fit.type !== item.slot.type) return false;
-    const sizes = SETTINGS.slotSizes[fit.type] || [];
-    return sizes.indexOf(fit.size) >= 0 && sizes.indexOf(item.slot.size) >= sizes.indexOf(fit.size);
-  });
 }
 
 export function baseCount(tier) {

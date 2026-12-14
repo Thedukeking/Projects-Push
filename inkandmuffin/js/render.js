@@ -943,6 +943,7 @@ function house(state) {
     </div>
     <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
     <div class="fp-top">${topBar("", "", "")}</div>
+    <footer class="dock roomdock fp-dock"><div class="dock-row three">${dockBox(Assets.iconMap, "Map", 'data-act="go:town"')}</div></footer>
   </div>`;
 }
 

@@ -1770,3 +1770,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 /* Board bottom row Back: the same box as the Map and Recipes buttons, with a white face and the label centred. */
 .dockbox.dock-back { background: #ffffff; }
 .dockbox.dock-back b { font-size: 20px; line-height: 1; margin: 0; }
+
+/* Floorplan: the room's Map button on its own, bottom centre, same size and bottom offset as in the room. */
+.fp-dock { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 7; }
+.fp-dock .dock-row.three > .dockbox { grid-column: 2; }

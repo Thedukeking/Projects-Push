@@ -365,6 +365,11 @@ function gridHtml(state) {
       html += cellFace(cell, i, which).replace('class="cell', `class="cell${onBin(state, "cell", i)}`);
       continue;
     }
+    // A piece with no known chain is drawn as an empty-looking tile instead of stopping the whole board from drawing.
+    if (!cell.chain || !SETTINGS.chains[cell.chain]) {
+      html += `<div class="cell" data-drop="cell:${i}"></div>`;
+      continue;
+    }
     const wild = cell.chain === "wild";
     const src = wild ? Assets.boost("wild") : Assets.chain(cell.chain, Math.max(1, cell.tier));
     const label = wild ? "Wild Item" : chainName(cell.chain, cell.tier);
@@ -412,7 +417,7 @@ function pieceOrderBody(state) {
     return `<div class="need-tile"><div class="need-icon">${art}${badge}</div><span class="need-name">${name}</span></div>`;
   }).join("");
   return `<div class="card piece-order${locked ? " locked" : ""}" data-act="stop">
-    <span class="piece-kicker">${locked ? `${LOCK}Coming Later` : "New Order"}</span>
+    ${locked ? "" : `<span class="piece-kicker">New Order</span>`}
     <h2>${item.name}</h2>
     <div class="need-grid need-${groups.length}">${tiles}</div>
     <p class="small${locked ? " wait-line" : ""}">${locked ? waitText(item.id) : "Fill this order to build it."}</p>

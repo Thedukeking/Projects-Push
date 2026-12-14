@@ -375,7 +375,14 @@ function arrivalNode(index) {
 function holdArrivals() {
   const now = Date.now();
   for (let i = arriving.length - 1; i >= 0; i -= 1) {
-    if (arriving[i].until <= now) arriving.splice(i, 1);
+    if (arriving[i].until <= now) {
+      // An expired hold is over: make sure its piece is shown, even if its landing never ran.
+      const over = arriving[i];
+      const stillHeld = arriving.some((other) => other !== over && other.index === over.index && other.until > now);
+      const node = stillHeld ? null : arrivalNode(over.index);
+      if (node) node.style.visibility = "";
+      arriving.splice(i, 1);
+    }
   }
   for (const hold of arriving) {
     if (stage.dataset.screen !== hold.screen) continue;
@@ -934,6 +941,25 @@ function warmRoom() {
 }
 
 // ---- The grey hammer's note sits just above the hammer that was tapped, kept on screen near the edges.
+// An order to point out on the board after a hammer tap for a piece whose order is already there.
+let highlightOrder = null;
+function showOrderHighlight() {
+  if (highlightOrder == null) return;
+  const slot = highlightOrder;
+  highlightOrder = null;
+  if (game.state.screen !== "board") return;
+  const strip = stage.querySelector(".ostrip");
+  const card = strip && strip.querySelector(`.order[data-slot="${slot}"]`);
+  if (!strip || !card) return;
+  const page = Math.floor(slot / 2);
+  setStripPage(page);
+  strip.scrollTo({ left: page * stripStep(strip), behavior: "smooth" });
+  card.classList.remove("order-highlight");
+  void card.offsetWidth;
+  card.classList.add("order-highlight");
+  setTimeout(() => card.classList.remove("order-highlight"), 1600);
+}
+
 let hammerTip = null;
 let hammerTipTimer = 0;
 
@@ -1084,6 +1110,7 @@ function handle(res) {
     }
     if (effect.toast) pushToast(effect.toast, !!effect.mid);
     if (effect.hammerTip) showHammerTip(effect.hammerTip);
+    if (effect.highlightOrder != null) highlightOrder = effect.highlightOrder;
     if (effect.music) audio.syncMusic();
     if (effect.vibrate) buzz(effect.vibrate);
     if (effect.tally) holdCounters(effect.tally);
@@ -1108,6 +1135,7 @@ function handle(res) {
   if (spawned.length && !reducedMotion() && game.state.pop) game.state.pop = null;
   show();
   for (const effect of spawned) launchSpawn(effect, game.state.screen);
+  showOrderHighlight();
   if (landing) landOrder(landing.landOrder, fromBox, ghost);
   for (const wipe of wipes) spawnWipe(wipe);
   for (const at of opened) spawnGift(at);

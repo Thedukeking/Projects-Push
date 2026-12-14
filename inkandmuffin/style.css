@@ -1722,7 +1722,10 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 @keyframes photo-discs { 0% { opacity: 1; } 17.19% { opacity: 1; } 21.88% { opacity: 0; } 95.31% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes photo-before { 0% { visibility: visible; } 23.59% { visibility: visible; } 23.75% { visibility: hidden; } 100% { visibility: hidden; } }
 @keyframes photo-after { 0% { visibility: hidden; } 23.59% { visibility: hidden; } 23.75% { visibility: visible; } 100% { visibility: visible; } }
-@keyframes photo-flash { 0% { opacity: 0; } 23.28% { opacity: 0; } 23.44% { opacity: 1; } 48.44% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes photo-flash { 0% { opacity: 0; } 23.28% { opacity: 0; } 23.44% { opacity: 1; animation-timing-function: ease-out; } 96.88% { opacity: 0; } 100% { opacity: 0; } }
+/* A tap to skip: the flash fades out smoothly over the slide-off instead of jumping ahead on the clock. */
+.photo-on .photo-fx .photo-flash.flash-skip { animation: flash-skip 850ms ease-out both; animation-delay: 0ms; }
+@keyframes flash-skip { from { opacity: var(--fo, 0); } to { opacity: 0; } }
 @keyframes photo-dim { 0% { opacity: 0; } 40.16% { opacity: 0; } 50% { opacity: 1; } 82.34% { opacity: 1; } 92.19% { opacity: 0; } 100% { opacity: 0; } }
 @keyframes photo-develop { 0% { opacity: 1; } 52.66% { opacity: 1; } 70.31% { opacity: 0; } 100% { opacity: 0; } }
 @keyframes photo-card {
@@ -1743,10 +1746,11 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 
 /* Floorplan: the zone's art and fog fill the screen. Only the gear sits on top, with the zone's name on a ribbon. */
 .screen.floorplan { background: #6ea34a; overflow: hidden; }
-.fp-layer { position: absolute; left: 0; top: 0; width: 390px; height: 844px; display: block; pointer-events: none; user-select: none; }
-.fp-disc { position: absolute; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
-.fp-disc img { width: 44px; height: 44px; display: block; }
-.fp-banner { position: absolute; left: 53px; top: 50px; width: 284px; height: 63px; z-index: 5; pointer-events: none; }
+.fp-cover { position: absolute; left: 50%; top: 50%; width: max(100%, 390px); aspect-ratio: 390 / 844; transform: translate(-50%, -50%); }
+.fp-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.fp-disc { position: absolute; width: 11.2821%; aspect-ratio: 1; height: auto; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
+.fp-disc img { width: 100%; height: 100%; display: block; }
+.fp-banner { position: absolute; left: 50%; margin-left: -142px; top: 50px; width: 284px; height: 63px; z-index: 5; pointer-events: none; }
 .fp-ribbon { width: 284px; height: auto; display: block; filter: drop-shadow(0 3px 2px rgba(50, 30, 10, 0.35)); }
 .fp-title {
   position: absolute; left: 47px; top: 0; width: 190px; height: 64px; box-sizing: border-box; padding-top: 2px;
@@ -1759,3 +1763,6 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 
 /* Town map: Coming Soon, with a Back button under it. */
 .town-back { flex: none; display: flex; justify-content: center; padding: 0 24px 48px; }
+
+/* Back buttons in the bottom rows: the Town Map Back plate, filling its cell and centred in the row. */
+.dock-back { height: 70px; width: 100%; }

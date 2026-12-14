@@ -173,10 +173,20 @@ function photoCaption(item) {
   return item.caption || `The ${item.name}`;
 }
 
+// Flash opacity on the photo clock: full at 1.5s, easing out to 0 at 6.2s.
+function flashAt(ms) {
+  if (ms < 1500) return 0;
+  const x = Math.min(1, (ms - 1500) / 4700);
+  return Math.pow(1 - x, 1.6);
+}
+
+let photoSkipFlash = null;
+
 function photoVars(state) {
   const photo = state.photo;
   if (!photo) return "";
   const t = Math.max(0, Math.min(PHOTO_MS, Date.now() - photo.at));
+  photoSkipFlash = photo.skipAt ? flashAt(photo.skipFrom || 0) : null;
   return ` photo-on" style="--d:-${t}ms;--tilt:${photo.tilt}deg`;
 }
 
@@ -193,7 +203,7 @@ function photoHtml(state) {
       ${img(Assets.polaroid, "", 'class="photo-frame"')}
       <span class="photo-cap" style="font-size:${size}px">${caption}</span>
     </div>
-    <i class="photo-flash"></i>
+    <i class="photo-flash${photoSkipFlash != null ? " flash-skip" : ""}"${photoSkipFlash != null ? ` style="--fo:${photoSkipFlash.toFixed(3)}"` : ""}></i>
   </div>`;
 }
 
@@ -704,7 +714,7 @@ function boardDock(state, which) {
         ${storageBox(state)}
       </div>
       <div class="dock-row three">
-        ${dockBox(Assets.roomHouse, "Room", 'data-act="go:room"')}
+        <button class="plate cream lg dock-back" data-act="nav-back" aria-label="Back"><span class="btn-label">Back</span></button>
         ${middle}
         ${dockBox(Assets.recipeBook, "Recipes", 'data-act="chain"')}
       </div>
@@ -915,15 +925,17 @@ function house(state) {
   const discs = Object.keys(FLOORPLAN_DISCS).map((id) => {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
-    const pos = `style="left:${at.x}px;top:${at.y}px"`;
+    const pos = `style="left:${(at.x / 390 * 100).toFixed(3)}%;top:${(at.y / 844 * 100).toFixed(3)}%"`;
     return roomUnlocked(state, id)
       ? `<button class="fp-disc open" data-act="${id === "living" ? "go:room" : `room-wait:${meta.name}`}" data-room="${id}" aria-label="${meta.name}" ${pos}>${img(Assets.discFloorplan, "")}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
   return `<div class="screen floorplan" data-stage="${stage}">
-    <img class="fp-layer" src="${zone.art}" alt="">
-    <img class="fp-layer" src="${zone.fog}${stage}.webp" alt="">
-    ${discs}
+    <div class="fp-cover">
+      <img class="fp-layer" src="${zone.art}" alt="">
+      <img class="fp-layer" src="${zone.fog}${stage}.webp" alt="">
+      ${discs}
+    </div>
     <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
     <div class="fp-top">${topBar("", "", "")}</div>
   </div>`;
@@ -935,7 +947,7 @@ function town(state) {
   return `<div class="screen paper town">
     ${topBar("Map", "", levelPill(state))}
     <div class="shop-soon"><div class="soon-card"><h1>Coming Soon</h1></div></div>
-    <div class="town-back"><button class="plate cream lg" data-act="go:${back}"><span class="btn-label">Back</span></button></div>
+    <div class="town-back"><button class="plate cream lg" data-act="town-back"><span class="btn-label">Back</span></button></div>
   </div>`;
 }
 

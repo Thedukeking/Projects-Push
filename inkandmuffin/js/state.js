@@ -553,8 +553,18 @@ export function currentZone(state) {
   return SETTINGS.zones[state.zone] || SETTINGS.zones[1];
 }
 
-function go(state, screen, effects) {
+// The screen the player came from, for the Back buttons. Session only, never saved.
+let navPrev = "";
+export function backTarget(state) {
+  if (navPrev && navPrev !== state.screen && SCREENS.includes(navPrev) && navPrev !== "settings") return navPrev;
+  return state.screen === "board" ? "room" : currentZone(state).floorplan || "house";
+}
+
+function go(state, screen, effects, back = false) {
   if (!SCREENS.includes(screen)) return fail();
+  // Going back forgets the trail, so Back never bounces between two screens. Settings is not a place to go back to.
+  if (back || screen === "settings" || state.screen === "settings") navPrev = "";
+  else if (screen !== state.screen) navPrev = state.screen;
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   // The town map's Back button returns to the screen it was opened from.
   if (screen === "town" && state.screen !== "town") state.townFrom = state.screen;
@@ -1220,7 +1230,8 @@ function apply(state, action, arg, effects) {
   if (action === "photo-skip") {
     // A tap jumps straight to the photo sliding off.
     if (!state.photo) return fail();
-    if (Date.now() - state.photo.at < PHOTO_SLIDE_MS) state.photo = { ...state.photo, at: Date.now() - PHOTO_SLIDE_MS };
+    const gone = Date.now() - state.photo.at;
+    if (gone < PHOTO_SLIDE_MS) state.photo = { ...state.photo, at: Date.now() - PHOTO_SLIDE_MS, skipAt: Date.now(), skipFrom: gone };
     return ok();
   }
 
@@ -1327,6 +1338,8 @@ function apply(state, action, arg, effects) {
       result = ok();
     }
   } else if (action === "floorplan") result = go(state, currentZone(state).floorplan || "house", effects);
+  else if (action === "town-back") result = go(state, state.townFrom && state.townFrom !== "town" ? state.townFrom : "board", effects, true);
+  else if (action === "nav-back") result = go(state, backTarget(state), effects, true);
   else if (action.startsWith("go:")) result = go(state, action.slice(3), effects);
   else if (action.startsWith("open:")) result = openPiece(state, action.slice(5), effects);
   else if (action.startsWith("locked:")) {

@@ -1,7 +1,7 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
+  SETTINGS, builtCount, chainName, chainSources, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, genKnown, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
 import {
   PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText,
 } from "./state.js";
@@ -247,6 +247,9 @@ function spotAvatar(state, slot) {
 }
 
 function known(state, chain, tier) {
+  // A generator tier is known from its own record, not from the chain's highest ordinary tier.
+  const gen = SETTINGS.chains[chain] && SETTINGS.chains[chain].gen;
+  if (gen && tier >= gen) return genKnown(state, chain, tier - gen + 1);
   return tier <= (state.discovered[chain] || 0);
 }
 
@@ -575,12 +578,19 @@ function stylePrice(key) {
   return SETTINGS.stylePrices[name] ?? 40;
 }
 
+// Recipe Book title: the chain name, then its source in a lighter, non-bold style on the same line.
+function chainTitle(id) {
+  const sources = chainSources(id);
+  const name = SETTINGS.chains[id].name;
+  return sources.length ? `${name}<span class="src"> - Source: ${sources.map((gen) => gen + " and above").join(", ")}</span>` : name;
+}
+
 function chainBody(state) {
   const ids = Object.keys(SETTINGS.chains).filter((id) => SETTINGS.chains[id].unlock && chainOpen(id));
   const blocks = ids.map((id) => {
     const chain = SETTINGS.chains[id];
     if (id === "bluepaint" && !paintOpen(state)) {
-      return `<section class="chain"><h3>${chain.name}</h3><p class="small">The Blue Paint Bucket is still shut.</p></section>`;
+      return `<section class="chain"><h3>${chainTitle(id)}</h3><p class="small">The Blue Paint Bucket is still shut.</p></section>`;
     }
     const icons = chain.names.map((name, index) => {
       const tier = index + 1;
@@ -588,7 +598,7 @@ function chainBody(state) {
       const seen = known(state, id, tier);
       return `<div class="tier">${seen ? img(Assets.chain(id, tier), name) : `<span class="mystery">${img(Assets.chain(id, tier), "", 'class="sil"')}<i>?</i></span>`}<span class="small">${seen ? name : "?"}</span></div>`;
     }).join("");
-    return `<section class="chain"><h3>${chain.name}</h3><div class="tiers">${icons}</div></section>`;
+    return `<section class="chain"><h3>${chainTitle(id)}</h3><div class="tiers">${icons}</div></section>`;
   }).join("");
   return `<div class="card sheet" data-act="stop"><h2>Recipe Book</h2><div class="scroll">${blocks}</div>
     <button class="plate cream lg" data-act="dismiss"><span class="btn-label">Close</span></button></div>`;

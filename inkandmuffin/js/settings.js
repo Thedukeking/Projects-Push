@@ -515,6 +515,17 @@ export function genTier(chain, level = 1) {
   return def && def.gen ? def.gen + Math.max(1, level) - 1 : 0;
 }
 
+// Generators have their own discovery record (state.genSeen, keyed "chain:level"), apart from state.discovered, which holds
+// the highest ordinary tier of each chain. A generator's tier number sits above every ordinary tier of its chain, so sharing
+// the one record would unlock the whole chain below it.
+export function genKey(chain, level = 1) {
+  return `${chain}:${Math.max(1, level)}`;
+}
+
+export function genKnown(state, chain, level = 1) {
+  return !!(state && state.genSeen && state.genSeen[genKey(chain, level)]);
+}
+
 export function genName(chain, level = 1) {
   const tier = genTier(chain, level);
   if (tier) return chainName(chain, tier);
@@ -533,6 +544,19 @@ export function findFor(gen, level = 1) {
   if (!row || !chainOpen(row.chain)) return null;
   const rate = Math.min(SETTINGS.drops.findCap, row.first + SETTINGS.drops.findStep * (Math.max(1, level) - 1));
   return { chain: row.chain, rate };
+}
+
+// Where a chain's pieces come from, for the Recipe Book title: the first generator of each generator family that drops it.
+// Only generators count (never tins or openables). Main chains come from their own generators, side chains from the main chain's
+// generators (basketChains), and finds from the generators that list them in drops.find. Empty when no generator makes the chain.
+export function chainSources(id) {
+  const out = [];
+  for (const [gen, def] of Object.entries(SETTINGS.chains)) {
+    if (!def.gen) continue;
+    const drops = id === gen || SETTINGS.chains[id].of === gen || (SETTINGS.basketChains[gen] || []).includes(id) || (SETTINGS.drops.find || {})[gen]?.chain === id;
+    if (drops) out.push(chainName(gen, def.gen));
+  }
+  return out;
 }
 
 // A side chain top tier that opens when tapped (Toolbox, Sewing Tin).

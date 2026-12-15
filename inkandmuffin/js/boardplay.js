@@ -7,9 +7,10 @@ export function needXp(level) {
 export function ensureBaskets(state) {
   const found = state.foundBaskets && state.foundBaskets.length ? state.foundBaskets.slice() : ["yarn"];
   state.foundBaskets = found;
-  const hold = [...(state.board || []), ...(state.storage || [])];
+  const hold = [...(state.board || []), ...(state.storage || []), ...(state.giftQueue || [])];
   for (const chain of found) {
-    if (hold.some((cell) => cell && cell.kind === "basket" && cell.chain === chain)) continue;
+    // A generator still inside its gift box counts as held, so a second one is not handed over.
+    if (hold.some((cell) => cell && ((cell.kind === "basket" && cell.chain === chain) || (cell.kind === "gift" && cell.gen === chain)))) continue;
     const piece = { kind: "basket", chain, level: 1 };
     const spot = (state.board || []).findIndex((cell) => !cell);
     if (spot >= 0) {
@@ -29,7 +30,8 @@ export function samePlay(a, b) {
   if (!a || !b || a.kind === "bubble" || b.kind === "bubble") return false;
   if (a.kind === "basket" && b.kind === "basket") return a.chain === b.chain && (a.level || 1) === (b.level || 1) && (a.level || 1) < genLevels(a.chain);
   if (a.kind === "sock" && b.kind === "sock") return a.tier === 1 && b.tier === 1;
-  if (a.kind === "gift" && b.kind === "gift") return a.tier === b.tier && a.tier < 3;
+  // v46: gift boxes never merge, small or large.
+  if (a.kind === "gift" || b.kind === "gift") return false;
   if (a.kind || b.kind || !a.chain || !b.chain) return false;
   if (a.chain === "wild" && b.chain === "wild") return false;
   if (a.chain === "wild") return b.tier >= 1 && b.tier <= SETTINGS.wildMaxTier && b.tier < chainMax(b.chain);
@@ -40,7 +42,6 @@ export function samePlay(a, b) {
 export function playMerge(a, b) {
   if (a.kind === "basket") return { kind: "basket", chain: a.chain, level: a.level + 1 };
   if (a.kind === "sock") return { kind: "sock", tier: 2 };
-  if (a.kind === "gift") return { kind: "gift", tier: a.tier + 1 };
   if (a.chain === "wild") return { chain: b.chain, tier: b.tier + 1 };
   if (b.chain === "wild") return { chain: a.chain, tier: a.tier + 1 };
   const def = SETTINGS.chains[a.chain];
@@ -178,34 +179,132 @@ export function makeTimedOrder(state, slot) {
   };
   if (!big && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
   if (!big && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
-  if (big && Math.random() < 0.5) order.giftTier = rollBigGiftTier();
   return order;
 }
 
-// A big order's gift is rolled when the order is made, so its card shows the right box.
-export function rollBigGiftTier() {
-  const roll = Math.random();
-  return roll < 0.7 ? 1 : roll < 0.95 ? 2 : 3;
+// Gift boxes (v46). A gift cell is { kind: "gift", tier }: tier 1 is the small box, tier 2 the large box.
+// A gifted generator rides in a large box with gen set to its chain. Old saves' tiers are mapped by giftTierOf.
+export const GIFT_SMALL = 1;
+export const GIFT_LARGE = 2;
+
+// Old saves held mergeable tiers 1, 2 and 3: tier 1 stays the small box, tiers 2 and 3 (the bigger boxes) become the large box.
+export function giftTierOf(tier) {
+  return Number(tier) >= 2 ? GIFT_LARGE : GIFT_SMALL;
 }
 
-// Level-up gifts are mostly tier 1, sometimes tier 2.
-export function rollLevelGiftTier() {
-  return Math.random() < 0.15 ? 2 : 1;
+// Every standard level-up gives a small box. On every third level-up the large box replaces it at largeChance.
+export function rollLevelGiftTier(level) {
+  const rule = SETTINGS.giftBox;
+  const third = (level || 1) % rule.largeEvery === 0;
+  return third && Math.random() < rule.largeChance ? GIFT_LARGE : GIFT_SMALL;
+}
+
+// A gift box goes to the board, else storage, else waits in giftQueue until a square frees up, so it is never lost.
+export function placeGiftBox(state, box) {
+  const spot = freeSpot(state, 1);
+  if (spot >= 0) {
+    state.board[spot] = box;
+    return { area: "cell", index: spot };
+  }
+  const slot = (state.storage || []).findIndex((cell) => !cell);
+  if (slot >= 0) {
+    state.storage[slot] = box;
+    return { area: "store", index: slot };
+  }
+  (state.giftQueue || (state.giftQueue = [])).push(box);
+  return { area: "queue" };
+}
+
+// Boxes that waited for room go onto the board as squares free up.
+export function flushGiftQueue(state) {
+  if (!Array.isArray(state.giftQueue) || !state.giftQueue.length || !Array.isArray(state.board)) return false;
+  let moved = false;
+  while (state.giftQueue.length) {
+    const spot = freeSpot(state, 1);
+    if (spot < 0) break;
+    state.board[spot] = state.giftQueue.shift();
+    moved = true;
+  }
+  return moved;
+}
+
+// Highest ordinary item tier of a chain. A main chain's generator tier is a generator, so items stop one below it.
+export function itemTop(chain) {
+  const def = SETTINGS.chains[chain];
+  const top = chainMax(chain);
+  return def && def.gen ? Math.max(1, Math.min(top, def.gen - 1)) : Math.max(1, top);
+}
+
+function lowTierOf(chain, ask) {
+  return Math.max(1, Math.min(SETTINGS.giftBox.lowTier, ask || 99, itemTop(chain)));
+}
+
+function highTierOf(chain, ask) {
+  const rule = SETTINGS.giftBox;
+  const want = ask ? Math.max(rule.lowTier + 1, ask - 1) : rule.highTier;
+  return Math.max(1, Math.min(rule.highTier, want, itemTop(chain)));
+}
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// Asks still open on the board's orders (only real chains).
+export function openAsks(state) {
+  const asks = [];
+  for (const order of state.orders || []) {
+    for (const ask of (order && order.items) || []) {
+      if (ask && !ask.got && ask.chain && ask.chain !== "wild" && SETTINGS.chains[ask.chain]) asks.push(ask);
+    }
+  }
+  return asks;
+}
+
+// Chains the generators on the board can drop (main chain of each), used when no order is open.
+export function generatorChains(state) {
+  const gens = (state.board || []).filter((cell) => cell && cell.kind === "basket" && SETTINGS.chains[cell.chain]);
+  const pool = gens.length ? gens : (state.storage || []).filter((cell) => cell && cell.kind === "basket" && SETTINGS.chains[cell.chain]);
+  const chains = [...new Set(pool.map((cell) => dropChains(cell.chain)[0] || cell.chain).filter((id) => SETTINGS.chains[id]))];
+  return chains.length ? chains : ["yarn"];
+}
+
+// The pieces inside a gift box: small = one low-tier item, large = one low-tier and one higher-tier item.
+// Taken from the open orders' chains; with no open order, from what the board's generators make.
+export function giftItems(state, tier) {
+  const large = giftTierOf(tier) === GIFT_LARGE;
+  const asks = openAsks(state);
+  const items = [];
+  if (asks.length) {
+    const low = pick(asks);
+    items.push({ chain: low.chain, tier: lowTierOf(low.chain, low.tier) });
+    if (large) {
+      const higher = asks.filter((ask) => ask.tier > SETTINGS.giftBox.lowTier);
+      const high = pick(higher.length ? higher : asks);
+      items.push({ chain: high.chain, tier: highTierOf(high.chain, high.tier) });
+    }
+    return items;
+  }
+  const chains = generatorChains(state);
+  const low = pick(chains);
+  items.push({ chain: low, tier: lowTierOf(low) });
+  if (large) {
+    const high = pick(chains);
+    items.push({ chain: high, tier: highTierOf(high) });
+  }
+  return items;
+}
+
+// The currency in a gift box, from the tuning document.
+export function giftCurrency(tier) {
+  const row = giftTierOf(tier) === GIFT_LARGE ? SETTINGS.giftBox.large : SETTINGS.giftBox.small;
+  return { paws: row.paws || 0, coins: row.coins || 0 };
 }
 
 export function grantLevel(state) {
-  const kind = (state.level || 1) % 3;
-  if (kind === 0) {
-    const spot = freeSpot(state, 1);
-    if (spot >= 0) state.board[spot] = { kind: "gift", tier: rollLevelGiftTier() };
-    return { text: "A Gift Box is on the board.", gift: true };
-  }
-  if (kind === 1) {
-    state.paws += SETTINGS.level.paws;
-    return { text: `${SETTINGS.level.paws} Paws`, paws: SETTINGS.level.paws };
-  }
-  state.coins += SETTINGS.level.coins;
-  return { text: `${SETTINGS.level.coins} Coins`, coins: SETTINGS.level.coins };
+  const tier = rollLevelGiftTier(state.level || 1);
+  placeGiftBox(state, { kind: "gift", tier });
+  const name = tier === GIFT_LARGE ? "Large Gift Box" : "Gift Box";
+  return { text: `A ${name} is on the board.`, gift: true, giftTier: tier };
 }
 
 function at(col, row, cols) {

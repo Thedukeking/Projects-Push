@@ -3,7 +3,7 @@ import {
   REACHED, ROOM, ROOM_IDS, allItems, callbackWaiting, chainArrives, roomById, roomOfItem, waitingChains, findFor, openableOf,
 } from "./settings.js";
 import {
-  ensureBaskets, rollBigGiftTier,
+  ensureBaskets, giftTierOf, GIFT_LARGE, placeGiftBox, flushGiftQueue, giftItems, giftCurrency,
   samePlay, playMerge, rollDrop, maybeBubble, bumpXp, expireTimed,
   layBoard, nearestEmpty } from "./boardplay.js";
 
@@ -36,6 +36,19 @@ function scrub(state) {
   const unbubble = (cell) => (cell && cell.kind === "bubble" ? (cell.chain ? { chain: cell.chain, tier: cell.tier || 1 } : null) : cell);
   if (Array.isArray(state.board) && state.board.some((cell) => cell && cell.kind === "bubble")) state.board = state.board.map(unbubble);
   if (Array.isArray(state.storage) && state.storage.some((cell) => cell && cell.kind === "bubble")) state.storage = state.storage.map(unbubble);
+  // v46: gift boxes are small (tier 1) or large (tier 2). Old tier 3 boxes become large; a box for a chain that is gone is dropped.
+  const regift = (cell) => {
+    if (!cell || cell.kind !== "gift") return cell;
+    if (cell.gen && !SETTINGS.chains[cell.gen]) return null;
+    const tier = cell.gen ? GIFT_LARGE : giftTierOf(cell.tier);
+    return tier === cell.tier ? cell : { ...cell, tier };
+  };
+  if (Array.isArray(state.board) && state.board.some((cell) => cell && cell.kind === "gift")) state.board = state.board.map(regift);
+  if (Array.isArray(state.storage) && state.storage.some((cell) => cell && cell.kind === "gift")) state.storage = state.storage.map(regift);
+  state.giftQueue = Array.isArray(state.giftQueue) ? state.giftQueue.map(regift).filter(Boolean) : [];
+  // The big-order gift is retired: orders no longer carry a gift box.
+  for (const order of state.orders || []) if (order && order.giftTier) delete order.giftTier;
+  if (Array.isArray(state.board)) flushGiftQueue(state);
   if (state.openPick != null) {
     const pick = Array.isArray(state.board) ? state.board[state.openPick] : null;
     if (!opensOnTap(pick)) state.openPick = null;
@@ -124,7 +137,9 @@ function seedGens(state) {
     if (!cell || cell.kind !== "basket") continue;
     for (let level = 1; level <= (cell.level || 1); level += 1) mark(cell.chain, level);
   }
-  for (const id of Array.isArray(state.foundBaskets) ? state.foundBaskets : []) mark(id, 1);
+  // A gifted generator still inside its gift box has not been met yet: its card shows when the box is opened.
+  const boxed = new Set([...(state.board || []), ...(state.storage || []), ...(state.giftQueue || [])].filter((cell) => cell && cell.kind === "gift" && cell.gen).map((cell) => cell.gen));
+  for (const id of Array.isArray(state.foundBaskets) ? state.foundBaskets : []) if (!boxed.has(id)) mark(id, 1);
   for (const key of Object.keys(seen)) {
     const [chain, level] = key.split(":");
     if (!SETTINGS.chains[chain] || !genTier(chain, Number(level))) delete seen[key];
@@ -211,6 +226,7 @@ export function freshState() {
     boxes: boxIndexes(),
     boxLoot: boxLootMap(),
     storage: Array(SETTINGS.storageSlots).fill(null),
+    giftQueue: [],
     orders: [],
     wave: [],
     seen: { paint: false, finish: false, styleTip: false, starterGift: false },
@@ -305,6 +321,7 @@ function sanitize(raw) {
   state.roomId = typeof raw.roomId === "string" && state.unlockedRooms.includes(raw.roomId) ? raw.roomId : "living";
   ROOM.id = state.roomId;
   state.parkedOrders = raw.parkedOrders && typeof raw.parkedOrders === "object" ? raw.parkedOrders : {};
+  for (const list of Object.values(state.parkedOrders)) for (const order of Array.isArray(list) ? list : []) if (order && order.giftTier) delete order.giftTier;
   state.revealedRooms = Array.isArray(raw.revealedRooms) ? raw.revealedRooms.slice() : ["living"];
   freshenOrders(state);
   // Daily Build and the Weekly board are gone. Their save fields are dropped and the rest of the save carries on.
@@ -595,13 +612,15 @@ function grantBaskets(state, item) {
   return grew;
 }
 
-// A generator that arrives with its level (the Kitchen Cupboard) lands in a moving box once that level has opened.
+// A generator that its level gifts (the Kitchen Cupboard) arrives inside a large gift box once that level has opened.
+// Opening the box reveals the generator and its New! card.
 function deliverLevelBoxes(state) {
   const found = Array.isArray(state.foundBaskets) && state.foundBaskets.length ? state.foundBaskets : ["yarn"];
   let grew = false;
   for (const id of Object.keys(SETTINGS.movingBoxes)) {
     if (SETTINGS.movingBoxes[id] !== "level" || found.includes(id) || !chainOpen(id)) continue;
     found.push(id);
+    placeGiftBox(state, { kind: "gift", tier: GIFT_LARGE, gen: id });
     grew = true;
   }
   state.foundBaskets = found;
@@ -613,9 +632,11 @@ function deliverLevelBoxes(state) {
 function dropEarlyGenerators(state) {
   const early = (id) => SETTINGS.chains[id] && !chainOpen(id);
   if (Array.isArray(state.foundBaskets)) state.foundBaskets = state.foundBaskets.filter((id) => !early(id));
-  const clear = (cells) => (Array.isArray(cells) ? cells.map((cell) => (cell && cell.kind === "basket" && early(cell.chain) ? null : cell)) : cells);
+  const gone = (cell) => cell && ((cell.kind === "basket" && early(cell.chain)) || (cell.kind === "gift" && cell.gen && early(cell.gen)));
+  const clear = (cells) => (Array.isArray(cells) ? cells.map((cell) => (gone(cell) ? null : cell)) : cells);
   state.board = clear(state.board);
   state.storage = clear(state.storage);
+  if (Array.isArray(state.giftQueue)) state.giftQueue = state.giftQueue.filter((cell) => !gone(cell));
 }
 
 function pendingPieces(state) {
@@ -693,7 +714,6 @@ function makeOrder(state, slot) {
   const paws = big ? 0 : asks.reduce((sum, ask) => sum + Math.floor(baseCount(ask.tier) / SETTINGS.orders.pawsBackPerBase), 0);
   const coins = big ? SETTINGS.orders.bigCoins : (Math.random() < SETTINGS.orders.coinChance ? SETTINGS.orders.coinAmount : 0);
   const order = { id: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, who, items: asks, hammers, paws, coins, big };
-  if (big && Math.random() < 0.5) order.giftTier = rollBigGiftTier();
   if (!big && Math.random() < SETTINGS.orders.timerChance) order.until = Date.now() + SETTINGS.orders.timerSeconds * 1000;
   if (!big && Math.random() < SETTINGS.orders.basketChance) order.basketUp = true;
   return order;
@@ -997,13 +1017,15 @@ function drop(state, arg, effects) {
 
 function recycleName(item) {
   if (item.kind === "basket") return genName(item.chain, item.level || 1);
-  if (item.kind === "gift") return "Gift Box";
+  if (item.kind === "gift") return giftTierOf(item.tier) === GIFT_LARGE ? "Large Gift Box" : "Gift Box";
   if (item.chain === "wild") return "Wild Item";
   return chainName(item.chain, item.tier);
 }
 
 // The last generator of a chain, counting the board and storage, cannot be recycled unless its chain is unlocked in settings.
 function lastGenerator(state, item, which = "main") {
+  // A gifted generator's box cannot be recycled: it holds the level's generator.
+  if (item.kind === "gift" && item.gen) return true;
   if (item.kind !== "basket" || SETTINGS.recycle.unlockedChains.includes(item.chain)) return false;
   const cells = cellsOf(state, which) || [];
   const held = [...cells, ...(which === "main" ? state.storage : [])].filter((cell) => cell && cell.kind === "basket" && cell.chain === item.chain);
@@ -1081,7 +1103,6 @@ function deliver(state, orderIndex, from, item, effects, which = "main") {
   addPaws(state, order.paws);
   addCoins(state, order.coins);
   if (order.basketUp) raiseBasket(state);
-  if (order.giftTier) placeGift(state, order.giftTier);
   if (which === "main") noteLevels(state, bumpXp(state, SETTINGS.level.order));
   state.excitedUntil[order.who] = Date.now() + 1700;
   effects.push({
@@ -1228,15 +1249,51 @@ function dropFromBasket(state, index, effects) {
   return ok();
 }
 
+// A gift box opens on its square. A gifted generator's box leaves the generator there (its New! card comes from the
+// generator record). Any other box pays its currency and spills its pieces: the first takes the box's own square,
+// the rest the nearest free squares. Like a Toolbox, a box that has no room for its pieces stays shut and asks for room.
 function openGiftCell(state, index, effects) {
   const cells = playCells(state);
-  const tier = (cells[index] && cells[index].tier) || 1;
-  const prize = SETTINGS.gifts[tier] || SETTINGS.gifts[1];
+  const box = cells[index];
+  if (!box || box.kind !== "gift") return fail();
+  if (box.gen && SETTINGS.chains[box.gen]) {
+    cells[index] = { kind: "basket", chain: box.gen, level: 1 };
+    state.pop = { which: "main", index, until: Date.now() + 450, tier: 1 };
+    effects.push({ sound: "win", present: true, index, which: "main" });
+    noteGen(state, box.gen, 1, effects);
+    return ok();
+  }
+  const tier = giftTierOf(box.tier);
+  const items = giftItems(state, tier);
+  const cols = playSize(state).cols;
+  const look = cells.slice();
+  look[index] = null;
+  for (const spot of state.boxes || []) look[spot] = look[spot] || { kind: "hold" };
+  const spots = [];
+  for (let i = 0; i < items.length; i += 1) {
+    const spot = i === 0 ? index : nearestEmpty(look, cols, index);
+    if (spot < 0) break;
+    spots.push(spot);
+    look[spot] = { kind: "hold" };
+  }
+  if (spots.length < items.length) {
+    effects.push({ toast: `Make Room: It Needs ${items.length} Free Squares`, full: true, sound: "nope" });
+    return fail();
+  }
+  const prize = giftCurrency(tier);
   cells[index] = null;
   if (prize.paws) addPaws(state, prize.paws);
   if (prize.coins) addCoins(state, prize.coins);
   const toast = [prize.paws ? `+${prize.paws} Paws` : "", prize.coins ? `+${prize.coins} Coins` : ""].filter(Boolean).join("  ");
   effects.push({ sound: "win", toast, present: true, index, which: "main" });
+  items.forEach((item, n) => {
+    const spot = spots[n];
+    cells[spot] = { chain: item.chain, tier: item.tier };
+    // The New! card shows only for a piece the player has not found yet; currency alone never shows one.
+    noteDiscovery(state, item.chain, item.tier, effects);
+    if (spot === index) state.pop = { which: "main", index, until: Date.now() + 450, tier: item.tier };
+    else effects.push({ spawn: spot, spawnFrom: index, spawnDelay: 120 + n * 70 });
+  });
   return ok();
 }
 
@@ -1266,11 +1323,6 @@ function raiseBasket(state) {
     const slot = state.storage.findIndex((cell) => !cell);
     if (slot >= 0) state.storage[slot] = copy;
   }
-}
-
-function placeGift(state, tier) {
-  const spot = state.board.findIndex((cell) => !cell);
-  if (spot >= 0) state.board[spot] = { kind: "gift", tier };
 }
 
 function openBoxesNear(state, index) {

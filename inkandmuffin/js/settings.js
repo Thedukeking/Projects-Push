@@ -546,6 +546,19 @@ export function findFor(gen, level = 1) {
   return { chain: row.chain, rate };
 }
 
+// Where a chain's pieces come from, for the Recipe Book title: the first generator of each generator family that drops it.
+// Only generators count (never tins or openables). Main chains come from their own generators, side chains from the main chain's
+// generators (basketChains), and finds from the generators that list them in drops.find. Empty when no generator makes the chain.
+export function chainSources(id) {
+  const out = [];
+  for (const [gen, def] of Object.entries(SETTINGS.chains)) {
+    if (!def.gen) continue;
+    const drops = id === gen || SETTINGS.chains[id].of === gen || (SETTINGS.basketChains[gen] || []).includes(id) || (SETTINGS.drops.find || {})[gen]?.chain === id;
+    if (drops) out.push(chainName(gen, def.gen));
+  }
+  return out;
+}
+
 // A side chain top tier that opens when tapped (Toolbox, Sewing Tin).
 export function openableOf(cell) {
   if (!cell || cell.kind || !cell.chain || cell.cobweb) return null;

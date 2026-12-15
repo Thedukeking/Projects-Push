@@ -2,6 +2,7 @@
   var tabs = [
     { href: "/planning/process/", label: "Process" },
     { href: "/planning/guidelines/", label: "Guidelines" },
+    { href: "/planning/style/", label: "Style" },
     { href: "/planning/check/", label: "Check" },
     { href: "/planning/rooms/", label: "Room Unlocks" },
     { href: "/planning/recipes/", label: "Recipes" },

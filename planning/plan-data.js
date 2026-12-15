@@ -71,7 +71,7 @@ var PLAN = {
       ]
     },
     {
-      area: 1, level: 3, name: "Bedroom", chart: "a1l3", threshold: 8, startOpen: 2,
+      area: 1, level: 3, name: "Bedroom", chart: "a1l3", threshold: 10, startOpen: 2,
       unlocks: [
         { text: "No new generator. Wallpaper joins the Blue Paint Bucket drops when Zone 1 - Level 3 opens. Blue Paint Bucket drops Blue Paint 85, Wallpaper 15." }
       ],
@@ -94,7 +94,7 @@ var PLAN = {
       ]
     },
     {
-      area: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 8, startOpen: 2,
+      area: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 9, startOpen: 2,
       unlocks: [
         { id: "seed", text: "Seed Tray, made by merging Potted Tomatoes (Plants Tier 4). From Zone 1 - Level 4 the Wood Crate drops one about 1 tap in 10. Four merge into the Seed Tray. The drop stops while a Seed Tray exists." },
         { text: "Books only as the Reading Hammock callback in Zone 1. Shelf Of Books arrives in Zone 2. No generator retires in Zone 1." }

@@ -87,9 +87,7 @@
       if (level.threshold && total) {
         var pct = (level.threshold / total) * 100;
         share = level.threshold + " of " + total + " (" + Math.round(pct) + "%)";
-        if (pct < 75) {
-          warn(level.area, title + " opens at " + share + ", below the 75 to 100% rule.");
-        } else if (pct === 100) {
+        if (pct === 100) {
           notes.push("Opens at 100% of its pieces.");
         }
       }
@@ -121,6 +119,8 @@
       });
       if (level.threshold && ready < level.threshold) {
         fails.push(title + " opens at " + (share || level.threshold) + ", but only " + ready + " pieces can be built without a callback.");
+      } else if (level.threshold && ready > level.threshold) {
+        fails.push(title + " opens at " + (share || level.threshold) + ", but " + ready + " pieces can be built without a callback. Every buildable piece must be built.");
       }
       return { label: title, area: level.area, fails: fails, share: share, notes: notes };
     });

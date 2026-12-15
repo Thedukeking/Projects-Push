@@ -194,8 +194,9 @@ export const SETTINGS = {
   sockCoins: 4,
   bubble: { chance: 0.1, seconds: 60, coins: 5 },
   level: { merge: 2, order: 14, first: 4, base: 24, step: 12 },
-  // Gift boxes. Every standard player level-up places a small gift box. On every third level-up (largeEvery)
-  // a large gift box replaces it at largeChance. The boxes never merge and open with two taps.
+  // Gift boxes. A gift box is placed on player level 3, then every largeEvery levels after that (6, 9, 12, ...).
+  // Each of those is a large gift box at largeChance, otherwise the small box. No gift box on the levels in between.
+  // The boxes never merge and open with two taps.
   // Each box holds its currency plus items from current open orders: small = one low-tier item, large = one low-tier
   // and one higher-tier item. Low tier is up to lowTier; higher tier sits above it, up to highTier and one below the ask.
   // With no open order, the items come from the chains of the board's generators instead.

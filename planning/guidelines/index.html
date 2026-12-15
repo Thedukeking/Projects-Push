@@ -229,10 +229,6 @@
       <p>A generous first session: new players start with a bonus energy top-up. Rewards that refill energy: a full refill for finishing a room, and a small slice for each finished piece. Free merging: only generator taps cost energy, never merging. Player Level Ups: the player levels up as they play, separate from room levels, and each level up shows a reward pop-up. Early levels come quickly and later ones take longer, so new players get rewards often. Stagger the amount needed for each level so it rises steadily, with each level needing a bit more than the last. Rewards can include a Paw Basket now and then.</p>
       <h3>Bonus Drops (In The Game)</h3>
       <p>About 12% of generator taps give a Tier 2 instead of a Tier 1 (lucky drop). About 10% of merges pop out a free bonus copy of the merged piece, as a normal piece with no cost or timer.</p>
-      <h3>Gift Box</h3>
-      <p>The three-tier mergeable Gift Box becomes two non-mergeable gift types. Tier 1 is the small red box with gold ribbon and bow, and cannot be merged. Tier 2 is the bigger sparkly red box, the current tier 3 art. The green box is retired, and merging is removed.</p>
-      <p>Opening takes two taps: first "Tap To Open", second opens. Tier 1 gives 8 paws. Tier 2 gives 40 coins and 6 paws. Currency only, never board pieces.</p>
-      <p>On player level-ups that are multiples of 3, Tier 2 appears 15% of the time, otherwise Tier 1. Other level-ups still give 10 paws or 18 coins. The dormant big-order gift reward is retired. Noted as a design, not built yet.</p>
     </section>
     <section>
       <h2>Generator Guidelines</h2>
@@ -265,6 +261,13 @@
       <p>Generators are rewards. Merging into one, unlocking one from a moving box, or retiring one should feel like a moment.</p>
       <h3>Gifted Generators</h3>
       <p>A gifted generator, such as the Kitchen Cupboard arriving on a level, arrives in a present box or similar container (a little wooden crate with a bow was suggested). The player taps it to open, and its New! discovery card appears after opening. This avoids overlap with the new order pop-up and makes a tutorial beat. Generators made by merging are unaffected. Noted for later; not built yet.</p>
+      <h3>Gift Box</h3>
+      <p>The small gift box appears on every routine standard level-up, meaning any standard player level-up during normal play. The large gift box appears at a 15% chance on every third level-up. That 15% is a single editable entry in the tuning document.</p>
+      <p>The small gift box gives 8 paws plus one low-tier merge item from a current open order. The large gift box gives 16 coins plus 6 paws, plus one low-tier item and one higher-tier item from current open orders. If no open orders exist, items fall back to what the board generators can produce: low-tier for the small gift box, higher-tier for the large gift box. Currency and drop-rate values live in the tuning document.</p>
+      <p>Art: warm oatmeal box with a deep teal bow, palette B. The full-quality mock-up is the approved direction.</p>
+      <p>Both are tap-to-open. The New! discovery card appears after opening only if the item inside is undiscovered. The small and large gift boxes do not merge. Generators created by merging are unaffected; only gifted generators arrive in boxes. Approved design, not yet built.</p>
+      <h3>Gifted Generator Delivery Art and Mechanics Note</h3>
+      <p>When designing a level that requires a generator to be gifted to the player, that generator is delivered inside a large gift box as the delivery mechanism. Approved design, not yet built.</p>
       <h3>Limited Generators</h3>
       <p>Later generators may use limited charges or recharge times for pacing. Never core generators, and not yet. Prefer generators made from another chain (such as seeds), so resting or using one up is a choice. A limited generator needs a rebuild route the player already has.</p>
       <h3>Generators In Orders</h3>

@@ -80,12 +80,11 @@ export const Assets = {
   boost(id) {
     return `img/icons/boost_${id}.webp`;
   },
-  giftClosed: "img/icons/gift_closed.webp",
-  giftOpen: "img/icons/gift_open.webp",
+  // Gift boxes (v46): warm oatmeal box with a deep teal bow. The red gift art (gift_closed, gift_2, gift_3, gift_open) is no longer used.
+  giftClosed: "img/icons/gift_small.webp",
+  giftOpen: "img/icons/gift_open_box.webp",
   giftAt(tier) {
-    if (tier >= 3) return "img/icons/gift_3.webp";
-    if (tier === 2) return "img/icons/gift_2.webp";
-    return "img/icons/gift_closed.webp";
+    return tier >= 2 ? "img/icons/gift_large.webp" : "img/icons/gift_small.webp";
   },
   oddSock: "img/icons/odd_sock.webp",
   sockPair: "img/icons/sock_pair.webp",

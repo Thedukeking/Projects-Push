@@ -177,8 +177,9 @@ export const SETTINGS = {
     fixings: { tier: 6, spill: [["timber", 3], ["fixings", 3], ["frames", 3], ["timber", 2]] },
     buttons: { tier: 6, spill: [["yarn", 3], ["buttons", 3], ["candles", 3], ["yarn", 2]] },
   },
-  // How each generator reaches the board. "order": in a moving box when the order that needs it is placed (Blue Paint, with Wall Paint).
-  // "level": in a moving box when its level opens (the Kitchen Cupboard). The Seed Tray is in neither list: it is only ever merged from Plants.
+  // How each generator reaches the board. "order": handed over when the order that needs it is placed (Blue Paint, with Wall Paint).
+  // "level": gifted by its level, so it arrives inside a large gift box once that level opens (the Kitchen Cupboard).
+  // The Seed Tray is in neither list: it is only ever merged from Plants.
   movingBoxes: { bluepaint: "order", kitchenware: "level" },
   // From Zone 1 Level 4 the Wood Crate sometimes drops a Potted Tomato, so the player can merge up a Seed Tray.
   // It stops while a Seed Tray is on the board or in storage.
@@ -192,11 +193,19 @@ export const SETTINGS = {
   },
   sockCoins: 4,
   bubble: { chance: 0.1, seconds: 60, coins: 5 },
-  level: { merge: 2, order: 14, first: 4, base: 24, step: 12, paws: 10, coins: 18 },
-  gifts: {
-    1: { paws: 8 },
-    2: { coins: 16 },
-    3: { coins: 40, paws: 6 },
+  level: { merge: 2, order: 14, first: 4, base: 24, step: 12 },
+  // Gift boxes. Every standard player level-up places a small gift box. On every third level-up (largeEvery)
+  // a large gift box replaces it at largeChance. The boxes never merge and open with two taps.
+  // Each box holds its currency plus items from current open orders: small = one low-tier item, large = one low-tier
+  // and one higher-tier item. Low tier is up to lowTier; higher tier sits above it, up to highTier and one below the ask.
+  // With no open order, the items come from the chains of the board's generators instead.
+  giftBox: {
+    largeChance: 0.15,
+    largeEvery: 3,
+    small: { paws: 8, coins: 0 },
+    large: { paws: 6, coins: 16 },
+    lowTier: 2,
+    highTier: 4,
   },
   // Zone 1 rooms, one per level. Item ids are unique across rooms, so one stages map holds every room.
   // A room is finished, and the next level opens, once every piece is built except callbacks still waiting on a later chain.

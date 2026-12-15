@@ -269,7 +269,6 @@ function payBits(order, which = "main") {
   if (which === "main") bits.push(`<span class="pay xp">${img(Assets.xp, "XP")}<span class="num">${fmt(SETTINGS.level.order)}</span></span>`);
   if (order.paws) bits.push(`<span class="pay paws">${img(Assets.paw, "Paws")}<span class="num">${fmt(order.paws)}</span></span>`);
   if (order.coins) bits.push(`<span class="pay">${img(Assets.coin, "Coins")}<span class="num">${fmt(order.coins)}</span></span>`);
-  if (order.giftTier) bits.push(`<span class="pay">${img(Assets.giftAt(order.giftTier), "Gift")}</span>`);
   if (order.basketUp) bits.push(`<span class="pay">${img(Assets.basket("yarn"), "Basket")}</span>`);
   return bits.join("");
 }
@@ -323,10 +322,17 @@ function cellHtml(cell, index, open, which) {
   </div>`;
 }
 
+// Gift boxes: the large box fills more of its square than the small one, so the two read apart at a glance.
 function giftLongest(tier) {
-  if (tier >= 3) return 0.9;
-  if (tier === 2) return 0.72;
-  return 0.55;
+  return tier >= 2 ? 0.92 : 0.7;
+}
+
+// Storage slots show the right art for every kind of piece, gift boxes and generators included.
+function storeArt(cell) {
+  if (cell.kind === "gift") return { src: Assets.giftAt(cell.tier || 1), name: cell.tier >= 2 ? "Large Gift Box" : "Gift Box" };
+  if (cell.kind === "basket") return { src: Assets.basket(cell.chain, cell.level || 1), name: genName(cell.chain, cell.level || 1) };
+  if (cell.chain === "wild") return { src: Assets.boost("wild"), name: "Wild Item" };
+  return { src: Assets.chain(cell.chain, cell.tier), name: chainName(cell.chain, cell.tier) };
 }
 
 function cellFace(cell, index, which) {
@@ -349,9 +355,10 @@ function cellFace(cell, index, which) {
     return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">${boundsIcon(src, label, 0.7)}</div>`;
   }
   if (cell.kind === "gift") {
-    const tier = cell.tier || 1;
-    const key = tier >= 3 ? "gift_3" : tier === 2 ? "gift_2" : "gift_closed";
-    return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.giftAt(tier), "Gift Box", key, tierFill(tier))}</div>`;
+    const tier = cell.tier >= 2 ? 2 : 1;
+    const key = tier === 2 ? "gift_large" : "gift_small";
+    const label = tier === 2 ? "Large Gift Box" : "Gift Box";
+    return `<div class="cell" data-drop="cell:${index}" data-drag="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.giftAt(tier), label, key, giftLongest(tier))}</div>`;
   }
   if (cell.kind === "bubble") {
     return `<div class="cell bubbled" data-drop="cell:${index}" data-act="cell-tap:${index}">${fittedIcon(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier), chainArt(cell.chain, cell.tier), tierFill(cell.tier))}</div>`;
@@ -552,8 +559,7 @@ function orderBody(state) {
 function storageBody(state) {
   const slots = state.storage.map((cell, index) => {
     if (!cell) return `<div class="stash empty" aria-hidden="true"></div>`;
-    const src = cell.chain === "wild" ? Assets.boost("wild") : Assets.chain(cell.chain, cell.tier);
-    const name = cell.chain === "wild" ? "Wild Item" : chainName(cell.chain, cell.tier);
+    const { src, name } = storeArt(cell);
     return `<button class="stash" data-act="unstash:${index}" aria-label="Put ${name} back">${img(src, name)}</button>`;
   }).join("");
   return `<div class="card" data-act="stop">
@@ -753,7 +759,7 @@ function dockBox(icon, label, attrs) {
 }
 
 function storageBox(state) {
-  const slots = state.storage.map((cell, i) => `<div class="slot${onBin(state, "store", i)}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(Assets.chain(cell.chain, cell.tier), chainName(cell.chain, cell.tier)) : ""}</div>`).join("");
+  const slots = state.storage.map((cell, i) => `<div class="slot${onBin(state, "store", i)}" ${cell ? `data-drag="store:${i}"` : ""}>${cell ? img(storeArt(cell).src, storeArt(cell).name) : ""}</div>`).join("");
   const full = state.storage.every(Boolean) ? " full" : "";
   return `<button class="dockbox storebox${full}" data-drop="storage" data-act="storage-open" aria-label="Storage"><div class="slots">${slots}</div><b>Storage</b></button>`;
 }

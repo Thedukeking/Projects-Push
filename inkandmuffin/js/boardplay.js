@@ -192,11 +192,13 @@ export function giftTierOf(tier) {
   return Number(tier) >= 2 ? GIFT_LARGE : GIFT_SMALL;
 }
 
-// Every standard level-up gives a small box. On every third level-up the large box replaces it at largeChance.
+// A gift box on player level 3, then every largeEvery levels (6, 9, 12, ...). Each of those is the large box at largeChance, otherwise the small box. Other levels get none.
 export function rollLevelGiftTier(level) {
   const rule = SETTINGS.giftBox;
-  const third = (level || 1) % rule.largeEvery === 0;
-  return third && Math.random() < rule.largeChance ? GIFT_LARGE : GIFT_SMALL;
+  const every = rule.largeEvery || 3;
+  const n = level || 1;
+  if (n < every || n % every !== 0) return 0;
+  return Math.random() < rule.largeChance ? GIFT_LARGE : GIFT_SMALL;
 }
 
 // A gift box goes to the board, else storage, else waits in giftQueue until a square frees up, so it is never lost.
@@ -302,6 +304,7 @@ export function giftCurrency(tier) {
 
 export function grantLevel(state) {
   const tier = rollLevelGiftTier(state.level || 1);
+  if (!tier) return { text: "", gift: false };
   placeGiftBox(state, { kind: "gift", tier });
   const name = tier === GIFT_LARGE ? "Large Gift Box" : "Gift Box";
   return { text: `A ${name} is on the board.`, gift: true, giftTier: tier };

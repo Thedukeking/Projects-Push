@@ -1338,6 +1338,45 @@ function snapBack(current, done) {
   }, 190);
 }
 
+// A Tap To Open tag goes when a drag starts, or when the tap lands anywhere but the selected square.
+// The tag is cleared in place, without a redraw, so the press underneath still lands.
+function dropOpenTag() {
+  if (game.state.openPick == null) return;
+  game.state.openPick = null;
+  stage.querySelectorAll(".cell.open-pick").forEach((node) => {
+    node.classList.remove("open-pick");
+    node.querySelectorAll(".open-tag").forEach((tag) => tag.remove());
+  });
+}
+
+stage.addEventListener("pointerdown", (event) => {
+  if (game.state.openPick == null) return;
+  const grid = stage.querySelector(".grid");
+  const cell = event.target.closest && event.target.closest(".cell");
+  const index = grid && cell && cell.parentElement === grid ? [...grid.children].indexOf(cell) : -1;
+  if (index !== game.state.openPick) {
+    dropOpenTag();
+    return;
+  }
+  // Pressing the selected square: only a drag away clears it; a plain tap opens it.
+  const id = event.pointerId;
+  const x = event.clientX;
+  const y = event.clientY;
+  const off = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", off);
+    window.removeEventListener("pointercancel", off);
+  };
+  const move = (e) => {
+    if (e.pointerId !== id || Math.hypot(e.clientX - x, e.clientY - y) <= 8) return;
+    off();
+    dropOpenTag();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", off);
+  window.addEventListener("pointercancel", off);
+}, true);
+
 stage.addEventListener("pointerdown", (event) => {
   const node = event.target.closest("[data-drag]");
   if (!node || event.button > 0 || drag) return;

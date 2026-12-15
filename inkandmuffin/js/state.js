@@ -32,6 +32,14 @@ function scrub(state) {
   const bad = (cell) => cell && !cell.kind && (!cell.chain || !SETTINGS.chains[cell.chain]);
   if (Array.isArray(state.board) && state.board.some(bad)) state.board = state.board.map((cell) => (bad(cell) ? null : cell));
   if (Array.isArray(state.storage) && state.storage.some(bad)) state.storage = state.storage.map((cell) => (bad(cell) ? null : cell));
+  // v43: bubbles are gone. A bubble left in an old save becomes the normal piece inside it.
+  const unbubble = (cell) => (cell && cell.kind === "bubble" ? (cell.chain ? { chain: cell.chain, tier: cell.tier || 1 } : null) : cell);
+  if (Array.isArray(state.board) && state.board.some((cell) => cell && cell.kind === "bubble")) state.board = state.board.map(unbubble);
+  if (Array.isArray(state.storage) && state.storage.some((cell) => cell && cell.kind === "bubble")) state.storage = state.storage.map(unbubble);
+  if (state.openPick != null) {
+    const pick = Array.isArray(state.board) ? state.board[state.openPick] : null;
+    if (!opensOnTap(pick)) state.openPick = null;
+  }
 }
 
 function addCoins(state, n) {
@@ -915,7 +923,13 @@ function drop(state, arg, effects) {
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
     if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
-    maybeBubble(state, result, cells, SETTINGS.board.cols);
+    const bonus = maybeBubble(state, result, cells, SETTINGS.board.cols);
+    if (bonus >= 0) {
+      const copy = cells[bonus];
+      if (copy && copy.chain) noteDiscovery(state, copy.chain, copy.tier, effects);
+      // The bonus copy pops out of the merge with a fly-in and the lucky chime.
+      effects.push({ spawn: bonus, spawnFrom: arg.to.index, sound: "lucky" });
+    }
     noteLevels(state, bumpXp(state, SETTINGS.level.merge));
     maybeCoin(state, effects, arg.to.index, which);
     effects.push({ vibrate: 10 });
@@ -1044,19 +1058,39 @@ function playSize() {
   return { cols: SETTINGS.board.cols, rows: SETTINGS.board.rows };
 }
 
+// A Toolbox, Sewing Tin or present waits for a second tap before it opens.
+function opensOnTap(cell) {
+  return !!cell && !cell.cobweb && (cell.kind === "gift" || !!openableOf(cell));
+}
+
 function tapCell(state, index, effects) {
   const cells = playCells(state);
   const cell = cells && cells[index];
+  // A tap on any other square clears the Tap To Open tag.
+  if (state.openPick != null && state.openPick !== index && !opensOnTap(cell)) state.openPick = null;
   if (!cell) return fail();
   if (cell.kind === "basket") return dropFromBasket(state, index, effects);
-  if (cell.kind === "gift") return openGiftCell(state, index, effects);
   if (cell.kind === "sock" && cell.tier >= 2) {
     addCoins(state, SETTINGS.sockCoins);
     cells[index] = null;
     effects.push({ sound: "coin", toast: `+${SETTINGS.sockCoins} Coins` });
     return ok();
   }
-  if (cell.kind === "bubble") return claimBubble(state, index, effects);
+  // v43: old bubble cells are normal pieces from load; if one slips through, free it on the spot.
+  if (cell.kind === "bubble") {
+    cells[index] = cell.chain ? { chain: cell.chain, tier: cell.tier || 1 } : null;
+    return ok();
+  }
+  if (opensOnTap(cell)) {
+    // First tap selects it (the Tap To Open tag); a second tap on the same square opens it.
+    if (state.openPick !== index) {
+      state.openPick = index;
+      effects.push({ sound: "tap", selectOpen: index });
+      return ok();
+    }
+    state.openPick = null;
+  }
+  if (cell.kind === "gift") return openGiftCell(state, index, effects);
   if (openableOf(cell)) return openSpill(state, index, effects);
   return fail();
 }
@@ -1379,6 +1413,14 @@ function catchUp(state, now, onBoard) {
 }
 
 function apply(state, action, arg, effects) {
+  // Any other action (another tap, a drop, a screen change) clears the Tap To Open tag.
+  if (state.openPick != null && !action.startsWith("cell-tap:")) state.openPick = null;
+  // Starting a drag, or a tap outside the board, clears the Tap To Open tag.
+  if (action === "clear-open") {
+    if (state.openPick == null) return fail();
+    state.openPick = null;
+    return ok();
+  }
   if (action === "play") return go(state, "room", effects);
 
   if (action === "piece-order-go") {

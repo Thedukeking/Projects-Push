@@ -352,6 +352,14 @@ function cellFace(cell, index, which) {
   return "";
 }
 
+// A tapped Toolbox, Sewing Tin or present waits with a soft gold outline and a Tap To Open tag.
+function pickClass(state, index) {
+  return state.openPick === index ? " open-pick" : "";
+}
+function pickTag(state, index) {
+  return state.openPick === index ? `<span class="open-tag">Tap To Open</span>` : "";
+}
+
 // While the recycle question is open, the item being asked about is hidden from its spot.
 function onBin(state, area, index) {
   const modal = state.modal;
@@ -376,7 +384,8 @@ function gridHtml(state) {
       continue;
     }
     if (cell.kind) {
-      html += cellFace(cell, i, which).replace('class="cell', `class="cell${onBin(state, "cell", i)}`);
+      const face = cellFace(cell, i, which).replace('class="cell', `class="cell${onBin(state, "cell", i)}${pickClass(state, i)}`);
+      html += state.openPick === i ? face.replace(/<\/div>$/, `${pickTag(state, i)}</div>`) : face;
       continue;
     }
     // A piece with no known chain is drawn as an empty-looking tile instead of stopping the whole board from drawing.
@@ -402,7 +411,7 @@ function gridHtml(state) {
     const dust = iconFit("dust_bunny", DUST_FILL);
     const cover = `<span class="dust-fit" style="--fit:${dust.fit};--x:${dust.x}%;--y:${dust.y}%">${img(Assets.dustBunny, "")}</span>`;
     const web = cell.cobweb ? `${piece}${cover}` : piece;
-    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${onBin(state, "cell", i)}"${burst} data-drop="cell:${i}"${drag}${tap}>${web}</div>`;
+    html += `<div class="cell${popClass}${cell.cobweb ? " cobweb" : ""}${onBin(state, "cell", i)}${pickClass(state, i)}"${burst} data-drop="cell:${i}"${drag}${tap}>${web}${pickTag(state, i)}</div>`;
   }
   return html;
 }

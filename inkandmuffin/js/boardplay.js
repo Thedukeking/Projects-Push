@@ -117,7 +117,8 @@ export function maybeBubble(state, made, cells, cols) {
   if (Math.random() > SETTINGS.bubble.chance) return -1;
   const spot = nearestEmpty(board, width, Math.floor(board.length / 2));
   if (spot < 0) return -1;
-  board[spot] = { kind: "bubble", chain: made.chain, tier: made.tier, until: Date.now() + SETTINGS.bubble.seconds * 1000 };
+  // v43: the bonus copy lands as a normal free piece (the bubble, its coin cost and its timer are off).
+  board[spot] = { chain: made.chain, tier: made.tier };
   return spot;
 }
 
@@ -125,8 +126,9 @@ export function expireTimed(state, now) {
   let changed = false;
   for (let i = 0; i < state.board.length; i += 1) {
     const cell = state.board[i];
-    if (cell && cell.kind === "bubble" && cell.until && cell.until <= now) {
-      state.board[i] = null;
+    // v43: bubbles no longer expire; any left on a board become a normal piece.
+    if (cell && cell.kind === "bubble" && cell.chain) {
+      state.board[i] = { chain: cell.chain, tier: cell.tier || 1 };
       changed = true;
     }
   }

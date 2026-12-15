@@ -699,7 +699,8 @@ function spawnWipe(wipe) {
 function showFind(reveal) {
   const card = document.createElement("div");
   card.className = "find";
-  const src = reveal.chain ? Assets.chain(reveal.chain, reveal.tier) : Assets.paw;
+  // A generator shows its own art (the same file the board uses), not the item at that tier.
+  const src = reveal.gen ? Assets.basket(reveal.chain, reveal.gen) : reveal.chain ? Assets.chain(reveal.chain, reveal.tier) : Assets.paw;
   card.innerHTML = `<div class="find-art"><span class="burst"></span><img src="${src}" alt=""></div><b>New! ${reveal.name}</b>`;
   stage.appendChild(card);
   // Tapping anywhere on the pop-up closes it.
@@ -1489,6 +1490,7 @@ function setFigures(node, text) {
 function tick() {
   const now = Date.now();
   const moved = game.tick(now);
+  const late = game.takeEffects();
   const state = game.state;
   const paws = stage.querySelector("[data-bind='paws']");
   if (paws) setFigures(paws, fmt(shownFigure("paws", state.paws)));
@@ -1520,6 +1522,11 @@ function tick() {
     node.classList.toggle("soon", left < 60);
   });
   if ((dirty || moved) && !drag) show();
+  // Cards for generators that turned up between actions come after the redraw, so the redraw does not wipe them.
+  for (const effect of late) {
+    if (effect.reveal) showFind(effect.reveal);
+    if (effect.sound) audio.play(effect.sound);
+  }
 }
 
 window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); });

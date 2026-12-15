@@ -515,6 +515,17 @@ export function genTier(chain, level = 1) {
   return def && def.gen ? def.gen + Math.max(1, level) - 1 : 0;
 }
 
+// Generators have their own discovery record (state.genSeen, keyed "chain:level"), apart from state.discovered, which holds
+// the highest ordinary tier of each chain. A generator's tier number sits above every ordinary tier of its chain, so sharing
+// the one record would unlock the whole chain below it.
+export function genKey(chain, level = 1) {
+  return `${chain}:${Math.max(1, level)}`;
+}
+
+export function genKnown(state, chain, level = 1) {
+  return !!(state && state.genSeen && state.genSeen[genKey(chain, level)]);
+}
+
 export function genName(chain, level = 1) {
   const tier = genTier(chain, level);
   if (tier) return chainName(chain, tier);

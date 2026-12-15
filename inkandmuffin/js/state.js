@@ -1,5 +1,5 @@
 import {
-  SETTINGS, baseCount, builtCount, chainMax, chainOpen, chainName, itemNeeds, fmt, genName, itemById, roomItems, yesterday, ymd,
+  SETTINGS, baseCount, builtCount, chainMax, chainOpen, chainName, itemNeeds, fmt, genName, genTier, genKey, itemById, roomItems, yesterday, ymd,
   REACHED, ROOM, ROOM_IDS, allItems, callbackWaiting, chainArrives, roomById, roomOfItem, waitingChains, findFor, openableOf,
 } from "./settings.js";
 import {
@@ -113,6 +113,54 @@ function seedSeen(state) {
   (state.storage || []).forEach(look);
 }
 
+// Generators already held (or already handed over) count as met: recorded without a card. Used on load, so a save from before
+// generators were recorded keeps its generators in the Recipe Book and gets no cards for them.
+function seedGens(state) {
+  const seen = state.genSeen && typeof state.genSeen === "object" ? state.genSeen : {};
+  const mark = (chain, level) => {
+    if (SETTINGS.chains[chain] && genTier(chain, level)) seen[genKey(chain, level)] = true;
+  };
+  for (const cell of [...(state.board || []), ...(state.storage || [])]) {
+    if (!cell || cell.kind !== "basket") continue;
+    for (let level = 1; level <= (cell.level || 1); level += 1) mark(cell.chain, level);
+  }
+  for (const id of Array.isArray(state.foundBaskets) ? state.foundBaskets : []) mark(id, 1);
+  for (const key of Object.keys(seen)) {
+    const [chain, level] = key.split(":");
+    if (!SETTINGS.chains[chain] || !genTier(chain, Number(level))) delete seen[key];
+  }
+  state.genSeen = seen;
+}
+
+// First sight of a generator: the "New!" card, the first-find XP and the same paw bonus as an ordinary item of that tier.
+// Generators are never quiet, whatever quietBelow says for their chain.
+function noteGen(state, chain, level, effects) {
+  if (!SETTINGS.chains[chain] || !genTier(chain, level)) return false;
+  const key = genKey(chain, level);
+  if (!state.genSeen) state.genSeen = {};
+  if (state.genSeen[key]) return false;
+  state.genSeen[key] = true;
+  noteLevels(state, bumpXp(state, SETTINGS.level.first));
+  const tier = genTier(chain, level);
+  let bonus = 0;
+  if (tier >= SETTINGS.reveal.minTier) {
+    bonus = SETTINGS.reveal.paws;
+    addPaws(state, bonus, false);
+  }
+  effects.push({ reveal: { name: genName(chain, level), bonus, chain, tier, gen: level }, sound: "reveal" });
+  return true;
+}
+
+// Any generator on the board or in storage that has not been met yet gets its card. This catches every way one can arrive
+// (a merge, a moving box, an order that grants one, a level opening) without each path having to remember.
+function sweepGens(state, effects) {
+  let found = false;
+  for (const cell of [...(state.board || []), ...(state.storage || [])]) {
+    if (cell && cell.kind === "basket" && noteGen(state, cell.chain, cell.level || 1, effects)) found = true;
+  }
+  return found;
+}
+
 function boxIndexes() {
   if (!SETTINGS.board.boxesEnabled) return [];
   return SETTINGS.board.boxes.map((box) => box.index);
@@ -145,6 +193,8 @@ export function freshState() {
     pawPackDay: "",
     pawPackBought: 0,
     discovered: { yarn: 0, timber: 0, bluepaint: 0, buttons: 0, fixings: 0, frames: 0, candles: 0 },
+    // Generators the player has met, keyed "chain:level". The two the starter board hands over are already known.
+    genSeen: { "yarn:1": true, "timber:1": true },
     // Generator taps since each find chain last dropped, for the soft pity.
     findTaps: {},
     stages: blankStages(),
@@ -222,6 +272,7 @@ function sanitize(raw) {
   state.hammers = 0;
   if (state.shopTab === "boosts") state.shopTab = "furniture";
   state.discovered = { ...base.discovered, ...raw.discovered };
+  state.genSeen = raw.genSeen && typeof raw.genSeen === "object" ? { ...raw.genSeen } : {};
   state.findTaps = raw.findTaps && typeof raw.findTaps === "object" ? { ...raw.findTaps } : {};
   state.seen = { ...base.seen, ...raw.seen };
   state.told = raw.told || {};
@@ -276,6 +327,7 @@ function sanitize(raw) {
   scrub(state);
   seedSeen(state);
   dropEarlyGenerators(state);
+  seedGens(state);
   syncRoomOrders(state);
   return state;
 }
@@ -922,7 +974,8 @@ function drop(state, arg, effects) {
     if (other.cobweb) effects.push({ web: true, blocker: "dust", index: arg.to.index, which });
     writeFrom(state, which, arg.from, null);
     cells[arg.to.index] = result;
-    if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
+    if (result.kind === "basket") noteGen(state, result.chain, result.level || 1, effects);
+    else if (result.chain && !result.kind) noteDiscovery(state, result.chain, result.tier, effects);
     const bonus = maybeBubble(state, result, cells, SETTINGS.board.cols);
     if (bonus >= 0) {
       const copy = cells[bonus];
@@ -1742,8 +1795,17 @@ export function createGame(storage = globalThis.localStorage) {
       return { ok: true, blocked: false, effects, reset: true };
     }
     scrub(state);
-    if (res.ok || state.modal) persist();
+    const met = sweepGens(state, effects);
+    if (res.ok || state.modal || met) persist();
     return { ...res, effects };
+  }
+
+  // Cards for generators that arrive between actions (the tick can hand one over); main.js shows them.
+  let late = [];
+  function takeEffects() {
+    const out = late;
+    late = [];
+    return out;
   }
 
   function tick(now = Date.now()) {
@@ -1756,6 +1818,7 @@ export function createGame(storage = globalThis.localStorage) {
     }
     if (state.screen === "board") {
       if (syncRoomOrders(state)) changed = true;
+      if (sweepGens(state, late)) changed = true;
     }
     if (changed || caught) persist();
     return changed || caught;
@@ -1776,6 +1839,7 @@ export function createGame(storage = globalThis.localStorage) {
   return {
     perform,
     tick,
+    takeEffects,
     persist,
     debugBuildAll,
     get state() { return state; },

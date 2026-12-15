@@ -1,7 +1,7 @@
 import { Assets, artAttrs, stylePath } from "./assets.js";
 import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
-  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
+  SETTINGS, builtCount, chainName, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, genKnown, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
 import {
   PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText,
 } from "./state.js";
@@ -247,6 +247,9 @@ function spotAvatar(state, slot) {
 }
 
 function known(state, chain, tier) {
+  // A generator tier is known from its own record, not from the chain's highest ordinary tier.
+  const gen = SETTINGS.chains[chain] && SETTINGS.chains[chain].gen;
+  if (gen && tier >= gen) return genKnown(state, chain, tier - gen + 1);
   return tier <= (state.discovered[chain] || 0);
 }
 

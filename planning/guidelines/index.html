@@ -55,9 +55,9 @@
       <h3>Room Archetypes</h3>
       <p>Living Room, Kitchen, Office, Conservatory, Bedroom and Outdoor.</p>
       <h3>Level Completion</h3>
-      <p>A room finishes at 75 to 100% complete, counted by piece, varying through a zone to allow a few callbacks. Leftover pieces become callbacks. The tutorial room is 100%, with no callbacks.</p>
+      <p>A level finishes only when every piece buildable with the item pool so far is built. Only callbacks (pieces needing an item from a later level or zone) may remain. The tutorial room has no callbacks.</p>
       <h3>Zone Completion</h3>
-      <p>When every level in a zone reaches its threshold, the next zone unlocks.</p>
+      <p>When every level in a zone is finished, the next zone unlocks. Callbacks are optional and never required.</p>
       <h3>100% Hook Zones</h3>
       <p>Now and then a zone needs 100%. It can sit on the main tree or an offshoot, decided case by case.</p>
       <h3>Start Pieces</h3>
@@ -69,8 +69,8 @@
       <h2>Stars And Map Guidelines</h2>
       <h3>Stars</h3>
       <ul>
-        <li>1 star: the room reaches its finish, 75 to 100% built.</li>
-        <li>2 stars: callbacks raise the percentage.</li>
+        <li>1 star: the room finishes, every buildable piece built.</li>
+        <li>2 stars: finishing callbacks raises the zone's star rating.</li>
         <li>3 stars: the player re-enters and finishes the level.</li>
       </ul>
       <p>XP from stars is cumulative.</p>
@@ -87,6 +87,7 @@
       <h2>Room Building Guidelines</h2>
       <h3>Hammer Discs</h3>
       <p>A spot shows a hammer disc until its order is done, then the finished piece appears as one image. Tapping a disc opens the board.</p>
+      <p>A floorplan disc and a map zone marker show the bobbing hammer while any work remains, callbacks included. When everything is done they show the ticked disc. The current room's gold ring sits around the hammer while it is unfinished.</p>
       <h3>Swaps</h3>
       <p>There is no manual swapping. Placement decides. A piece replaces the artwork under it and is never an overlay. There is no depth limit.</p>
       <h3>Wall Paint</h3>
@@ -169,7 +170,7 @@
       <p>A room that introduces a new chain should use it in a few of its pieces, for a good spread across the zone (not every build uses every chain). Every chain, main and side, should turn up regularly across a zone, rather than defaulting to wood and fabric. Recipe logic still matters, but within reason. A piece can include contents, decoration, or finishes from other chains, such as plates in a cupboard.</p>
       <p>A cross-chain item must plausibly show in the piece's art, as contents, decoration or finish. A Flour Bag on the Kitchen Table works. A Butter Dish on Curtains does not.</p>
       <h3>Callbacks</h3>
-      <p>The odd few per zone, re-using an earlier chain or piece on purpose.</p>
+      <p>The odd few per zone, re-using an earlier chain or piece on purpose. They are optional: players return to them later, and finishing them improves the zone's star rating. They never block progression or a zone unlock.</p>
       <h3>Recipes Page</h3>
       <p>The Recipes page concept is approved. The page is still a draft.</p>
     </section>

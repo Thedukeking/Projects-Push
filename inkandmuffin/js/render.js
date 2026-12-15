@@ -284,7 +284,11 @@ function orderCard(state, index, which = "main") {
   const left = order.until ? Math.max(0, Math.ceil((order.until - Date.now()) / 1000)) : 0;
   const clock = order.until ? `<span class="order-timer${left < 60 ? " soon" : ""}" data-until="${order.until}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>` : "";
   const spark = order.basketUp ? " spark" : "";
-  return `<button class="order asks-${order.items.length}${spark}" data-drop="order:${index}" data-act="${act}" data-slot="${index}" aria-label="Order for the ${name}">
+  // Five or more asks: one row up to six, then more rows of up to six. Each icon is sized to fit the space.
+  const count = order.items.length;
+  const rows = Math.max(1, Math.ceil(count / 6));
+  const many = count >= 5 ? ` asks-many" style="--per:${Math.ceil(count / rows)};--rows:${rows}` : "";
+  return `<button class="order asks-${count}${spark}${many}" data-drop="order:${index}" data-act="${act}" data-slot="${index}" aria-label="Order for the ${name}">
     <span class="name-row"><span class="piece-name">${name}</span></span>${clock}
     <span class="asks">${asks}</span>
     <span class="pays">${payBits(order, which)}</span>
@@ -947,6 +951,23 @@ const FLOORPLAN_DISCS = {
 // The fog follows unlocks: one stage per room open, in this order. The Bathroom is never built; its fog fades with its neighbours.
 const FOG_ORDER = ["living", "kitchen", "bedroom", "garden"];
 
+// Every piece in the room is built, callbacks included.
+function roomComplete(state, id) {
+  const room = SETTINGS.rooms[id];
+  return !!room && room.items.every((item) => item.hidden || (state.stages[item.id] ?? 0) >= 3);
+}
+
+// Every room in the zone is complete. Zone 1 holds every room the game has so far.
+function zoneComplete(state, zone) {
+  const ids = Object.keys(SETTINGS.rooms).filter((id) => (SETTINGS.rooms[id].zone || 1) === zone);
+  return ids.length > 0 && ids.every((id) => roomComplete(state, id));
+}
+
+// The room's own gold hammer disc: the sign that there is more to do there.
+function workDisc() {
+  return `<span class="work-disc">${artImg(Assets.hammer, "")}</span>`;
+}
+
 const pct = (part, whole) => `${(part / whole * 100).toFixed(4)}%`;
 
 function house(state) {
@@ -960,13 +981,14 @@ function house(state) {
   // The art sits in a slot sized from its own shape, so a taller floorplan fits the same way.
   const [w, h] = zone.size || [780, 1076];
   const pad = zone.fogPad || 0;
-  const done = (id) => (state.finishedRooms || []).includes(id);
+  // A room keeps the bobbing hammer until every piece in it is built, callbacks included. Then it shows the ticked floorplan disc.
+  const done = (id) => roomComplete(state, id);
   const discs = Object.keys(FLOORPLAN_DISCS).map((id) => {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
     const pos = `style="left:${pct(at.x, w)};top:${pct(at.y, h)}"`;
     return roomUnlocked(state, id)
-      ? `<button class="fp-disc open${id === state.roomId ? " current" : ""}${done(id) ? " done" : ""}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${img(Assets.discFloorplan, "")}${done(id) ? `<span class="fp-done">${TICK}</span>` : ""}</button>`
+      ? `<button class="fp-disc open${id === state.roomId ? " current" : ""}${done(id) ? " done" : " work"}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${done(id) ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc()}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
   // The fog image has a margin all round so it can drift past the art onto the cream.
@@ -990,7 +1012,10 @@ export const TOWN_DISCS = [{ zone: 1, x: 279, y: 385 }];
 function town(state) {
   const discs = TOWN_DISCS.map((at) => {
     const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
-    return `<button class="tm-disc" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}" style="left:${at.x}px;top:${at.y}px">${img(Assets.discFloorplan, "")}<b>${zone.name}</b></button>`;
+    // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
+    const done = zoneComplete(state, at.zone);
+    const mark = done ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc();
+    return `<button class="tm-disc${done ? " done" : " work"}" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}${done ? " Finished" : ""}" style="left:${at.x}px;top:${at.y}px">${mark}<b>${zone.name}</b></button>`;
   }).join("");
   return `<div class="screen town-map">
     <div class="tm-view"><div class="tm-space" style="width:${TOWN_MAP.w}px;height:${TOWN_MAP.h}px">

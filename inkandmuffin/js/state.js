@@ -1306,7 +1306,9 @@ function buildPiece(state, id, effects) {
 function finishRoom(state, roomId) {
   const room = SETTINGS.rooms[roomId];
   if (!room || (state.finishedRooms || []).includes(roomId)) return null;
-  if (builtCount(state.stages, roomId) < (room.buildTarget || room.items.length)) return null;
+  // Every piece that can be built with what the game has opened so far must be built first.
+  // Only callbacks still waiting on a chain from a later level or zone may be left.
+  if (roomItems(roomId).some((item) => !item.hidden && !callbackWaiting(item) && (state.stages[item.id] ?? 0) < 3)) return null;
   state.finishedRooms = [...(state.finishedRooms || []), roomId];
   if (roomId === "living") state.finished = true;
   const gift = SETTINGS.roomClear;
@@ -1356,12 +1358,17 @@ function openPiece(state, id, effects) {
     effects.push({ sound: "tap", highlightOrder: slot >= 0 ? slot : onBoard });
     return ok();
   }
+  return boardWithNewOrders(state, id, effects);
+}
+
+// Off to the board, sending every newly opened piece's order in turn (the tapped piece first, if there is one).
+// A hammer tap and the room's Back To Board button both come this way, so they add the same orders.
+function boardWithNewOrders(state, first, effects) {
   go(state, "board", effects);
   syncRoomOrders(state);
   const pending = pendingPieces(state).map((row) => row.id);
   if (!pending.length) return ok();
-  // Every newly opened piece is sent, the tapped one first.
-  const line = pending.includes(id) ? [id, ...pending.filter((other) => other !== id)] : pending;
+  const line = pending.includes(first) ? [first, ...pending.filter((other) => other !== first)] : pending;
   state.wave = line.slice(1);
   state.modal = { type: "piece-order", itemId: line[0] };
   return ok();
@@ -1580,6 +1587,7 @@ function apply(state, action, arg, effects) {
   } else if (action === "floorplan") result = go(state, currentZone(state).floorplan || "house", effects);
   else if (action === "town-back") result = go(state, state.townFrom && state.townFrom !== "town" ? state.townFrom : "board", effects, true);
   else if (action === "nav-back") result = go(state, backTarget(state), effects, true);
+  else if (action === "go:board" && state.screen === "room") result = boardWithNewOrders(state, "", effects);
   else if (action.startsWith("go:")) result = go(state, action.slice(3), effects);
   else if (action.startsWith("open:")) result = openPiece(state, action.slice(5), effects);
   else if (action.startsWith("locked:")) {

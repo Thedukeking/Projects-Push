@@ -216,7 +216,7 @@
       root.appendChild(section);
       const next = plan.levels[index + 1];
       if (!next) return;
-      const built = "Any " + level.threshold + " of " + level.pieces.length + " built: ";
+      const built = "Every buildable piece built (" + level.threshold + " of " + level.pieces.length + "): ";
       const banner = next.area !== level.area
         ? built + "Zone " + level.area + " complete: Zone " + next.area + " opens"
         : built + "Zone " + next.area + " - Level " + next.level + " opens";

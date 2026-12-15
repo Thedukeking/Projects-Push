@@ -1546,6 +1546,24 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .order.asks-4 .asks { gap: 2px; }
 .order.asks-4 .ask { flex: 1 1 0; width: 0; min-width: 0; aspect-ratio: 1; height: auto; overflow: hidden; }
 .order.asks-4 .ask .bounds-fit { width: 100%; height: 100%; }
+/* Five or more asks: the same square icons, sized from the space the asks have (one row up to six, then wrapping). */
+.order.asks-many { padding-left: 2px; padding-right: 2px; }
+.order.asks-many .asks {
+  container-type: size;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 1px;
+}
+.order.asks-many .ask {
+  flex: none;
+  --cell: min(calc((100cqw - (var(--per) - 1) * 1px) / var(--per)), calc((100cqh - (var(--rows) - 1) * 1px) / var(--rows)));
+  width: var(--cell);
+  height: var(--cell);
+  overflow: hidden;
+}
+.order.asks-many .ask .bounds-fit { width: 100%; height: 100%; }
+.order.asks-many .ask .tick { width: 54%; min-width: 0; border-width: 1px; right: 0; bottom: 0; }
+.order.asks-many .ask .unknown > i { font-size: 11px; }
 .order.landing { visibility: hidden; }
 .order.landed { animation: order-land 0.9s ease-out; }
 @keyframes order-land {
@@ -1804,6 +1822,24 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .fp-disc { position: absolute; width: 11.2821%; aspect-ratio: 1; height: auto; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
 .fp-disc img { width: 100%; height: 100%; display: block; }
 .fp-disc.current { box-shadow: 0 0 0 3px #f2c14d, 0 0 10px 3px rgba(242, 193, 77, 0.75); }
+/* A room or zone with work left: the room's gold hammer disc, bobbing. The current room's gold ring sits around it. */
+.work-disc {
+  position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%;
+  background: #f2c14d; border: 2.5px solid #2b2118; box-shadow: 0 2px 0 rgba(43, 33, 24, 0.25);
+  display: grid; place-items: center;
+  animation: work-bob 1.05s ease-in-out infinite;
+}
+.fp-disc .work-disc img, .tm-disc .work-disc img { width: 59%; height: 59%; display: block; object-fit: contain; }
+.fp-disc.work.current { box-shadow: none; }
+/* A thin cream gap keeps the gold ring apart from the gold disc. */
+.fp-disc.work.current .work-disc { box-shadow: 0 0 0 2.5px #fffaf3, 0 0 0 5.5px #f2c14d, 0 0 12px 5px rgba(242, 193, 77, 0.75); }
+@keyframes work-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-disc { animation: none; }
+}
 .fp-done { position: absolute; right: -6%; bottom: -6%; width: 42%; aspect-ratio: 1; display: grid; place-items: center; }
 .fp-done .tick { width: 100%; height: 100%; border-radius: 50%; background: #3fae4f; border: 2px solid #fffaf3; box-shadow: 0 1px 2px rgba(43, 33, 24, 0.35); display: grid; place-items: center; }
 .fp-done .tick svg { width: 70%; height: 70%; }

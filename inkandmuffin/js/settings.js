@@ -199,14 +199,14 @@ export const SETTINGS = {
     3: { coins: 40, paws: 6 },
   },
   // Zone 1 rooms, one per level. Item ids are unique across rooms, so one stages map holds every room.
-  // buildTarget: pieces needed to finish the room and open the next level. callback: needs a chain from a later level.
+  // A room is finished, and the next level opens, once every piece is built except callbacks still waiting on a later chain.
+  // callback: needs a chain from a later level.
   // disc: hammer position in scene pixels (390 x 634). scene: backdrops and layers in draw order, back to front;
   // in each group the first art whose pieces are all built is drawn. Art boxes are in art pixels (630 x 1024).
   rooms: {
     living: {
       name: "Living Room",
       level: 1,
-      buildTarget: 9,
       wallFinish: "paint",
       paintUnlockItem: "wall",
       paintUnlockStage: 1,
@@ -237,7 +237,6 @@ export const SETTINGS = {
     kitchen: {
       name: "Kitchen",
       level: 2,
-      buildTarget: 8,
       folder: "z1/kitchen",
       layers: {shelf: [46, 191, 145, 145], shelf_candles: [46, 191, 145, 145], herb: [246, 350, 150, 72], cupboards: [154, 125, 474, 514], range: [2, 357, 192, 285], table: [243, 400, 313, 389], table_bread: [243, 400, 313, 389], table_jug: [243, 400, 313, 389], table_bread_jug: [243, 400, 313, 389], chairs_ink: [70, 487, 536, 375]},
       scene: {
@@ -267,7 +266,6 @@ export const SETTINGS = {
     bedroom: {
       name: "Bedroom",
       level: 3,
-      buildTarget: 8,
       folder: "z1/bedroom",
       layers: {mirror: [111, 250, 77, 132], wardrobe: [0, 145, 122, 533], bed: [38, 398, 556, 409], bed_quilt_ink: [38, 398, 556, 409], bedside: [480, 412, 122, 238], bedside_lamp: [480, 412, 122, 238], bedside_candles: [480, 412, 122, 238], bedside_lamp_candles: [480, 412, 122, 238], rug: [28, 723, 602, 241], rug_dogbed: [28, 723, 602, 241], dogbed: [298, 723, 332, 234]},
       scene: {
@@ -296,7 +294,6 @@ export const SETTINGS = {
     garden: {
       name: "Garden",
       level: 4,
-      buildTarget: 8,
       folder: "z1/garden",
       layers: {washing: [408, 423, 146, 101], birdhouse: [550, 436, 74, 178], arch: [210, 302, 210, 306], tree: [0, 120, 246, 497], tree_hammock: [0, 120, 246, 497], path: [98, 612, 269, 339], path_lantern: [98, 612, 269, 339], flowerbed: [0, 598, 234, 236], veg: [360, 594, 270, 130], bench: [435, 639, 195, 311]},
       scene: {

@@ -70,6 +70,41 @@ function takeCoins(state, price) {
 
 function ok() { return { ok: true, blocked: false }; }
 function fail() { return { ok: false, blocked: false }; }
+function quiet() { return { ok: false, blocked: true, quiet: true }; }
+
+// True while a finish sequence is on screen. Taps then do nothing, so they cannot skip a fade or a glide.
+export function inputLocked(state) {
+  if (!state) return false;
+  if (state.pace) return true;
+  if (state.arrival) return true;
+  const cue = state.mapCue && state.mapCue.type;
+  if (cue === "zone" || cue === "pill" || cue === "reveal" || cue === "reveal-check") return true;
+  if (state.modal && state.modal.type === "zone-card") return true;
+  return false;
+}
+
+const PACED = new Set([
+  "pace-step", "pace-finish", "show-zone-card", "arrival-done", "reveal-done",
+  "pill-done", "stars-shown", "flush-queue", "photo-done", "photo-go", "photo-skip",
+  "test-finish-zone", "test-build-next", "test-next-callback",
+]);
+
+function lockedOut(state, action) {
+  if (!inputLocked(state)) return false;
+  if (PACED.has(action)) return false;
+  if (action === "dismiss" && state.modal && state.modal.type === "zone-card" && !state.pace && !state.arrival) return false;
+  return true;
+}
+
+function clearCinematic(state) {
+  state.pace = null;
+  state.arrival = null;
+  state.mapCue = null;
+  state.photo = null;
+  state.photoNext = "";
+  state.afterPhoto = null;
+  state.pillAt = null;
+}
 
 // A side step (orders, generators, treats) must never stop a screen change or a pop-up. Log it and carry on.
 function safely(label, step) {
@@ -243,8 +278,6 @@ export function freshState() {
     zone: 1,
     // The zone whose floorplan was opened last. Its map hammer wears the gold ring.
     viewedZone: 1,
-    // The floorplan Map button glows after the zone-finish card, until the map is opened.
-    mapGlow: false,
     // When each region first unlocked. Region 1 is the original, so it stays the oldest.
     regionUnlockedAt: { 1: 0 },
     // Regions whose reveal has already played. Region 1 starts revealed. Null means an old save still to migrate.
@@ -364,16 +397,16 @@ function sanitize(raw) {
   if (state.regionUnlockedAt[1] == null) state.regionUnlockedAt[1] = 0;
   state.regionRevealed = cleanRevealed(raw.regionRevealed);
   state.starsShown = cleanStarsShown(raw, state);
-  state.mapGlow = !!raw.mapGlow;
   state.townVisit = Math.max(0, Math.floor(Number(raw.townVisit)) || 0);
   // A half-played reveal, photo handoff or floorplan drop does not resume. The map open plays anything still owed.
+  // v53 saved a map-button glow. It is gone; an old save just drops the flag.
   state.mapCue = null;
   state.arrival = null;
   state.afterPhoto = null;
   state.afterStars = "";
   state.pillAt = null;
-  // The map is already open, so a saved glow has done its job.
-  if (state.screen === "town") state.mapGlow = false;
+  state.pace = null;
+  delete state.mapGlow;
   state.freshRoom = ROOM_IDS.includes(raw.freshRoom) ? raw.freshRoom : "";
   // Older saves kept a "came back" star record. Stars no longer use it. Drop it so the save still loads.
   delete state.zoneLeft;
@@ -586,18 +619,20 @@ function floorplanScreen(zoneId) {
   return (zone && zone.floorplan) || "house";
 }
 
-// The star card sits on the zone's floorplan. kind "complete" is the first star and pays nothing here
-// (the reward was granted when the zone finished). kind "upgrade" fills only the new stars.
+// The later-star card sits on the zone's floorplan. The zone-finish card is separate and stays on the map.
+// kind "upgrade" fills only the new stars and pays nothing (the zone reward was the first card's).
 function presentStarCard(state, zoneId, kind, from, effects) {
   const id = Number(zoneId) || Number(state.zone) || 1;
+  const screen = floorplanScreen(id);
   state.zone = id;
   state.viewedZone = id;
   state.arrival = null;
   state.freshRoom = "";
+  state.pace = null;
   const stars = zoneStarCount(state, id);
   const upgrade = kind === "upgrade";
   const prior = upgrade ? Math.max(0, Math.min(stars, Math.floor(Number(from)) || 0)) : 0;
-  go(state, floorplanScreen(id), effects || []);
+  if (state.screen !== screen) go(state, screen, effects || []);
   state.modal = {
     type: "zone-card",
     zoneId: id,
@@ -605,9 +640,141 @@ function presentStarCard(state, zoneId, kind, from, effects) {
     stars,
     from: prior,
     kind: upgrade ? "upgrade" : "complete",
+    ease: true,
   };
   // Celebrated here, so the map pill shows the count and does not fill the star again.
-  starBook(state)[String(id)] = stars;
+  if (upgrade) starBook(state)[String(id)] = stars;
+}
+
+// The zone-finish card, on the map. The star pill waits until it closes.
+function openZoneCard(state, zoneId) {
+  const id = Number(zoneId) || Number(state.zone) || 1;
+  state.zone = id;
+  state.viewedZone = id;
+  state.mapCue = null;
+  state.pace = null;
+  state.arrival = null;
+  state.modal = {
+    type: "zone-card",
+    zoneId: id,
+    at: Date.now(),
+    stars: zoneStarCount(state, id),
+    from: 0,
+    kind: "complete",
+    ease: true,
+  };
+}
+
+// The page change after the room hold. The new page is up, but its motion waits out the fade and the settle.
+function beginHandoff(state, next, effects) {
+  if (!next) return;
+  if (next.type === "room") {
+    state.zone = Number(next.zoneId) || state.zone || 1;
+    state.arrival = {
+      roomId: next.roomId,
+      prevRoomId: next.prevRoomId,
+      zoneId: state.zone,
+      fromStage: next.fromStage,
+      toStage: next.toStage,
+      at: Date.now(),
+      waiting: true,
+    };
+    state.freshRoom = next.roomId;
+    go(state, floorplanScreen(state.zone), effects);
+    return;
+  }
+  if (next.type === "zone") {
+    const zoneId = Number(next.zoneId) || state.zone || 1;
+    state.zone = zoneId;
+    state.viewedZone = zoneId;
+    state.mapCue = { type: "zone", zoneId };
+    go(state, "town", effects);
+    return;
+  }
+  if (next.type === "stars") {
+    const zoneId = Number(next.zoneId) || state.zone || 1;
+    state.zone = zoneId;
+    state.viewedZone = zoneId;
+    state.arrival = null;
+    state.mapCue = null;
+    go(state, floorplanScreen(zoneId), effects);
+  }
+}
+
+function stepPace(state, effects) {
+  const pace = state.pace;
+  if (!pace || !pace.next) return fail();
+  const next = pace.next;
+  if (pace.step === "hold") {
+    state.pace = { step: "out", at: Date.now(), next };
+    return ok();
+  }
+  if (pace.step === "out") {
+    beginHandoff(state, next, effects);
+    state.pace = { step: "in", at: Date.now(), next };
+    return ok();
+  }
+  if (pace.step === "in") {
+    state.pace = { step: "settle", at: Date.now(), next };
+    return ok();
+  }
+  if (pace.step === "settle") {
+    if (next.type === "room") {
+      if (state.arrival) {
+        state.arrival.waiting = false;
+        state.arrival.at = Date.now();
+      }
+      state.pace = null;
+      return ok();
+    }
+    if (next.type === "zone") {
+      state.pace = { step: "glide", at: Date.now(), next };
+      return ok();
+    }
+    if (next.type === "stars") {
+      presentStarCard(state, next.zoneId, "upgrade", next.from, effects);
+      return ok();
+    }
+  }
+  if (pace.step === "glide") {
+    const zoneId = Number(next.zoneId) || state.zone || 1;
+    openZoneCard(state, zoneId);
+    return ok();
+  }
+  return fail();
+}
+
+// Reduced motion lands on the end of the sequence: the card, or the new room already in place.
+function finishPace(state, effects) {
+  const pace = state.pace;
+  if (!pace || !pace.next) return fail();
+  const next = pace.next;
+  state.pace = null;
+  if (next.type === "room") {
+    const zoneId = Number(next.zoneId) || state.zone || 1;
+    state.zone = zoneId;
+    state.freshRoom = next.roomId;
+    state.arrival = null;
+    if ((state.unlockedRooms || []).includes(next.roomId)) {
+      state.roomId = next.roomId;
+      ROOM.id = next.roomId;
+    }
+    go(state, floorplanScreen(zoneId), effects);
+    return ok();
+  }
+  if (next.type === "zone") {
+    const zoneId = Number(next.zoneId) || state.zone || 1;
+    state.zone = zoneId;
+    state.viewedZone = zoneId;
+    if (state.screen !== "town") go(state, "town", effects);
+    openZoneCard(state, zoneId);
+    return ok();
+  }
+  if (next.type === "stars") {
+    presentStarCard(state, next.zoneId, "upgrade", next.from, effects);
+    return ok();
+  }
+  return fail();
 }
 
 function rememberFloorplan(state, screen) {
@@ -1049,8 +1216,6 @@ export function backTarget(state) {
 
 function go(state, screen, effects, back = false) {
   if (!SCREENS.includes(screen)) return fail();
-  // Leaving the zone-finish card, including by the gear, still arms the Map glow.
-  if (state.modal && state.modal.type === "zone-card" && state.modal.kind !== "upgrade") state.mapGlow = true;
   const from = state.screen;
   // Going back forgets the trail, so Back never bounces between two screens. Settings is not a place to go back to.
   if (back || screen === "settings" || state.screen === "settings") navPrev = "";
@@ -1061,8 +1226,6 @@ function go(state, screen, effects, back = false) {
     state.townFrom = from;
     state.townVisit = (Number(state.townVisit) || 0) + 1;
   }
-  // Opening the map, by any route, spends the floorplan Map glow.
-  if (screen === "town") state.mapGlow = false;
   // Leaving the map drops a reveal that has not finished. A card stays with the screen it was on.
   if (from === "town" && screen !== "town" && state.mapCue && state.mapCue.type === "reveal") state.mapCue = null;
   if (screen !== floorplanScreen(state.zone)) state.arrival = null;
@@ -1747,7 +1910,7 @@ function fogStageNow(state) {
 
 // A room is finished once its required pieces are built. That opens the next room in the same zone.
 // The room-clear gift is added here and counted up with the photo. There is no pop-up.
-// The zone's last room also grants SETTINGS.zoneReward once and hands off to the floorplan star card.
+// The zone's last room also grants SETTINGS.zoneReward once and hands off to the map star card.
 function finishRoom(state, roomId) {
   const room = SETTINGS.rooms[roomId];
   if (!room || (state.finishedRooms || []).includes(roomId)) return null;
@@ -1943,6 +2106,7 @@ function playPieceForTest(state, item, keepPhoto = false, effects = null) {
 }
 
 function testFinishZone(state, effects) {
+  clearCinematic(state);
   for (let guard = 0; guard < 80; guard += 1) {
     const item = nextZoneTarget(state, 1, false, false);
     if (!item) break;
@@ -1951,10 +2115,20 @@ function testFinishZone(state, effects) {
   skipTestPopups(state);
   const next = state.afterPhoto;
   state.afterPhoto = null;
-  if (next && next.type === "zone") presentStarCard(state, next.zoneId, "complete", 0, effects || []);
+  const roomId = ROOM_IDS.includes(state.roomId) ? state.roomId : "living";
+  state.roomId = roomId;
+  ROOM.id = roomId;
+  state.screen = "room";
+  state.modal = null;
+  state.queue = [];
+  if (next && next.type === "zone") {
+    state.pace = { step: "hold", at: Date.now(), next: { type: "zone", zoneId: Number(next.zoneId) || 1 } };
+  }
+  if (effects) effects.push({ sound: "none" });
 }
 
 function testNextCallback(state, effects) {
+  clearCinematic(state);
   const open = nextZoneTarget(state, 1, true, false);
   if (open) {
     playPieceForTest(state, open, true, effects);
@@ -1974,6 +2148,7 @@ function nextBuildTarget(state, zoneId) {
 }
 
 function testBuildNext(state, effects) {
+  clearCinematic(state);
   const zoneId = SETTINGS.zones[state.viewedZone] ? Number(state.viewedZone) : (Number(state.zone) || 1);
   const item = nextBuildTarget(state, zoneId);
   if (!item) {
@@ -1984,6 +2159,7 @@ function testBuildNext(state, effects) {
 }
 
 function apply(state, action, arg, effects) {
+  if (lockedOut(state, action)) return quiet();
   // Any other action (another tap, a drop, a screen change) clears the Tap To Open tag.
   if (state.openPick != null && !action.startsWith("cell-tap:")) state.openPick = null;
   // Starting a drag, or a tap outside the board, clears the Tap To Open tag.
@@ -2059,34 +2235,31 @@ function apply(state, action, arg, effects) {
     const next = state.afterPhoto;
     state.afterPhoto = null;
     effects.push({ sound: "none" });
-    if (next && next.type === "room") {
-      state.zone = Number(next.zoneId) || state.zone || 1;
-      state.arrival = {
-        roomId: next.roomId,
-        prevRoomId: next.prevRoomId,
-        zoneId: state.zone,
-        fromStage: next.fromStage,
-        toStage: next.toStage,
-        at: Date.now(),
-      };
-      state.freshRoom = next.roomId;
-      go(state, floorplanScreen(state.zone), effects);
-      return ok();
-    }
-    if (next && (next.type === "zone" || next.type === "stars")) {
-      const zoneId = Number(next.zoneId) || state.zone || 1;
-      presentStarCard(state, zoneId, next.type === "stars" ? "upgrade" : "complete", next.from, effects);
+    if (next && (next.type === "room" || next.type === "zone" || next.type === "stars")) {
+      // Stay on the room. The hold, fade and settle run from here.
+      state.pace = { step: "hold", at: Date.now(), next };
       return ok();
     }
     flush(state);
     return ok();
   }
 
+  if (action === "pace-step") return stepPace(state, effects);
+  if (action === "pace-finish") return finishPace(state, effects);
+
   if (action === "show-zone-card") {
     const cue = state.mapCue;
-    const zoneId = Number(cue && cue.zoneId) || Number(state.zone) || 1;
-    state.mapCue = null;
-    presentStarCard(state, zoneId, "complete", 0, effects);
+    if (!cue || cue.type !== "zone") return fail();
+    const zoneId = Number(cue.zoneId) || Number(state.zone) || 1;
+    if (state.screen !== "town") go(state, "town", effects);
+    openZoneCard(state, zoneId);
+    return ok();
+  }
+
+  if (action === "pill-done") {
+    const cue = state.mapCue;
+    if (!cue || cue.type !== "pill") return fail();
+    state.mapCue = { type: "reveal-check", afterCard: true };
     return ok();
   }
 
@@ -2307,9 +2480,12 @@ function apply(state, action, arg, effects) {
       const kind = state.modal.kind;
       starBook(state)[String(zoneId)] = zoneStarCount(state, zoneId);
       state.modal = null;
-      // The first star sends the player toward the map. A later star does not glow it again.
-      if (kind !== "upgrade") state.mapGlow = true;
-      flush(state);
+      // The zone-finish card closes onto the map: the star pill, then the region reveal if one is owed.
+      // A later star stays on the floorplan and does not open the map.
+      if (kind !== "upgrade" && state.screen === "town") {
+        state.pillAt = { zoneId, at: Date.now() };
+        state.mapCue = { type: "pill", zoneId, at: Date.now() };
+      } else flush(state);
       result = ok();
     } else {
     const ask = state.modal && state.modal.type === "recycle" ? state.modal : null;

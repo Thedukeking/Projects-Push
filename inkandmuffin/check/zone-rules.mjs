@@ -330,6 +330,16 @@ check("one piece left line", piecesLeftLine(1) === "One piece left. Come back fo
 check("a few pieces left line", piecesLeftLine(3) === "A few pieces left. Come back for more stars!");
 check("no line when nothing is left", piecesLeftLine(0) === "");
 
+function runPace(game, stop) {
+  const seen = [];
+  for (let i = 0; i < 8 && game.state.pace; i += 1) {
+    seen.push(game.state.pace.step);
+    if (stop && stop(game.state)) break;
+    game.perform("pace-step");
+  }
+  return seen;
+}
+
 {
   const game = withRandom(3, () => fresh());
   for (let guard = 0; guard < 40; guard += 1) {
@@ -340,11 +350,23 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
   }
   check("room finish has no pop-up", !game.state.modal && !(game.state.queue || []).some((modal) => modal && modal.type === "celebrate"));
   check("room finish hands off to the next room", game.state.afterPhoto && game.state.afterPhoto.type === "room" && game.state.afterPhoto.roomId === "kitchen" && game.state.afterPhoto.fromStage === 1 && game.state.afterPhoto.toStage === 2, JSON.stringify(game.state.afterPhoto));
+  game.state.screen = "room";
+  game.state.roomId = "living";
   game.state.photo = { id: "sofa", at: Date.now() };
   game.perform("photo-done");
+  check("photo-done holds on the room", game.state.screen === "room" && game.state.pace && game.state.pace.step === "hold" && !game.state.modal);
+  const steps = runPace(game);
   const floor = render(game.state, null);
-  check("floorplan lifts the fog and drops the new hammer", game.state.screen === "house" && floor.includes('data-arrival="kitchen"') && floor.includes("lifting") && floor.includes("drop-in") && floor.includes("fp-ring"));
+  check("room handoff steps are hold, fade, settle, then the drop", steps.join(",") === "hold,out,in,settle", steps.join(","));
+  check("floorplan lifts the fog and drops the new hammer", game.state.screen === "house" && !game.state.pace && game.state.arrival && !game.state.arrival.waiting && floor.includes('data-arrival="kitchen"') && floor.includes("lifting") && floor.includes("drop-in") && floor.includes("fp-ring"));
   check("floorplan sequence has no pop-up", !floor.includes("Build Complete!") && !floor.includes("Zone complete!") && !floor.includes("is finished"));
+  check("a tap during the drop does not leave the floorplan", (() => {
+    const before = JSON.stringify({ screen: game.state.screen, room: game.state.arrival && game.state.arrival.roomId });
+    game.perform("go:board");
+    game.perform("go:town");
+    const same = game.state.screen === "house" && game.state.arrival && game.state.arrival.roomId === "kitchen";
+    return same && before.includes("house");
+  })());
 }
 
 {
@@ -362,13 +384,19 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
     polaroid = true;
     game.perform("photo-go");
     game.perform("photo-done");
-    if (game.state.arrival && game.state.arrival.roomId === "kitchen" && game.state.screen === "house") handoff = true;
-    if (game.state.modal && game.state.modal.type === "zone-card" && game.state.modal.kind === "complete" && game.state.screen === "house") finished = true;
+    if (game.state.pace && game.state.pace.next && game.state.pace.next.type === "room") {
+      runPace(game);
+      if (game.state.arrival && game.state.arrival.roomId === "kitchen" && game.state.screen === "house") handoff = true;
+    }
+    if (game.state.pace && game.state.pace.next && game.state.pace.next.type === "zone") {
+      runPace(game);
+    }
+    if (game.state.modal && game.state.modal.type === "zone-card" && game.state.modal.kind === "complete" && game.state.screen === "town") finished = true;
   }
   check("build next item plays the polaroid", polaroid);
   check("build next item plays the room finish handoff", handoff);
   const builtCard = finished ? render(game.state, null) : "";
-  check("build next item finishes the zone on the floorplan", finished && builtCard.includes("Build Complete!") && !builtCard.includes("town-map"));
+  check("build next item finishes the zone on the map", finished && builtCard.includes("Build Complete!") && builtCard.includes("town-map") && !builtCard.includes("floorplan"));
 }
 
 {
@@ -377,7 +405,10 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
     g.perform("test-finish-zone");
     return g;
   });
-  check("test finish opens the floorplan for the zone card", game.state.screen === "house" && game.state.modal && game.state.modal.type === "zone-card" && game.state.modal.kind === "complete" && !(game.state.mapCue && game.state.mapCue.type));
+  check("test finish holds on the room before the map", game.state.screen === "room" && game.state.pace && game.state.pace.step === "hold" && !(game.state.modal && game.state.modal.type === "zone-card"));
+  const zoneSteps = runPace(game);
+  check("test finish fades to the map, settles, glides, then the card", zoneSteps.join(",") === "hold,out,in,settle,glide", zoneSteps.join(","));
+  check("test finish opens the map for the zone card", game.state.screen === "town" && game.state.modal && game.state.modal.type === "zone-card" && game.state.modal.kind === "complete" && !(game.state.mapCue && game.state.mapCue.type));
   const paws = SETTINGS.zoneReward && SETTINGS.zoneReward.paws;
   const paid = game.state.paws;
   check("zone reward is the one settings entry", paws === 120 && Object.keys(SETTINGS.zoneReward).length === 1);
@@ -387,19 +418,20 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
   check("zone card paws come from the setting", card.includes(`+${paws}`) && card.includes("Paws"));
   check("zone card says a few pieces are left", zonePiecesLeft(game.state, 1) === 3 && card.includes("A few pieces left. Come back for more stars!"));
   check("zone card does not say callback", !/callback/i.test(card));
-  check("floorplan stars stay hidden while the card is open", !card.includes("zone-stars floor"));
-  check("zone card is over the floorplan", card.includes("floorplan") && !card.includes("town-map"));
+  check("map pill stays hidden while the card is open", !card.includes("zone-stars map") && !card.includes("zone-stars floor"));
+  check("zone card is over the map", card.includes("town-map") && card.includes("card-in") && !card.includes("floorplan") && !card.includes("map-glow"));
+  game.perform("go:settings");
+  check("a tap during the card does not leave the map", game.state.screen === "town" && game.state.modal && game.state.modal.type === "zone-card");
   game.perform("dismiss");
-  while (game.state.modal) game.perform("dismiss");
-  check("closing the card records the star", Number(game.state.starsShown[1] ?? game.state.starsShown["1"]) === 1);
+  check("closing the card records the star and shows the pill", Number(game.state.starsShown[1] ?? game.state.starsShown["1"]) === 1 && game.state.mapCue && game.state.mapCue.type === "pill" && !game.state.mapGlow);
   check("closing the card does not pay the reward again", game.state.paws === paid);
-  const glowed = render(game.state, null);
-  check("map button glows after the card", game.state.mapGlow === true && glowed.includes("map-glow") && glowed.includes("zone-stars floor"));
-  check("reveal waits for the map", !game.state.mapCue);
-  const reloaded = createGame(memory({ [KEY]: JSON.stringify(game.state) }));
-  check("map glow survives a reload", reloaded.state.mapGlow === true && reloaded.state.screen === "house" && render(reloaded.state, null).includes("map-glow"));
+  const pilled = render(game.state, null);
+  check("star pill appears under the hammer with no map glow", pilled.includes("zone-stars map") && pilled.includes("pill-in") && !pilled.includes("map-glow") && !pilled.includes("Build Complete!"));
+  game.perform("pill-done");
+  settleMapCue(game.state);
+  check("region reveal follows the card", game.state.mapCue && game.state.mapCue.type === "reveal" && Number(game.state.mapCue.regionId) === 2 && game.state.mapCue.afterCard === true);
+  const reloaded = createGame(memory({ [KEY]: JSON.stringify({ ...game.state, mapCue: null, pace: null, screen: "home" }) }));
   reloaded.perform("go:town");
-  check("map glow clears when the map opens", reloaded.state.mapGlow === false && !render(reloaded.state, null).includes("map-glow"));
   openTownVisit(reloaded.state);
   check("region 2 reveal plays on the next map open", reloaded.state.mapCue && reloaded.state.mapCue.type === "reveal" && Number(reloaded.state.mapCue.regionId) === 2 && !(reloaded.state.modal && reloaded.state.modal.type === "coming-soon"));
   const reveal = render(reloaded.state, null);
@@ -421,8 +453,10 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
   check("first callback reaches 2 stars through the polaroid", zoneStarCount(reloaded.state, 1) === 2 && reloaded.state.photoNext === "kit_herb" && reloaded.state.paws - before !== paws);
   reloaded.perform("photo-go");
   reloaded.perform("photo-done");
+  const upSteps = runPace(reloaded);
   const up = render(reloaded.state, null);
-  check("upgrade card shows the new star on the floorplan", reloaded.state.screen === "house" && up.includes("More stars!") && !up.includes("Build Complete!") && up.includes('data-from="1"') && up.includes('data-stars="2"') && (up.match(/pending-fill/g) || []).length === 1 && up.includes("A few pieces left. Come back for more stars!") && !up.includes("+120") && !/callback/i.test(up));
+  check("upgrade card waits out hold, fade and settle", upSteps.join(",") === "hold,out,in,settle", upSteps.join(","));
+  check("upgrade card shows the new star on the floorplan", reloaded.state.screen === "house" && up.includes("More stars!") && !up.includes("Build Complete!") && up.includes('data-from="1"') && up.includes('data-stars="2"') && (up.match(/pending-fill/g) || []).length === 1 && up.includes("A few pieces left. Come back for more stars!") && !up.includes("+120") && !up.includes("town-map") && !/callback/i.test(up));
   reloaded.perform("dismiss");
   while (reloaded.state.modal) reloaded.perform("dismiss");
   check("2nd star is recorded for the map pill", Number(reloaded.state.starsShown[1] ?? reloaded.state.starsShown["1"]) === 2);
@@ -434,8 +468,9 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
   check("third callback reaches 3 stars", zoneStarCount(reloaded.state, 1) === 3 && reloaded.state.photoNext === "gar_ham");
   reloaded.perform("photo-go");
   reloaded.perform("photo-done");
+  runPace(reloaded);
   const third = render(reloaded.state, null);
-  check("third star card says every piece is built", third.includes("Every piece built!") && !third.includes("More stars!") && !third.includes("Build Complete!") && third.includes('data-from="2"') && third.includes('data-stars="3"') && !third.includes("+120") && !/callback/i.test(third));
+  check("third star card says every piece is built", reloaded.state.screen === "house" && third.includes("Every piece built!") && !third.includes("More stars!") && !third.includes("Build Complete!") && third.includes('data-from="2"') && third.includes('data-stars="3"') && !third.includes("+120") && !/callback/i.test(third));
   reloaded.perform("dismiss");
   while (reloaded.state.modal) reloaded.perform("dismiss");
   const empty = reloaded.perform("test-build-next");
@@ -489,12 +524,25 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
   raw.v = 5;
   delete raw.mapGlow;
   const loaded = createGame(memory({ [KEY]: JSON.stringify(raw) }));
-  check("old v52 save loads", loaded.state.v === 5 && loaded.state.stages.sofa === 3 && loaded.state.screen === "house" && loaded.state.mapGlow === false && zoneStarCount(loaded.state, 1) === 0);
+  check("old v52 save loads", loaded.state.v === 5 && loaded.state.stages.sofa === 3 && loaded.state.screen === "house" && !loaded.state.mapGlow && zoneStarCount(loaded.state, 1) === 0);
+}
+
+{
+  const seed = fresh();
+  seed.state.stages.sofa = 3;
+  seed.state.screen = "house";
+  seed.state.starsShown = { 1: 1 };
+  const raw = JSON.parse(JSON.stringify(seed.state));
+  raw.v = 5;
+  raw.mapGlow = true;
+  const loaded = createGame(memory({ [KEY]: JSON.stringify(raw) }));
+  const view = render(loaded.state, null);
+  check("old v53 save loads and drops the map glow", loaded.state.v === 5 && loaded.state.stages.sofa === 3 && loaded.state.screen === "house" && !loaded.state.mapGlow && !view.includes("map-glow"));
 }
 
 {
   const guide = readFileSync(new URL("../../planning/guidelines/index.html", import.meta.url), "utf8");
-  check("guidelines have Region And Zone Unlocks", guide.includes("<h3>Region And Zone Unlocks</h3>") && guide.includes("Build Complete!") && guide.includes("New area unlocked") && guide.includes("A few pieces left. Come back for more stars!") && guide.includes("the reveal plays on the next map open") && guide.includes("the star card shows the new star filling in") && guide.includes("map button glows") && !guide.includes("Zone complete!") && !guide.includes("Later stars fill on the map pill"));
+  check("guidelines have Region And Zone Unlocks", guide.includes("<h3>Region And Zone Unlocks</h3>") && guide.includes("Build Complete!") && guide.includes("New area unlocked") && guide.includes("A few pieces left. Come back for more stars!") && guide.includes("after the star card, the map glides to the new region") && guide.includes("the star card shows the new star filling in") && guide.includes("timings are set in one setting") && !guide.includes("map button glows") && !guide.includes("Zone complete!") && !guide.includes("Later stars fill on the map pill"));
   check("guidelines coming soon matches", guide.includes("Your Next Build is Coming Soon") && guide.includes("Check Back Soon") && guide.includes("Meanwhile, go back for any missing stars!") && !guide.includes("date to check back"));
   check("a region with no zones is complete once revealed", (() => {
     const game = fresh();
@@ -510,14 +558,19 @@ check("no line when nothing is left", piecesLeftLine(0) === "");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const renderSrc = readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-check("service worker is v53", sw.includes("ink-muffin-merge-v53") && !sw.includes("ink-muffin-merge-v52"));
+check("service worker is v54", sw.includes("ink-muffin-merge-v54") && !sw.includes("ink-muffin-merge-v53"));
 check("game pages do not link to planning", !html.includes("/planning/") && !renderSrc.includes("/planning/"));
 check("settings gear stays in the top right", renderSrc.includes('class="top-right"') && renderSrc.includes('iconBtn(Assets.iconCog, "Settings", "go:settings")'));
 const settingsHtml = render(fresh().state.screen === "home" ? (() => { const g = fresh(); g.state.screen = "settings"; return g.state; })() : fresh().state, null);
 const settings = (() => { const g = fresh(); g.state.screen = "settings"; return render(g.state, null); })();
 check("test buttons are labelled and grouped", settings.includes(">Test<") && settings.includes("Test: finish Zone 1") && settings.includes("Test: build next item") && settings.includes("Test: build next callback"));
 const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
-check("star fill bounces in one by one", css.includes("@keyframes star-bounce") && css.includes("scale(1.25)") && css.includes("500ms + var(--i, 0) * 600ms"));
+check("star fill bounces in one by one", css.includes("@keyframes star-bounce") && css.includes("scale(1.25)") && css.includes("var(--t-starLead)") && css.includes("var(--t-starStep)"));
+const mainSrc = readFileSync(new URL("../js/main.js", import.meta.url), "utf8");
+const stateSrc = readFileSync(new URL("../js/state.js", import.meta.url), "utf8");
+const t = SETTINGS.transitions;
+check("transitions live in one settings block", t && t.roomHold === 500 && t.fadeOut === 380 && t.fadeIn === 380 && t.roomHold + t.fadeOut + t.fadeIn >= 600 && t.roomHold + t.fadeOut + t.fadeIn <= 1600 && t.fadeOut + t.fadeIn >= 600 && t.fadeOut + t.fadeIn <= 800 && t.settle === 700 && t.fogLift === 1200 && t.hammerPause === 300 && t.glide === 1400 && t.glide > 900 && t.cardPause === 400 && t.revealPause === 500 && t.hammerStagger === 280 && t.cardIn > 0);
+check("finish timings are read from that block", ["roomHold", "fadeOut", "fadeIn", "settle", "fogLift", "hammerPause", "glide", "cardPause", "revealPause", "hammerStagger", "fogFade"].every((name) => mainSrc.includes(`.${name}`) || css.includes(`var(--t-${name})`)) && mainSrc.includes("SETTINGS.transitions") && css.includes("var(--t-fogLift)") && css.includes("var(--t-fadeOut)") && css.includes("var(--t-cardIn)") && !css.includes("map-glow") && !stateSrc.includes("mapGlow =") && !renderSrc.includes("mapGlow"));
 check("area banner is not fixed under the top bar", !css.includes("top: 108px"));
 check("remove before release is marked in the settings screen", settings.includes("Remove before release"));
 

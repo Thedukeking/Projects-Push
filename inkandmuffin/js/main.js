@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openTownVisit, openingFocus, regionMapPoint, render, revealStartPoint, setStripPage, settleMapCue, townLayerSrcs, zoneMapPoint } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openTownVisit, openingFocus, regionMapPoint, render, revealBannerAnchor, revealStartPoint, setStripPage, settleMapCue, townLayerSrcs, zoneMapPoint } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -518,64 +518,66 @@ function prepareTownPresentation() {
   if (!game.state.mapCue && !game.state.modal && (game.state.queue || []).length) game.perform("flush-queue");
 }
 
-function armZoneGlide() {
+// Puts the area banner over the revealed region, in map coordinates, then pulls it back on screen.
+function placeAreaBanner() {
+  const banner = stage.querySelector("[data-area-banner]");
+  const box = mapBox();
   const cue = game.state.mapCue;
-  const target = zoneMapPoint(cue.zoneId);
-  glideMapTo(target.x, target.y, 820, () => {
-    if (!game.state.mapCue || game.state.mapCue.type !== "zone") return;
-    handle(game.perform("show-zone-card"));
-  });
+  if (!banner || !box || !mapPan || !cue || cue.type !== "reveal") return;
+  const anchor = revealBannerAnchor(cue.regionId);
+  const mw = box.space.clientWidth || TOWN_MAP.w * (mapScale || 1);
+  const mh = box.space.clientHeight || TOWN_MAP.h * (mapScale || 1);
+  const cx = anchor.x * mw;
+  banner.style.left = cx + "px";
+  banner.style.top = "0px";
+  const bw = banner.offsetWidth || 220;
+  const bh = banner.offsetHeight || 40;
+  const gap = 10;
+  const hammerTop = anchor.y * mh - 22;
+  let top = anchor.above ? hammerTop - gap - bh : anchor.y * mh - bh / 2;
+  let left = cx;
+  const margin = 8;
+  const topLimit = 56;
+  const bottomLimit = box.vh - 88;
+  const minLeft = margin + bw / 2 - mapPan.x;
+  const maxLeft = box.vw - margin - bw / 2 - mapPan.x;
+  const minTop = topLimit - mapPan.y;
+  const maxTop = bottomLimit - bh - mapPan.y;
+  if (minLeft <= maxLeft) left = Math.min(maxLeft, Math.max(minLeft, left));
+  else left = minLeft;
+  if (minTop <= maxTop) top = Math.min(maxTop, Math.max(minTop, top));
+  else top = minTop;
+  banner.style.left = left + "px";
+  banner.style.top = top + "px";
 }
 
 function armReveal() {
   const cue = game.state.mapCue;
   const target = regionMapPoint(cue.regionId);
-  // The star pill pops in under the hammer before the map leaves for the new region.
-  after(cueTimers, reducedMotion() ? 0 : 480, () => {
-    if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
-    glideMapTo(target.x, target.y, 900, () => {
-      if (game.state.screen !== "town" || !game.state.mapCue || game.state.mapCue.type !== "reveal") return;
-      const fog = stage.querySelector(`.tm-region[data-region="${cue.regionId}"]`);
-      if (fog) fog.classList.add("clearing");
-      audio.play("reveal");
-      const banner = stage.querySelector("[data-area-banner]");
-      if (banner) banner.classList.add("show");
-      const hammers = [...stage.querySelectorAll(".tm-disc.reveal-hammer")];
-      hammers.forEach((disc, i) => {
-        after(cueTimers, reducedMotion() ? 0 : 220 + i * 340, () => {
-          disc.classList.remove("hold-out");
-          disc.classList.add("drop-in");
-          const box = mapBox();
-          if (box && mapPan) placeMap(box, mapPan.x, mapPan.y, mapScale);
-          audio.play("pop");
-          after(cueTimers, reducedMotion() ? 0 : 280, () => audio.play("lucky"));
-        });
-      });
-      const last = hammers.length ? 220 + (hammers.length - 1) * 340 + 760 : 0;
-      const end = reducedMotion() ? 0 : Math.max(2300, last);
-      after(cueTimers, end, () => {
-        if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
-        handle(game.perform("reveal-done"));
+  glideMapTo(target.x, target.y, 900, () => {
+    if (game.state.screen !== "town" || !game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+    const fog = stage.querySelector(`.tm-region[data-region="${cue.regionId}"]`);
+    if (fog) fog.classList.add("clearing");
+    audio.play("reveal");
+    placeAreaBanner();
+    const banner = stage.querySelector("[data-area-banner]");
+    if (banner) banner.classList.add("show");
+    const hammers = [...stage.querySelectorAll(".tm-disc.reveal-hammer")];
+    hammers.forEach((disc, i) => {
+      after(cueTimers, reducedMotion() ? 0 : 220 + i * 340, () => {
+        disc.classList.remove("hold-out");
+        disc.classList.add("drop-in");
+        const box = mapBox();
+        if (box && mapPan) placeMap(box, mapPan.x, mapPan.y, mapScale);
+        audio.play("pop");
+        after(cueTimers, reducedMotion() ? 0 : 280, () => audio.play("lucky"));
       });
     });
-  });
-}
-
-
-function armStarCue() {
-  const cue = game.state.mapCue;
-  const target = zoneMapPoint(cue.zoneId);
-  glideMapTo(target.x, target.y, 780, () => {
-    if (!game.state.mapCue || game.state.mapCue.type !== "stars") return;
-    const row = stage.querySelector(`.tm-disc[data-zone="${cue.zoneId}"] .zone-stars`);
-    if (row) row.classList.add("go");
-    const shown = row ? Number(row.dataset.shown) : 0;
-    const count = row ? Number(row.dataset.stars) : shown;
-    const extra = Math.max(1, (count || 0) - (shown || 0));
-    for (let i = 0; i < extra; i += 1) after(cueTimers, reducedMotion() ? 0 : i * 520, () => audio.play("reveal"));
-    after(cueTimers, reducedMotion() ? 0 : 420 + extra * 520, () => {
-      if (!game.state.mapCue || game.state.mapCue.type !== "stars") return;
-      handle(game.perform("stars-shown", { zone: cue.zoneId }));
+    const last = hammers.length ? 220 + (hammers.length - 1) * 340 + 760 : 0;
+    const end = reducedMotion() ? 0 : Math.max(2300, last);
+    after(cueTimers, end, () => {
+      if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+      handle(game.perform("reveal-done"));
     });
   });
 }
@@ -602,9 +604,7 @@ function armMapCue() {
   clearTimers(cueTimers);
   cancelAnimationFrame(mapGlide);
   cueToken = token;
-  if (cue.type === "zone") armZoneGlide();
-  else if (cue.type === "reveal") armReveal();
-  else if (cue.type === "stars") armStarCue();
+  if (cue.type === "reveal") armReveal();
 }
 
 function armFloorplan() {
@@ -630,12 +630,13 @@ function armZoneChime() {
   const key = String(modal.at);
   if (key === chimeKey) return;
   chimeKey = key;
-  const count = Math.max(0, Math.min(3, Number(modal.stars) || 0));
-  const delays = [560, 1180, 1800];
-  for (let i = 0; i < count; i += 1) {
+  const stars = Math.max(0, Math.min(3, Number(modal.stars) || 0));
+  const from = Math.max(0, Math.min(stars, Number(modal.from) || 0));
+  const extra = stars - from;
+  for (let i = 0; i < extra; i += 1) {
     setTimeout(() => {
       if (game.state.modal && game.state.modal.type === "zone-card" && String(game.state.modal.at) === key) audio.play("reveal");
-    }, reducedMotion() ? 0 : delays[i]);
+    }, reducedMotion() ? 0 : 500 + i * 600);
   }
 }
 

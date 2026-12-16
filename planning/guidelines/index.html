@@ -81,7 +81,7 @@
       <h3>The Map</h3>
       <ul>
         <li>The town is one continuous painted space. The player drags it, and one phone screen is not the whole map.</li>
-        <li>Pinch to zoom is part of the map plan. Build it when asked.</li>
+        <li>The map opens zoomed to the hammer-visible level, centred on the Zone 1 hammer. Pinch out goes back to the full cover scale, and pinch in goes to the closest view.</li>
         <li>Only three overlays stay fixed while the map moves: the menu button at the bottom centre, the level bar and level symbol at the top left, and the settings cog at the top right.</li>
         <li>Match the game's existing town map exactly: an overhead storybook view, soft pastel houses, tiled roofs, neat gardens, pale roads and round trees.</li>
         <li>Paint places first. Choose later which buildings get a hammer and become zones.</li>
@@ -90,7 +90,7 @@
       </ul>
       <h3>Regions</h3>
       <ul>
-        <li>The game starts with the whole map in fog, apart from the small area around Zone 1. Zone 1 is the tutorial.</li>
+        <li>The base map has no fog painted in. A permanent soft pale edge-fog layer covers the outer edges, and each locked region has its own soft pale fog layer that lifts when that region unlocks. Region 1, around Zone 1, starts clear. Zone 1 is the tutorial.</li>
         <li>Finishing Zone 1 reveals a region. That clearing is bigger than the Zone 1 area, but not huge.</li>
         <li>A region holds several zones. They all unlock together, and the player can do them in any order.</li>
         <li>A region is about the size of the earlier small map, or a little bigger, roughly a couple of phone screens across and down.</li>
@@ -103,10 +103,10 @@
       <h3>Edges</h3>
       <ul>
         <li>Treat all four edges the same way.</li>
-        <li>There is no green band. A narrow line of the established game fog runs around every outer edge and hides the cut.</li>
-        <li>The fog is a separate overlay on the edge of the map, not the edge of the phone screen. It can be lifted or moved later.</li>
+        <li>There is no green band. A permanent soft pale edge-fog layer runs around every outer edge and hides the cut. It stays until that side of the map is expanded.</li>
+        <li>The edge fog is a separate overlay on the map, drawn over the base and the region layers, not on the edge of the phone screen.</li>
         <li>A road, river or path that could continue later runs straight to the edge. Do not end it as a cul-de-sac or a blunt stop at the boundary.</li>
-        <li>If that side is never expanded, the narrow fog hides the cut, so players do not see a dead end.</li>
+        <li>If that side is never expanded, the edge fog hides the cut, so players do not see a dead end.</li>
         <li>Anything else on the boundary, such as trees, fences or buildings, must be something a later section can continue or sit beside naturally.</li>
         <li>Every edge is either already joined to another section, or ready for a later section to join it.</li>
       </ul>
@@ -120,7 +120,7 @@
         <li>Join where a road or river already reaches the edge, and continue it at the same position, width and colour.</li>
         <li>Start the new painting from a strip of the existing edge pixels, and blend only a short way into the new section.</li>
         <li>Prefer adding on the right or the bottom, so the current map stays where it is and existing positions do not move.</li>
-        <li>Once the new section is open, the fog lifts from the joined side, and the same narrow fog goes around the new outer edges.</li>
+        <li>Once the new section is open, the edge fog lifts from the joined side, and the same soft pale edge fog goes around the new outer edges.</li>
         <li>Check the join close up and at phone size before it is finished.</li>
       </ul>
       <h3>All Currently Available Regions Are Complete</h3>

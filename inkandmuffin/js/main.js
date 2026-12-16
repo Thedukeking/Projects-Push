@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, paintTownFog, render, setStripPage } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, render, setStripPage, townLayerSrcs } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -483,7 +483,7 @@ function show() {
   step("drawHammerTip", drawHammerTip);
   step("armPhoto", armPhoto);
   step("wireMap", wireMap);
-  step("townFog", paintTownFogNow);
+  step("townLayers", armTownLayers);
   step("paintHeld", paintHeld);
   step("live", () => {
     const latest = toasts[toasts.length - 1];
@@ -907,19 +907,45 @@ function endMapPointers() {
   window.removeEventListener("pointercancel", mapUp, true);
 }
 
-// The fog band is painted from the loaded master, so the file's own pixels stay the ones on screen.
-function paintTownFogNow() {
+// Keep the base and the fog overlays hidden together until each one has decoded, so the map never flashes clear.
+function armTownLayers() {
   if (game.state.screen !== "town") return;
-  const img = stage.querySelector(".tm-layer");
-  const canvas = stage.querySelector(".tm-fog");
-  if (!img || !canvas || canvas.dataset.ready === "1") return;
-  const draw = () => {
-    if (!img.isConnected || canvas.dataset.ready === "1") return;
-    paintTownFog(img, canvas);
-    canvas.dataset.ready = "1";
+  const space = stage.querySelector(".tm-space");
+  if (!space) return;
+  const imgs = [...space.querySelectorAll(".tm-layer, .tm-fog")];
+  const mark = () => {
+    if (space.isConnected) space.dataset.ready = "1";
   };
-  if (img.complete && img.naturalWidth) draw();
-  else img.addEventListener("load", draw, { once: true });
+  const pending = imgs.filter((img) => !(img.complete && img.naturalWidth > 0));
+  if (!pending.length) {
+    mark();
+    return;
+  }
+  let left = pending.length;
+  const done = () => {
+    left -= 1;
+    if (left <= 0) mark();
+  };
+  for (const img of pending) {
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+  }
+}
+
+function warmTownMap() {
+  for (const src of townLayerSrcs()) {
+    const image = new Image();
+    image.src = src;
+    if (image.decode) image.decode().catch(() => {});
+  }
+}
+
+// Just past the hammer fade-in, so the disc is fully visible, still short of the closest pinch.
+function openingMapScale(limits) {
+  const span = limits.max - limits.min;
+  if (!(span > 1e-4)) return limits.max;
+  const full = limits.min + span * DISC_FADE_FULL;
+  return Math.min(limits.max, full + span * 0.01);
 }
 
 function wireMap() {
@@ -937,9 +963,9 @@ function wireMap() {
   const box = mapBox();
   if (!box) return;
   if (!mapPan) {
-    // Cover the stage, aimed at this zone. Edges that would leave a gap are pulled back in.
+    // Hammer-visible zoom, aimed at this zone. Edges that would leave a gap are pulled back in.
     const zone = TOWN_DISCS.find((row) => row.zone === (game.state.zone || 1)) || TOWN_DISCS[0];
-    const s = box.limits.min;
+    const s = openingMapScale(box.limits);
     placeMap(box, box.vw / 2 - zone.x * TOWN_MAP.w * s, box.vh / 2 - zone.y * TOWN_MAP.h * s, s);
   } else {
     placeMap(box, mapPan.x, mapPan.y, mapScale || box.s);
@@ -1752,6 +1778,7 @@ if ("serviceWorker" in navigator) {
 }
 
 fit();
+warmTownMap();
 show();
 warmArt();
 warmRoom();

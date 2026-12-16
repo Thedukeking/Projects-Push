@@ -1022,9 +1022,9 @@ function house(state) {
 }
 
 // The town map. The painting is the agreed 940×907 master and is never resampled.
-// pad: the same edge fog continued outward, in source pixels, on every side. The level bar,
-// settings gear and Menu button sit in that band. close: source pixels of the painting across
-// the stage at the nearest pinch. 187 of 940 stays the agreed phone framing.
+// pad: empty canvas around the art, covered by the edge-fog overlays, not by stretched pixels.
+// The level bar, settings gear and Menu button sit over that band. close: source pixels of the
+// painting across the stage at the nearest pinch. 187 of 940 stays the agreed phone framing.
 const TOWN_ART_W = 940;
 const TOWN_ART_H = 907;
 const TOWN_FOG_PAD = 168;
@@ -1038,6 +1038,41 @@ export const TOWN_MAP = {
   close: 187,
 };
 
+// Region 1 (Zone 1, the blue-roofed starting house) is always open and has no fog layer.
+// A later region lifts when unlockedBy is set to the marker that opened it.
+export const TOWN_REGIONS = {
+  2: { unlockedBy: null },
+  3: { unlockedBy: null },
+  4: { unlockedBy: null },
+  5: { unlockedBy: null },
+  6: { unlockedBy: null },
+};
+
+export function isRegionUnlocked(n) {
+  const id = Number(n);
+  if (id === 1) return true;
+  const region = TOWN_REGIONS[id];
+  return !!(region && region.unlockedBy != null);
+}
+
+// Permanent edge fog. Drop a side from this list when that side of the map is expanded.
+// map/town_fog_edge.webp is the combined reference and is never drawn with these.
+export const TOWN_FOG_EDGES = ["top", "right", "bottom", "left"];
+
+function fogOverlay(src, kind) {
+  return `<img class="tm-fog ${kind}" src="${src}" alt="" width="${TOWN_MAP.w}" height="${TOWN_MAP.h}" draggable="false">`;
+}
+
+// Base art plus every overlay the current unlocks will draw, so they can be decoded together.
+export function townLayerSrcs() {
+  const regions = Object.keys(TOWN_REGIONS)
+    .map(Number)
+    .filter((n) => !isRegionUnlocked(n))
+    .map((n) => `map/town_fog_region_${n}.webp`);
+  const edges = TOWN_FOG_EDGES.map((side) => `map/town_fog_edge_${side}.webp`);
+  return [TOWN_MAP.art, ...regions, ...edges];
+}
+
 // A point on the painting, as fractions of the full map (painting plus the fog pad),
 // so a hammer stays on its house while the map pans and zooms.
 function onPainting(artX, artY) {
@@ -1049,97 +1084,10 @@ function onPainting(artX, artY) {
 
 // Zone 1 is the small blue-roofed house along the bottom, just right of centre.
 // 347, 804.5 is the centre of that roof on the 940×907 painting.
-export const TOWN_DISCS = [{ zone: 1, ...onPainting(347, 804.5) }];
-
-// Continue the painting's own edge fog into the pad. The painting pixels are copied
-// 1:1 into the middle and never rewritten; only the band outside them is filled.
-export function paintTownFog(img, canvas) {
-  const pad = TOWN_MAP.pad;
-  const artW = img.naturalWidth;
-  const artH = img.naturalHeight;
-  if (artW !== TOWN_MAP.artW || artH !== TOWN_MAP.artH) return;
-  const W = artW + pad * 2;
-  const H = artH + pad * 2;
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, pad, pad);
-  const image = ctx.getImageData(0, 0, W, H);
-  const d = image.data;
-  const at = (x, y) => (y * W + x) * 4;
-  const sample = (x, y) => {
-    const i = at(x, y);
-    return [d[i], d[i + 1], d[i + 2]];
-  };
-  const blurLine = (n, read) => {
-    const radius = 8;
-    const raw = [];
-    for (let i = 0; i < n; i += 1) raw.push(read(i));
-    const out = [];
-    for (let i = 0; i < n; i += 1) {
-      const a = Math.max(0, i - radius);
-      const b = Math.min(n, i + radius + 1);
-      let r = 0;
-      let g = 0;
-      let bch = 0;
-      for (let k = a; k < b; k += 1) {
-        r += raw[k][0];
-        g += raw[k][1];
-        bch += raw[k][2];
-      }
-      const c = b - a;
-      out.push([r / c, g / c, bch / c]);
-    }
-    return out;
-  };
-  const top = blurLine(artW, (x) => sample(pad + x, pad));
-  const bot = blurLine(artW, (x) => sample(pad + x, pad + artH - 1));
-  const lef = blurLine(artH, (y) => sample(pad, pad + y));
-  const rig = blurLine(artH, (y) => sample(pad + artW - 1, pad + y));
-  const feather = 24;
-  const paint = (x, y) => {
-    const ax = x < pad ? 0 : (x >= pad + artW ? artW - 1 : x - pad);
-    const ay = y < pad ? 0 : (y >= pad + artH ? artH - 1 : y - pad);
-    const dx = x < pad ? pad - x : (x >= pad + artW ? x - (pad + artW - 1) : 0);
-    const dy = y < pad ? pad - y : (y >= pad + artH ? y - (pad + artH - 1) : 0);
-    const dist = Math.max(dx, dy);
-    const edge = sample(pad + ax, pad + ay);
-    let smooth;
-    if (dy > 0 && dx === 0) smooth = y < pad ? top[ax] : bot[ax];
-    else if (dx > 0 && dy === 0) smooth = x < pad ? lef[ay] : rig[ay];
-    else {
-      const sx = y < pad ? top[ax] : bot[ax];
-      const sy = x < pad ? lef[ay] : rig[ay];
-      const tx = dx + dy === 0 ? 0 : dx / (dx + dy);
-      smooth = [
-        sy[0] * tx + sx[0] * (1 - tx),
-        sy[1] * tx + sx[1] * (1 - tx),
-        sy[2] * tx + sx[2] * (1 - tx),
-      ];
-    }
-    const t = dist <= 1 ? 0 : Math.min(1, (dist - 1) / feather);
-    const i = at(x, y);
-    d[i] = Math.round(edge[0] + (smooth[0] - edge[0]) * t);
-    d[i + 1] = Math.round(edge[1] + (smooth[1] - edge[1]) * t);
-    d[i + 2] = Math.round(edge[2] + (smooth[2] - edge[2]) * t);
-    d[i + 3] = 255;
-  };
-  for (let y = 0; y < pad; y += 1) {
-    for (let x = 0; x < W; x += 1) paint(x, y);
-  }
-  for (let y = pad + artH; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) paint(x, y);
-  }
-  for (let y = pad; y < pad + artH; y += 1) {
-    for (let x = 0; x < pad; x += 1) paint(x, y);
-    for (let x = pad + artW; x < W; x += 1) paint(x, y);
-  }
-  ctx.putImageData(image, 0, 0);
-}
+export const TOWN_DISCS = [{ zone: 1, region: 1, ...onPainting(347, 804.5) }];
 
 function town(state) {
-  const discs = TOWN_DISCS.map((at) => {
+  const discs = TOWN_DISCS.filter((at) => isRegionUnlocked(at.region || 1)).map((at) => {
     const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
     // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
     // The property name stays in the accessible name only. It is not drawn under the hammer.
@@ -1148,15 +1096,22 @@ function town(state) {
     const spot = `left:${(at.x * 100).toFixed(4)}%;top:${(at.y * 100).toFixed(4)}%`;
     return `<button class="tm-disc${done ? " done" : " work"}" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}${done ? " Finished" : ""}" style="${spot}">${mark}</button>`;
   }).join("");
+  const regions = Object.keys(TOWN_REGIONS)
+    .map(Number)
+    .filter((n) => !isRegionUnlocked(n))
+    .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, "tm-region"))
+    .join("");
+  const edges = TOWN_FOG_EDGES.map((side) => fogOverlay(`map/town_fog_edge_${side}.webp`, "tm-edge")).join("");
   const left = (TOWN_MAP.pad / TOWN_MAP.w * 100).toFixed(4);
   const top = (TOWN_MAP.pad / TOWN_MAP.h * 100).toFixed(4);
   const width = (TOWN_MAP.artW / TOWN_MAP.w * 100).toFixed(4);
   const height = (TOWN_MAP.artH / TOWN_MAP.h * 100).toFixed(4);
   return `<div class="screen town-map">
-    <div class="tm-view"><div class="tm-space" style="width:${TOWN_MAP.w}px;height:${TOWN_MAP.h}px">
-      <canvas class="tm-fog" width="${TOWN_MAP.w}" height="${TOWN_MAP.h}" aria-hidden="true"></canvas>
+    <div class="tm-view"><div class="tm-space" data-ready="0" style="width:${TOWN_MAP.w}px;height:${TOWN_MAP.h}px">
       <img class="tm-layer" src="${TOWN_MAP.art}" alt="" width="${TOWN_MAP.artW}" height="${TOWN_MAP.artH}" draggable="false" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">
+      ${regions}
       ${discs}
+      ${edges}
     </div></div>
     <div class="tm-top">${topBar("", "", levelPill(state))}</div>
     <footer class="dock roomdock fp-dock tm-dock"><div class="dock-row three">${dockBox(Assets.iconHome, "Menu", 'data-act="go:home"')}</div></footer>

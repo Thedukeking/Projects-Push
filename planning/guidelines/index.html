@@ -56,11 +56,11 @@
       <h3>Room Archetypes</h3>
       <p>Living Room, Kitchen, Office, Conservatory, Bedroom and Outdoor.</p>
       <h3>Level Completion</h3>
-      <p>A level finishes only when every piece buildable with the item pool so far is built. Only callbacks (pieces needing an item from a later level or zone) may remain. The tutorial room has no callbacks.</p>
+      <p>A level finishes only when every piece buildable with the item pool so far is built. Only callbacks (pieces needing a chain not yet unlocked) may remain. A callback whose chain is already unlocked is a normal required piece. The tutorial room has no callbacks.</p>
       <h3>Zone Completion</h3>
-      <p>When every level in a zone is finished, the next zone unlocks. Callbacks are optional and never required.</p>
+      <p>A zone is finished when every level is finished. Zones in a region are open together. The next region unlocks when every zone in the current region has a star rating.</p>
       <h3>100% Hook Zones</h3>
-      <p>Now and then a zone needs every buildable piece built, 100% of them. Callbacks stay optional and are never required to unlock the next zone. It can sit on the main tree or an offshoot, decided case by case.</p>
+      <p>Now and then a zone needs every buildable piece built, 100% of them. Callbacks stay optional and are never required to finish the zone. It can sit on the main tree or an offshoot, decided case by case.</p>
       <h3>Start Pieces</h3>
       <p>A level starts with at least 1 open piece. 2 to 3 is the sweet spot. There is no cap.</p>
       <h3>Branching</h3>
@@ -70,13 +70,13 @@
       <h2>Stars And Map Guidelines</h2>
       <h3>Stars</h3>
       <ul>
-        <li>1 star: the room finishes, every buildable piece built.</li>
-        <li>2 stars: finishing callbacks raises the zone's star rating.</li>
-        <li>3 stars: the player re-enters and finishes the level.</li>
+        <li>Stars show only once the zone's build is finished (every non-callback piece built).</li>
+        <li>1 star: build finished.</li>
+        <li>2 stars: at least half the zone's callbacks done (rounded down).</li>
+        <li>3 stars: every piece built.</li>
+        <li>Callbacks unlocked early still count as callbacks.</li>
       </ul>
       <p>XP from stars is cumulative.</p>
-      <h3>Map Flow</h3>
-      <p>Stars, then fog, then hammers, then open.</p>
       <h3>Maps And Map Sections</h3>
       <h3>The Map</h3>
       <ul>
@@ -91,10 +91,14 @@
       <h3>Regions</h3>
       <ul>
         <li>The base map has no fog painted in. A permanent soft pale edge-fog layer covers the outer edges, and each locked region has its own soft pale fog layer that lifts when that region unlocks. Region 1, around Zone 1, starts clear. Zone 1 is the tutorial.</li>
-        <li>Finishing Zone 1 reveals a region. That clearing is bigger than the Zone 1 area, but not huge.</li>
+        <li>Zone 1 earning its first star reveals Region 2. That clearing is bigger than the Zone 1 area, but not huge.</li>
         <li>A region holds several zones. They all unlock together, and the player can do them in any order.</li>
         <li>A region is about the size of the earlier small map, or a little bigger, roughly a couple of phone screens across and down.</li>
         <li>Callbacks stay inside one region. The callback popup names the zone, for example "Needs Books, Unlocks in Bookshop".</li>
+        <li>A callback draws only on chains from its own region or carried from earlier regions.</li>
+        <li>A chain opens when the player reaches the level that brings it, in whichever zone that is.</li>
+        <li>A generator does not retire while a callback in its region still needs its chain.</li>
+        <li>About five active generators across all open zones.</li>
         <li>A zone finishes as it does now. A region is complete when every zone in it has a star rating.</li>
         <li>Completing a region reveals the next region and unlocks its zones.</li>
         <li>Region shapes are the fog reveal. They are not lines painted into the art.</li>
@@ -215,14 +219,14 @@
       <p>Retired chains can return in later zones.</p>
       <h3>Long-Term Scaling</h3>
       <p>Something new every level. A zone brings one new generator normally, two at most.</p>
-      <p>About five active generators at most at once. When a new one arrives, an old one retires, is sold or becomes an order.</p>
+      <p>About five active generators at most at once across a region's open zones. When a new one arrives, an old one retires, is sold or becomes an order.</p>
       <p>Each zone brings themed generators that mostly retire at the end of the zone. A small core (Timber, Yarn, Paint) carries through every zone.</p>
       <p>Cheaper novelty between generators: a new side chain, a new find, an extra top tier, a new openable, a new paint colour, or a chain returning from an earlier zone.</p>
       <h3>New Chains Per Zone</h3>
       <p>The first zone can be the busiest. It brings in the starter chains plus its new generators.</p>
       <p>A new generator brings a main chain and an optional side chain. Some zones may bring in none if that works better. Add a second only if the zone's theme truly needs it, such as a bookshop needing Books.</p>
       <p>No more than one new generator per level, so players learn one new thing at a time.</p>
-      <p>At least half of what a zone needs should come from chains the player already has.</p>
+      <p>At least half of what a zone needs should come from core chains and chains carried from earlier regions.</p>
       <p>When a chain stops being needed, a harder order can consume its generator so the board does not fill with generators. Every generator takes a tile and every chain adds a colour, so a steady trickle keeps things fresh without crowding the board.</p>
       <h3>Use Every Chain</h3>
       <p>A room that introduces a new chain should use it in a few of its pieces, for a good spread across the zone (not every build uses every chain). Every chain, main and side, should turn up regularly across a zone, rather than defaulting to wood and fabric. Recipe logic still matters, but within reason. A piece can include contents, decoration, or finishes from other chains, such as plates in a cupboard.</p>
@@ -235,6 +239,8 @@
     <section>
       <h2>Orders Guidelines</h2>
       <p>The guidelines for choosing what an item requires are for planning orders, not for how orders work in the game.</p>
+      <h3>Board Orders</h3>
+      <p>The board loads orders from the zone it was opened from. The room you entered through fills the slots first, then buildable callbacks from the zone's other rooms. After a build, the game goes to that piece's room for the photo.</p>
       <h3>Relevance</h3>
       <p>What an order asks for should always relate to the item being made. A sofa would need wood and fabric items, not an engine.</p>
       <h3>Tiers And Difficulty</h3>
@@ -264,7 +270,7 @@
       <h3>XP</h3>
       <p>XP is given per order. Level XP scaling is the bot's maths.</p>
       <h3>The Curve</h3>
-      <p>Each level is a little harder than the last. The first level of a new zone eases off slightly, then climbs again, so a new zone feels like a fresh start.</p>
+      <p>Harder with each level inside a zone. Each zone's first level eases off, whichever zone in the region is played.</p>
       <h3>The Mix In Each Level</h3>
       <p>Most pieces are standard, around the level's typical cost. Include a couple of quick wins at half that or less, and one showpiece at around three to four times the typical cost. No piece should go beyond that.</p>
       <h3>Energy And Sessions</h3>

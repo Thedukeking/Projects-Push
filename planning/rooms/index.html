@@ -136,7 +136,7 @@
     <div id="levels">
       <svg class="links" id="links" aria-hidden="true"></svg>
     </div>
-    <p class="key">The count on each banner opens the next level, whichever pieces they are. Every unlocked build is offered as an order, in unlock order, in a side-scrolling list. Unlock trees follow the design, with no limit on builds; a chain of four or more is fine. Players can go back to earlier levels at any time. Gold dashed pieces need a material from a later level or Zone, shown by the dotted line labelled with that material. Players see Zone 1 as Our First Home, including on the floorplan banner; mechanics keep Zone 1.</p>
+    <p class="key">The count on each banner opens the next level, whichever pieces they are. Every unlocked build is offered as an order, in unlock order, in a side-scrolling list. Unlock trees follow the design, with no limit on builds; a chain of four or more is fine. Players can go back to earlier levels at any time. Gold dashed pieces need a chain not yet unlocked, shown by the dotted line labelled with that material. Players see Zone 1 as Our First Home, including on the floorplan banner; mechanics keep Zone 1.</p>
   </div>
   <script src="/planning/plan-data.js"></script>
   <script type="module">
@@ -144,13 +144,26 @@
     const chains = Object.fromEntries(plan.chains.map((chain) => [chain.id, chain]));
     const root = document.getElementById("levels");
 
-    function keyOf(area, level) { return area * 100 + level; }
     function levelTitle(level) {
       return level.name ? "Zone " + level.area + " - Level " + level.level + ": " + level.name : "Zone " + level.area;
     }
+    function regionOf(area) {
+      const zone = (plan.zones || []).find((item) => item.area === area);
+      if (zone && zone.region != null) return zone.region;
+      const found = plan.levels.find((item) => item.area === area && item.region != null);
+      return found ? found.region : null;
+    }
+    function chainReady(chain, level) {
+      if (!chain || !chain.unlock || chain.unlock.region == null) return false;
+      const here = regionOf(level.area);
+      if (here == null) return false;
+      if (chain.unlock.region < here) return true;
+      if (chain.unlock.region > here) return false;
+      if (chain.unlock.area !== level.area) return false;
+      return chain.unlock.level <= level.level;
+    }
     function laterThan(chain, level) {
-      if (!chain.unlock) return false;
-      return keyOf(chain.unlock.area, chain.unlock.level) > keyOf(level.area, level.level);
+      return chain && chain.unlock ? !chainReady(chain, level) : false;
     }
     function needText(need) {
       const chain = chains[need.chainId];
@@ -217,10 +230,16 @@
       const next = plan.levels[index + 1];
       if (!next) return;
       const built = "Every buildable piece built (" + level.threshold + " of " + level.pieces.length + "): ";
-      const banner = next.area !== level.area
-        ? built + "Zone " + level.area + " complete: Zone " + next.area + " opens"
-        : built + "Zone " + next.area + " - Level " + next.level + " opens";
-      root.appendChild(el("p", "banner", banner));
+      let tail;
+      if (next.area === level.area) {
+        tail = "Zone " + next.area + " - Level " + next.level + " opens";
+      } else if (regionOf(next.area) != null && regionOf(next.area) === regionOf(level.area)) {
+        tail = "Zone " + level.area + " finished";
+      } else {
+        const region = regionOf(level.area);
+        tail = "Every zone in Region " + region + " has a star rating: Region " + (region + 1) + " opens";
+      }
+      root.appendChild(el("p", "banner", built + tail));
     });
 
     let mermaid;

@@ -1888,8 +1888,8 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .zone-stars.card-stars .star-slot > img { height: 36px; }
 .zone-stars .pending-fill { opacity: 0; }
 .zone-stars.card-stars.go .pending-fill {
-  animation: star-bounce 0.55s cubic-bezier(.2, .85, .2, 1) forwards;
-  animation-delay: calc(500ms + var(--i, 0) * 600ms + var(--d, 0ms));
+  animation: star-bounce var(--t-starPop) cubic-bezier(.2, .85, .2, 1) forwards;
+  animation-delay: calc(var(--t-starLead) + var(--i, 0) * var(--t-starStep) + var(--d, 0ms));
 }
 .zone-stars.map.go .pending-fill {
   animation: star-pop 0.48s cubic-bezier(.2, .9, .2, 1) forwards;
@@ -1900,7 +1900,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   background: #fff; opacity: 0; pointer-events: none; z-index: 8;
   box-shadow: -18px 12px 0 0 #ffe08a, 4px 16px 0 0 #fff6c8, -6px -2px 0 1px #fff;
 }
-.zone-stars.card-stars.go .twinkle { animation: spark-pop 0.7s ease-out forwards; animation-delay: calc(560ms + var(--i, 0) * 600ms + var(--d, 0ms)); }
+.zone-stars.card-stars.go .twinkle { animation: spark-pop var(--t-spark) ease-out forwards; animation-delay: calc(var(--t-starLead) + var(--t-starSpark) + var(--i, 0) * var(--t-starStep) + var(--d, 0ms)); }
 .zone-stars.map.go .twinkle { animation: spark-pop 0.7s ease-out forwards; animation-delay: calc(var(--i, 0) * 520ms); }
 @keyframes star-pop {
   0% { opacity: 0; transform: scale(0.35) rotate(-14deg); }
@@ -1928,14 +1928,14 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   margin: 4px 0 8px; font-family: "Lilita One", sans-serif; font-size: 22px;
 }
 .reward-line img { width: 28px; height: 28px; }
-.fp-fog.lifting { z-index: 3; animation: fog-lift 0.95s ease forwards; animation-delay: var(--d, 0ms); }
+.fp-fog.lifting { z-index: 3; animation: fog-lift var(--t-fogLift) ease-in-out forwards; animation-delay: var(--d, 0ms); }
 @keyframes fog-lift { from { opacity: 1; } to { opacity: 0; } }
 .fp-ring {
   position: absolute; left: var(--x0); top: var(--y0); width: 11.2821%; aspect-ratio: 1; border-radius: 50%;
   transform: translate(-50%, -50%); pointer-events: none; z-index: 5;
   box-shadow: 0 0 0 2.5px #fffaf3, 0 0 0 5.5px #f2c14d, 0 0 12px 5px rgba(242, 193, 77, 0.75);
-  animation: ring-move 0.62s ease-in-out both;
-  animation-delay: calc(420ms + var(--d, 0ms));
+  animation: ring-move var(--t-ringMove) ease-in-out both;
+  animation-delay: calc(var(--t-fogLift) + var(--t-hammerPause) + var(--t-hammerDrop) + var(--d, 0ms));
 }
 @keyframes ring-move { from { left: var(--x0); top: var(--y0); } to { left: var(--x1); top: var(--y1); } }
 @keyframes hammer-drop {
@@ -1954,19 +1954,26 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-6%) scale(1.07); }
 }
-.fp-disc.drop-in { z-index: 6; pointer-events: none; animation: hammer-drop 0.66s cubic-bezier(.2, .85, .25, 1) 0.46s both; }
+.fp-disc.drop-in {
+  z-index: 6; pointer-events: none;
+  animation: hammer-drop var(--t-hammerDrop) cubic-bezier(.2, .85, .25, 1) both;
+  animation-delay: calc(var(--t-fogLift) + var(--t-hammerPause) + var(--d, 0ms));
+}
 .fp-disc.drop-in .work-disc { animation: none; }
-.fp-disc.fresh .work-disc { animation: hammer-pulse 1.15s ease-in-out infinite; }
-.fp-disc.drop-in .hammer-spark { animation: spark-pop 0.7s ease-out 1.02s both; }
-.tm-disc.drop-in .hammer-spark { animation: spark-pop 0.7s ease-out 0.42s both; }
-.tm-disc.drop-in .work-disc { animation: hammer-bounce 0.62s cubic-bezier(.2, .8, .25, 1) both; }
-.tm-disc.hold-out { opacity: 0 !important; pointer-events: none !important; }
+.fp-disc.fresh .work-disc { animation: hammer-pulse var(--t-pulse) ease-in-out infinite; }
+.fp-disc.drop-in .hammer-spark {
+  animation: spark-pop var(--t-spark) ease-out both;
+  animation-delay: calc(var(--t-fogLift) + var(--t-hammerPause) + var(--t-hammerDrop) * 0.55 + var(--d, 0ms));
+}
+.tm-disc.drop-in .hammer-spark { animation: spark-pop var(--t-spark) ease-out calc(var(--t-hammerBounce) * 0.45) both; }
+.tm-disc.drop-in .work-disc { animation: hammer-bounce var(--t-hammerBounce) cubic-bezier(.2, .8, .25, 1) both; }
+.tm-disc.hold-out, .fp-disc.hold-out { opacity: 0 !important; pointer-events: none !important; }
 @keyframes spark-pop {
   0% { opacity: 0; transform: scale(0.4); }
   35% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.35); }
 }
-.tm-region.clearing { animation: fog-out 1.5s ease forwards; }
+.tm-region.clearing { animation: fog-out var(--t-fogFade) ease-in-out forwards; }
 @keyframes fog-out { to { opacity: 0; } }
 .area-banner {
   position: absolute; left: 0; top: 0; transform: translateX(-50%); z-index: 5; pointer-events: none;
@@ -1974,7 +1981,7 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   font-family: "Lilita One", sans-serif; font-size: 18px; color: #2b2118;
   box-shadow: 0 6px 0 rgba(43, 33, 24, 0.18); opacity: 0; white-space: nowrap;
 }
-.area-banner.show { animation: banner-life 2.2s ease both; }
+.area-banner.show { animation: banner-life var(--t-banner) ease both; }
 @keyframes banner-life {
   0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
   14% { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -2009,21 +2016,23 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   box-shadow: inset 0 0 0 1px rgba(255, 246, 222, 0.55), inset 0 -2px 4px rgba(140, 92, 44, 0.12);
   filter: drop-shadow(0 3px 2px rgba(50, 30, 10, 0.35));
 }
-.fp-dock .dockbox.map-glow {
-  animation: map-glow 1.35s ease-in-out infinite;
+.page-veil {
+  position: absolute; inset: 0; z-index: 80; pointer-events: auto; background: #f6ead2;
 }
-@keyframes map-glow {
-  0%, 100% { box-shadow: 0 0 0 2px #fffaf3, 0 0 0 5px #f2c14d, 0 0 12px 3px rgba(242, 193, 77, 0.55); }
-  50% { box-shadow: 0 0 0 3px #fffaf3, 0 0 0 8px #f2c14d, 0 0 22px 8px rgba(242, 193, 77, 0.95); }
-}
+.page-veil.out { opacity: 0; animation: veil-in var(--t-fadeOut) ease forwards; animation-delay: var(--d, 0ms); }
+.page-veil.in { opacity: 1; animation: veil-out var(--t-fadeIn) ease forwards; animation-delay: var(--d, 0ms); }
+@keyframes veil-in { to { opacity: 1; } }
+@keyframes veil-out { to { opacity: 0; } }
+.scrim.card-in { animation: scrim-in var(--t-cardIn) ease both; animation-delay: var(--card-d, 0ms); }
+.scrim.card-in .zone-card { animation: card-in var(--t-cardIn) ease both; animation-delay: var(--card-d, 0ms); transform-origin: 50% 50%; }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .zone-stars.card-stars.go .pending-fill { animation: none; opacity: 1; transform: none; }
   .zone-stars.card-stars.go .twinkle { animation: none; display: none; }
-  .fp-dock .dockbox.map-glow {
-    animation: none;
-    box-shadow: 0 0 0 3px #fffaf3, 0 0 0 6px #f2c14d, 0 0 14px 4px rgba(242, 193, 77, 0.75);
-  }
   .area-banner.show { animation: none; opacity: 1; transform: translateX(-50%); }
+  .page-veil { animation: none; opacity: 0; pointer-events: none; }
+  .scrim.card-in, .scrim.card-in .zone-card { animation: none; opacity: 1; transform: none; }
 }
 
 /* Order pop-up from the top carousel: the item pictures are fitted icons with no size of their own, so give them one. */

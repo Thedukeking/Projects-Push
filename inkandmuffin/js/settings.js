@@ -390,6 +390,33 @@ export const SETTINGS = {
   // 120 paws is one and a half times the room-clear paw gift (80), and well under the four room gifts together.
   zoneReward: { paws: 120 },
 
+  // Every finish-sequence timing, in milliseconds. The room hold, the page fade,
+  // the floorplan drop and the map glide all read this and nothing else.
+  transitions: {
+    roomHold: 500,
+    fadeOut: 380,
+    fadeIn: 380,
+    settle: 700,
+    fogLift: 1200,
+    hammerPause: 300,
+    hammerDrop: 660,
+    hammerBounce: 620,
+    spark: 700,
+    ringMove: 620,
+    pulse: 1150,
+    glide: 1400,
+    cardPause: 400,
+    cardIn: 420,
+    revealPause: 500,
+    fogFade: 1200,
+    hammerStagger: 280,
+    banner: 2200,
+    starLead: 500,
+    starStep: 600,
+    starPop: 550,
+    starSpark: 60,
+  },
+
   chains: {
     // Chains follow planning/plan-data.js. art holds the icon file per tier; null means no art yet, so that tier is held back.
     // A main chain's tiers from gen upward are its generators: merging up the tier below makes one.

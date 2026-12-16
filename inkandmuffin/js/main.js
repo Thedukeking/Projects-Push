@@ -2,9 +2,17 @@ import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
 import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openTownVisit, openingFocus, regionMapPoint, render, revealBannerAnchor, revealStartPoint, setStripPage, settleMapCue, townLayerSrcs, zoneMapPoint } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
-import { createGame, jarIndex } from "./state.js";
+import { createGame, inputLocked, jarIndex } from "./state.js";
 
 applyAssetVars();
+applyTransitionVars();
+
+function applyTransitionVars() {
+  const root = document.documentElement;
+  for (const [key, value] of Object.entries(SETTINGS.transitions)) {
+    if (typeof value === "number") root.style.setProperty(`--t-${key}`, `${value}ms`);
+  }
+}
 const layout = await fetch(new URL("../layout.json", import.meta.url)).then((res) => res.json());
 // The old floorplan positions (map/rooms.json) are archived; the floorplan page has its own disc positions.
 const mapRooms = null;
@@ -461,6 +469,9 @@ let arrivalToken = "";
 let arrivalTimers = [];
 let chimeKey = "";
 let bootedTown = false;
+let scriptedGlide = false;
+let paceKey = "";
+let paceTimer = 0;
 
 function clearTimers(list) {
   for (const id of list) clearTimeout(id);
@@ -475,8 +486,12 @@ function after(list, ms, fn) {
 
 function glideMapTo(fx, fy, ms, done) {
   const box = mapBox();
-  if (!box || !(mapScale > 0)) {
+  const finish = () => {
+    scriptedGlide = false;
     if (done) done();
+  };
+  if (!box || !(mapScale > 0)) {
+    finish();
     return;
   }
   const s = mapScale;
@@ -490,18 +505,23 @@ function glideMapTo(fx, fy, ms, done) {
   placeMap(box, x0, y0, s);
   if (reducedMotion() || Math.hypot(destX - x0, destY - y0) < 2) {
     placeMap(box, destX, destY, s);
-    if (done) done();
+    finish();
     return;
   }
+  scriptedGlide = true;
   const t0 = performance.now();
   const step = (now) => {
     const live = mapBox();
-    if (!live || game.state.screen !== "town") return;
+    if (!live || game.state.screen !== "town") {
+      scriptedGlide = false;
+      return;
+    }
     const t = Math.min(1, (now - t0) / Math.max(1, ms));
-    const e = t * t * (3 - 2 * t);
+    // Gentler than the old smoothstep: slow to leave and slow to arrive.
+    const e = t < 0.5 ? 16 * t * t * t * t * t : 1 - ((-2 * t + 2) ** 5) / 2;
     placeMap(live, x0 + (destX - x0) * e, y0 + (destY - y0) * e, s);
     if (t < 1) mapGlide = requestAnimationFrame(step);
-    else if (done) done();
+    else finish();
   };
   cancelAnimationFrame(mapGlide);
   mapGlide = requestAnimationFrame(step);
@@ -523,7 +543,7 @@ function placeAreaBanner() {
   const banner = stage.querySelector("[data-area-banner]");
   const box = mapBox();
   const cue = game.state.mapCue;
-  if (!banner || !box || !mapPan || !cue || cue.type !== "reveal") return;
+  if (!banner || !box || !mapPan || !cue || cue.type !== "reveal" || (!cue.clearing && !cue.banner)) return;
   const anchor = revealBannerAnchor(cue.regionId);
   const mw = box.space.clientWidth || TOWN_MAP.w * (mapScale || 1);
   const mh = box.space.clientHeight || TOWN_MAP.h * (mapScale || 1);
@@ -551,34 +571,58 @@ function placeAreaBanner() {
   banner.style.top = top + "px";
 }
 
+function armZoneGlide() {
+  const cue = game.state.mapCue;
+  const target = zoneMapPoint(cue.zoneId);
+  glideMapTo(target.x, target.y, SETTINGS.transitions.glide, () => {});
+}
+
 function armReveal() {
   const cue = game.state.mapCue;
   const target = regionMapPoint(cue.regionId);
-  glideMapTo(target.x, target.y, 900, () => {
+  // A reveal that follows the zone card already paused for the pill. A map-open reveal settles first.
+  const lead = cue.afterCard || reducedMotion() ? 0 : SETTINGS.transitions.settle;
+  after(cueTimers, lead, () => {
     if (game.state.screen !== "town" || !game.state.mapCue || game.state.mapCue.type !== "reveal") return;
-    const fog = stage.querySelector(`.tm-region[data-region="${cue.regionId}"]`);
-    if (fog) fog.classList.add("clearing");
-    audio.play("reveal");
-    placeAreaBanner();
+    glideMapTo(target.x, target.y, SETTINGS.transitions.glide, () => playReveal(cue));
+  });
+}
+
+function playReveal(cue) {
+  if (game.state.screen !== "town" || !game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+  const t = SETTINGS.transitions;
+  const reduce = reducedMotion();
+  game.state.mapCue.clearing = true;
+  const fog = stage.querySelector(`.tm-region[data-region="${cue.regionId}"]`);
+  if (fog) fog.classList.add("clearing");
+  audio.play("reveal");
+  placeAreaBanner();
+  const hammers = [...stage.querySelectorAll(".tm-disc.reveal-hammer")];
+  const dropAt = reduce ? 0 : t.fogFade;
+  hammers.forEach((disc, i) => {
+    after(cueTimers, reduce ? 0 : dropAt + i * t.hammerStagger, () => {
+      if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+      game.state.mapCue.dropped = i + 1;
+      disc.classList.remove("hold-out");
+      disc.classList.add("drop-in");
+      const box = mapBox();
+      if (box && mapPan) placeMap(box, mapPan.x, mapPan.y, mapScale);
+      audio.play("pop");
+      after(cueTimers, reduce ? 0 : Math.round(t.hammerBounce * 0.45), () => audio.play("lucky"));
+    });
+  });
+  const lastLand = hammers.length ? dropAt + (hammers.length - 1) * t.hammerStagger + t.hammerBounce : dropAt;
+  const bannerAt = reduce ? 0 : lastLand;
+  after(cueTimers, bannerAt, () => {
+    if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+    game.state.mapCue.banner = true;
     const banner = stage.querySelector("[data-area-banner]");
     if (banner) banner.classList.add("show");
-    const hammers = [...stage.querySelectorAll(".tm-disc.reveal-hammer")];
-    hammers.forEach((disc, i) => {
-      after(cueTimers, reducedMotion() ? 0 : 220 + i * 340, () => {
-        disc.classList.remove("hold-out");
-        disc.classList.add("drop-in");
-        const box = mapBox();
-        if (box && mapPan) placeMap(box, mapPan.x, mapPan.y, mapScale);
-        audio.play("pop");
-        after(cueTimers, reducedMotion() ? 0 : 280, () => audio.play("lucky"));
-      });
-    });
-    const last = hammers.length ? 220 + (hammers.length - 1) * 340 + 760 : 0;
-    const end = reducedMotion() ? 0 : Math.max(2300, last);
-    after(cueTimers, end, () => {
-      if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
-      handle(game.perform("reveal-done"));
-    });
+    placeAreaBanner();
+  });
+  after(cueTimers, reduce ? 0 : bannerAt + t.banner, () => {
+    if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+    handle(game.perform("reveal-done"));
   });
 }
 
@@ -586,7 +630,7 @@ function armMapCue() {
   if (game.state.screen !== "town") {
     if (cueToken) {
       clearTimers(cueTimers);
-      cancelAnimationFrame(mapGlide);
+      if (!scriptedGlide) cancelAnimationFrame(mapGlide);
       cueToken = "";
     }
     return;
@@ -599,29 +643,70 @@ function armMapCue() {
     }
     return;
   }
+  // The zone glide waits until the map has faded in and settled. The card follows on its own timer.
+  if (cue.type === "zone" && game.state.pace && game.state.pace.step !== "glide") return;
   const token = `${cue.type}:${cue.zoneId || ""}:${cue.regionId || ""}:${game.state.townVisit || 0}`;
   if (token === cueToken) return;
   clearTimers(cueTimers);
-  cancelAnimationFrame(mapGlide);
+  if (!scriptedGlide) cancelAnimationFrame(mapGlide);
   cueToken = token;
-  if (cue.type === "reveal") armReveal();
+  if (cue.type === "zone") armZoneGlide();
+  else if (cue.type === "reveal") armReveal();
+  else if (cue.type === "pill") {
+    after(cueTimers, reducedMotion() ? 0 : SETTINGS.transitions.revealPause, () => {
+      if (!game.state.mapCue || game.state.mapCue.type !== "pill") return;
+      handle(game.perform("pill-done"));
+    });
+  }
 }
 
 function armFloorplan() {
   const arrival = game.state.arrival;
-  if (game.state.screen !== "house" || !arrival) {
-    arrivalToken = "";
+  if (game.state.screen !== "house" || !arrival || arrival.waiting) {
+    if (!arrival) arrivalToken = "";
     return;
   }
   const key = String(arrival.at);
   if (key === arrivalToken) return;
   clearTimers(arrivalTimers);
   arrivalToken = key;
-  after(arrivalTimers, reducedMotion() ? 0 : 1040, () => audio.play("pop"));
-  after(arrivalTimers, reducedMotion() ? 0 : 1280, () => audio.play("lucky"));
-  after(arrivalTimers, reducedMotion() ? 0 : 1720, () => {
+  const t = SETTINGS.transitions;
+  const dropAt = t.fogLift + t.hammerPause;
+  const sparkAt = dropAt + Math.round(t.hammerDrop * 0.55);
+  const doneAt = dropAt + t.hammerDrop + t.ringMove;
+  after(arrivalTimers, reducedMotion() ? 0 : dropAt, () => audio.play("pop"));
+  after(arrivalTimers, reducedMotion() ? 0 : sparkAt, () => audio.play("lucky"));
+  after(arrivalTimers, reducedMotion() ? 0 : doneAt, () => {
     if (game.state.arrival && String(game.state.arrival.at) === key) handle(game.perform("arrival-done"));
   });
+}
+
+function paceWait(step) {
+  const t = SETTINGS.transitions;
+  if (step === "hold") return t.roomHold;
+  if (step === "out") return t.fadeOut;
+  if (step === "in") return t.fadeIn;
+  if (step === "settle") return t.settle;
+  if (step === "glide") return t.glide + t.cardPause;
+  return 0;
+}
+
+function armPace() {
+  const pace = game.state.pace;
+  if (!pace) {
+    paceKey = "";
+    clearTimeout(paceTimer);
+    return;
+  }
+  const key = `${pace.step}:${pace.at}`;
+  if (key === paceKey) return;
+  paceKey = key;
+  clearTimeout(paceTimer);
+  const reduce = reducedMotion();
+  paceTimer = setTimeout(() => {
+    if (!game.state.pace || `${game.state.pace.step}:${game.state.pace.at}` !== key) return;
+    handle(game.perform(reduce ? "pace-finish" : "pace-step"));
+  }, reduce ? 0 : paceWait(pace.step));
 }
 
 function armZoneChime() {
@@ -633,10 +718,12 @@ function armZoneChime() {
   const stars = Math.max(0, Math.min(3, Number(modal.stars) || 0));
   const from = Math.max(0, Math.min(stars, Number(modal.from) || 0));
   const extra = stars - from;
+  const lead = SETTINGS.transitions.starLead;
+  const gap = SETTINGS.transitions.starStep;
   for (let i = 0; i < extra; i += 1) {
     setTimeout(() => {
       if (game.state.modal && game.state.modal.type === "zone-card" && String(game.state.modal.at) === key) audio.play("reveal");
-    }, reducedMotion() ? 0 : 500 + i * 600);
+    }, reducedMotion() ? 0 : lead + i * gap);
   }
 }
 
@@ -672,9 +759,11 @@ function show() {
   step("wireMap", wireMap);
   step("townLayers", armTownLayers);
   step("cues", () => {
+    armPace();
     armMapCue();
     armFloorplan();
     armZoneChime();
+    placeAreaBanner();
   });
   step("paintHeld", paintHeld);
   step("live", () => {
@@ -1153,8 +1242,9 @@ function wireMap() {
   mapPoints.clear();
   mapDrag = null;
   mapPinch = null;
-  cancelAnimationFrame(mapGlide);
+  if (!scriptedGlide) cancelAnimationFrame(mapGlide);
   if (game.state.screen !== "town") {
+    scriptedGlide = false;
     mapPan = null;
     mapScale = 0;
     mapAnchor = null;
@@ -1262,7 +1352,7 @@ function armDrag(id, swallow) {
 }
 
 function mapDown(event) {
-  if (event.button > 0 || !mapPan) return;
+  if (event.button > 0 || !mapPan || inputLocked(game.state)) return;
   const box = mapBox();
   if (!box) return;
   cancelAnimationFrame(mapGlide);
@@ -1556,7 +1646,7 @@ function landOrder(slot, from, ghost) {
 }
 
 function handle(res) {
-  if (!res) return;
+  if (!res || res.quiet) return;
   const flights = [];
   const wipes = [];
   const opened = [];

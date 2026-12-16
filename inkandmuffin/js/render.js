@@ -477,7 +477,11 @@ function modalHtml(state) {
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
   if (modal.type === "treat") return `<div class="scrim">${treatBody()}</div>`;
   if (modal.type === "celebrate") return `<div class="scrim" data-act="dismiss">${celebrateBody(state, modal)}</div>`;
-  if (modal.type === "zone-card") return `<div class="scrim" data-act="dismiss">${zoneCardBody(state, modal)}</div>`;
+  if (modal.type === "zone-card") {
+    const gone = Math.max(0, Date.now() - Number(modal.at || 0));
+    const ease = modal.ease ? ` class="scrim card-in" style="--card-d:-${gone}ms"` : ` class="scrim"`;
+    return `<div${ease} data-act="dismiss">${zoneCardBody(state, modal)}</div>`;
+  }
   if (modal.type === "coming-soon") return `<div class="scrim" data-act="dismiss">${comingSoonBody(state)}</div>`;
   if (modal.type === "spend") return `<div class="scrim" data-act="dismiss">${spendBody(state)}</div>`;
   if (modal.type === "order") return `<div class="scrim" data-act="dismiss">${orderBody(state)}</div>`;
@@ -1055,14 +1059,17 @@ function house(state) {
   const zone = currentZone(state);
   const zoneId = Number(state.zone) || 1;
   const arrival = state.arrival && Number(state.arrival.zoneId) === zoneId ? state.arrival : null;
+  const waiting = !!(arrival && arrival.waiting);
+  const playing = !!(arrival && !arrival.waiting);
   let stage = 0;
   for (const id of FOG_ORDER) {
     if (!roomUnlocked(state, id)) break;
     stage += 1;
   }
   stage = Math.max(1, Math.min(FOG_ORDER.length, stage));
-  if (arrival && arrival.toStage) stage = arrival.toStage;
-  const elapsed = arrival ? Math.max(0, Date.now() - Number(arrival.at || 0)) : 0;
+  if (waiting && arrival.fromStage) stage = arrival.fromStage;
+  else if (playing && arrival.toStage) stage = arrival.toStage;
+  const elapsed = playing ? Math.max(0, Date.now() - Number(arrival.at || 0)) : 0;
   // The art sits in a slot sized from its own shape, so a taller floorplan fits the same way.
   const [w, h] = zone.size || [780, 1076];
   const pad = zone.fogPad || 0;
@@ -1072,26 +1079,28 @@ function house(state) {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
     const pos = `style="left:${pct(at.x, w)};top:${pct(at.y, h)}"`;
-    const arriving = arrival && arrival.roomId === id;
-    // The ring travels on its own during the drop, then sits on the new room once that drop is done.
-    const current = !arrival && id === state.roomId ? " current" : "";
+    const arriving = playing && arrival.roomId === id;
+    const held = waiting && arrival.roomId === id;
+    // The ring stays on the room just finished until the new hammer has landed, then travels.
+    const current = (!arrival || waiting) && id === (arrival ? arrival.prevRoomId : state.roomId) ? " current" : "";
     const fresh = !arrival && state.freshRoom === id ? " fresh" : "";
     const spark = arriving ? `<i class="twinkle hammer-spark"></i>` : "";
+    const drop = arriving ? " drop-in" : (held ? " hold-out" : "");
     return roomUnlocked(state, id)
-      ? `<button class="fp-disc open${current}${fresh}${done(id) ? " done" : " work"}${arriving ? " drop-in" : ""}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${done(id) ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc()}${spark}</button>`
+      ? `<button class="fp-disc open${current}${fresh}${done(id) ? " done" : " work"}${drop}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${done(id) ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc()}${spark}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
   const ring = (() => {
-    if (!arrival) return "";
+    if (!playing) return "";
     const from = FLOORPLAN_DISCS[arrival.prevRoomId];
     const to = FLOORPLAN_DISCS[arrival.roomId];
     if (!from || !to) return "";
-    return `<span class="fp-ring" style="--x0:${pct(from.x, w)};--y0:${pct(from.y, h)};--x1:${pct(to.x, w)};--y1:${pct(to.y, h)};--d:-${Math.min(elapsed, 1400)}ms"></span>`;
+    return `<span class="fp-ring" style="--x0:${pct(from.x, w)};--y0:${pct(from.y, h)};--x1:${pct(to.x, w)};--y1:${pct(to.y, h)};--d:-${elapsed}ms"></span>`;
   })();
   // The fog image has a margin all round so it can drift past the art onto the cream.
   const fogBox = `left:-${pct(pad, w)};top:-${pct(pad, h)};width:${pct(w + 2 * pad, w)};height:${pct(h + 2 * pad, h)}`;
-  const lift = arrival && arrival.fromStage && arrival.fromStage !== stage
-    ? `<img class="fp-fog lifting" src="${zone.fog}${arrival.fromStage}.webp" alt="" draggable="false" style="${fogBox};--d:-${Math.min(elapsed, 1200)}ms">`
+  const lift = playing && arrival.fromStage && arrival.fromStage !== stage
+    ? `<img class="fp-fog lifting" src="${zone.fog}${arrival.fromStage}.webp" alt="" draggable="false" style="${fogBox};--d:-${elapsed}ms">`
     : "";
   return `<div class="screen floorplan" data-stage="${stage}"${arrival ? ` data-arrival="${arrival.roomId}"` : ""}>
     <div class="fp-slot"><div class="fp-art" style="--ar:${w} / ${h};--arn:${(w / h).toFixed(5)}">
@@ -1103,7 +1112,7 @@ function house(state) {
     </div></div>
     <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b>${zoneStarRow(state, state.zone || 1, "floor")}</div>
     <div class="fp-top">${topBar("", "", "")}</div>
-    <footer class="dock roomdock fp-dock"><div class="dock-row three">${dockBox(Assets.iconMap, "Map", 'data-act="go:town"', state.mapGlow ? " map-glow" : "")}</div></footer>
+    <footer class="dock roomdock fp-dock"><div class="dock-row three">${dockBox(Assets.iconMap, "Map", 'data-act="go:town"')}</div></footer>
   </div>`;
 }
 
@@ -1223,10 +1232,21 @@ export function nextUnrevealed(state) {
 
 const TOWN_HANDLED = Symbol("townHandled");
 
-// Stars already celebrated on the floorplan card are recorded. Anything still behind just shows the count.
+// The map pill stays hidden until the zone-finish card has closed.
+function hideMapStars(state, zoneId) {
+  const id = Number(zoneId);
+  if (state.modal && state.modal.type === "zone-card" && state.modal.kind !== "upgrade" && Number(state.modal.zoneId) === id) return true;
+  if (state.mapCue && state.mapCue.type === "zone" && Number(state.mapCue.zoneId) === id) return true;
+  if (state.pace && state.pace.next && state.pace.next.type === "zone" && Number(state.pace.next.zoneId) === id) return true;
+  return false;
+}
+
+// Stars already celebrated are recorded. Anything still behind just shows the count.
+// A zone whose finish card has not closed yet is left alone, so the pill can appear when it does.
 function catchUpStars(state) {
   if (!state.starsShown || typeof state.starsShown !== "object" || Array.isArray(state.starsShown)) state.starsShown = {};
   for (const disc of TOWN_DISCS) {
+    if (hideMapStars(state, disc.zone)) continue;
     const count = zoneStarCount(state, disc.zone);
     const shown = starsShownFor(state, disc.zone);
     if (shown == null || shown < count) state.starsShown[String(disc.zone)] = count;
@@ -1241,11 +1261,13 @@ export function openTownVisit(state) {
   const visit = Number(state.townVisit) || 0;
   if (state[TOWN_HANDLED] === visit) return false;
   state[TOWN_HANDLED] = visit;
-  if (state.mapCue && (state.mapCue.type === "zone" || state.mapCue.type === "stars")) state.mapCue = null;
-  if (state.mapCue && state.mapCue.type === "reveal") return false;
+  // This visit already belongs to the zone-finish card or its glide. The reveal follows the card.
+  if (state.modal && state.modal.type === "zone-card" && state.modal.kind === "complete") return false;
+  if (state.pace && state.pace.next && state.pace.next.type === "zone") return false;
+  if (state.mapCue && state.mapCue.type === "stars") state.mapCue = null;
+  if (state.mapCue && (state.mapCue.type === "zone" || state.mapCue.type === "pill" || state.mapCue.type === "reveal")) return false;
   const revealId = nextUnrevealed(state);
   if (revealId) {
-    if (!state.modal || state.modal.type === "zone-card") state.modal = null;
     state.mapCue = { type: "reveal", regionId: revealId };
     state.afterStars = "";
     return true;
@@ -1259,9 +1281,10 @@ export function openTownVisit(state) {
 
 export function settleMapCue(state) {
   if (!state || !state.mapCue || state.mapCue.type !== "reveal-check") return false;
+  const afterCard = !!state.mapCue.afterCard;
   const id = nextUnrevealed(state);
   if (id) {
-    state.mapCue = { type: "reveal", regionId: id };
+    state.mapCue = { type: "reveal", regionId: id, afterCard };
     return true;
   }
   state.mapCue = null;
@@ -1343,7 +1366,7 @@ function zoneStarRow(state, zoneId, kind) {
   if (!count) return "";
   // The card is the star moment. The row underneath waits until it closes.
   const held = state.modal && state.modal.type === "zone-card" && Number(state.modal.zoneId) === Number(zoneId);
-  if (held) return "";
+  if (held || (kind === "map" && hideMapStars(state, zoneId))) return "";
   const recorded = kind === "map" ? starsShownFor(state, zoneId) : null;
   const shown = recorded == null ? count : Math.max(0, Math.min(count, recorded));
   const popping = kind === "map" && state.pillAt && Number(state.pillAt.zoneId) === Number(zoneId) && Date.now() - Number(state.pillAt.at) < 900;
@@ -1403,6 +1426,8 @@ function town(state) {
   catchUpStars(state);
   const viewed = Number(state.viewedZone) || Number(state.zone) || 1;
   const revealing = state.mapCue && state.mapCue.type === "reveal" ? Number(state.mapCue.regionId) : 0;
+  const dropped = revealing ? Math.max(0, Math.floor(Number(state.mapCue.dropped) || 0)) : 0;
+  let revealIndex = 0;
   const discs = TOWN_DISCS.filter((at) => {
     const region = at.region || 1;
     if (!isRegionUnlocked(region, state)) return false;
@@ -1418,19 +1443,26 @@ function town(state) {
     const spot = `left:${(at.x * 100).toFixed(4)}%;top:${(at.y * 100).toFixed(4)}%`;
     const current = at.zone === viewed ? " current" : "";
     const arriving = (at.region || 1) === revealing;
-    const spark = arriving ? `<i class="twinkle hammer-spark"></i>` : "";
+    let revealClass = "";
+    if (arriving) {
+      const n = revealIndex;
+      revealIndex += 1;
+      revealClass = n < dropped ? " drop-in reveal-hammer" : " hold-out reveal-hammer";
+    }
+    const spark = arriving && revealClass.includes("drop-in") ? `<i class="twinkle hammer-spark"></i>` : "";
     const starLabel = stars ? `, ${stars} of 3 stars` : "";
-    return `<button class="tm-disc${done ? " done" : " work"}${current}${arriving ? " hold-out reveal-hammer" : ""}" data-act="zone:${at.zone}" data-zone="${at.zone}" data-stars="${stars}" aria-label="${zone.name}${done ? " Finished" : ""}${starLabel}" style="${spot}">${mark}${spark}${zoneStarRow(state, at.zone, "map")}</button>`;
+    return `<button class="tm-disc${done ? " done" : " work"}${current}${revealClass}" data-act="zone:${at.zone}" data-zone="${at.zone}" data-stars="${stars}" aria-label="${zone.name}${done ? " Finished" : ""}${starLabel}" style="${spot}">${mark}${spark}${zoneStarRow(state, at.zone, "map")}</button>`;
   }).join("");
+  const clearingId = state.mapCue && state.mapCue.type === "reveal" && state.mapCue.clearing ? Number(state.mapCue.regionId) : 0;
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)
     .filter((n) => !isRegionUnlocked(n, state) || !isRegionRevealed(state, n))
-    .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, "tm-region", n))
+    .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, n === clearingId ? "tm-region clearing" : "tm-region", n))
     .join("");
   const edges = TOWN_FOG_EDGES.map((side) => fogOverlay(`map/town_fog_edge_${side}.webp`, "tm-edge")).join("");
   // In the map's own space, so the banner stays over the region after the glide.
   const banner = state.mapCue && state.mapCue.type === "reveal"
-    ? `<div class="area-banner" data-area-banner>New area unlocked</div>`
+    ? `<div class="area-banner${state.mapCue.banner ? " show" : ""}" data-area-banner>New area unlocked</div>`
     : "";
   const left = (TOWN_MAP.pad / TOWN_MAP.w * 100).toFixed(4);
   const top = (TOWN_MAP.pad / TOWN_MAP.h * 100).toFixed(4);
@@ -1481,7 +1513,15 @@ export function render(state, layout, toasts = [], mapRooms = null) {
   else if (state.screen === "town") screen = town(state);
   else if (state.screen === "settings") screen = settings(state);
   else screen = home(state);
-  return `${screen}${modalHtml(state)}${toastHtml(toasts)}`;
+  return `${screen}${modalHtml(state)}${toastHtml(toasts)}${paceVeil(state)}`;
+}
+
+function paceVeil(state) {
+  const pace = state && state.pace;
+  if (!pace || (pace.step !== "out" && pace.step !== "in")) return "";
+  const gone = Math.max(0, Date.now() - Number(pace.at || 0));
+  const which = pace.step === "out" ? "out" : "in";
+  return `<div class="page-veil ${which}" style="--d:-${gone}ms"></div>`;
 }
 
 export function applyRecolour(root) {

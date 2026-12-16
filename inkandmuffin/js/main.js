@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, render, setStripPage, townLayerSrcs } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openingFocus, render, setStripPage, townLayerSrcs } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -963,10 +963,12 @@ function wireMap() {
   const box = mapBox();
   if (!box) return;
   if (!mapPan) {
-    // Hammer-visible zoom, aimed at this zone. Edges that would leave a gap are pulled back in.
-    const zone = TOWN_DISCS.find((row) => row.zone === (game.state.zone || 1)) || TOWN_DISCS[0];
+    // Hammer-visible zoom, aimed at the middle of the latest unlocked region's hammers.
+    // placeMap pulls an edge region back in so the painting never leaves a gap.
+    if (noteRegionUnlocks(game.state)) game.persist();
+    const focus = openingFocus(game.state);
     const s = openingMapScale(box.limits);
-    placeMap(box, box.vw / 2 - zone.x * TOWN_MAP.w * s, box.vh / 2 - zone.y * TOWN_MAP.h * s, s);
+    placeMap(box, box.vw / 2 - focus.x * TOWN_MAP.w * s, box.vh / 2 - focus.y * TOWN_MAP.h * s, s);
   } else {
     placeMap(box, mapPan.x, mapPan.y, mapScale || box.s);
   }

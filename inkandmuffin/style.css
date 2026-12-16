@@ -1831,8 +1831,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .tm-dock { z-index: 7; }
 .fp-disc { position: absolute; width: 11.2821%; aspect-ratio: 1; height: auto; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; }
 .fp-disc img { width: 100%; height: 100%; display: block; }
-.fp-disc.current { box-shadow: 0 0 0 3px #f2c14d, 0 0 10px 3px rgba(242, 193, 77, 0.75); }
-/* A room or zone with work left: the room's gold hammer disc, bobbing. The current room's gold ring sits around it. */
+/* The last viewed room, and the last viewed zone's map hammer, share this gold ring. */
+.fp-disc.current, .tm-disc.current { box-shadow: 0 0 0 3px #f2c14d, 0 0 10px 3px rgba(242, 193, 77, 0.75); }
+/* A room or zone with work left: the gold hammer disc, bobbing. The gold ring sits around the current one. */
 .work-disc {
   position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%;
   background: #f2c14d; border: 2.5px solid #2b2118; box-shadow: 0 2px 0 rgba(43, 33, 24, 0.25);
@@ -1840,9 +1841,9 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
   animation: work-bob 1.05s ease-in-out infinite;
 }
 .fp-disc .work-disc img, .tm-disc .work-disc img { width: 59%; height: 59%; display: block; object-fit: contain; }
-.fp-disc.work.current { box-shadow: none; }
+.fp-disc.work.current, .tm-disc.work.current { box-shadow: none; }
 /* A thin cream gap keeps the gold ring apart from the gold disc. */
-.fp-disc.work.current .work-disc { box-shadow: 0 0 0 2.5px #fffaf3, 0 0 0 5.5px #f2c14d, 0 0 12px 5px rgba(242, 193, 77, 0.75); }
+.fp-disc.work.current .work-disc, .tm-disc.work.current .work-disc { box-shadow: 0 0 0 2.5px #fffaf3, 0 0 0 5.5px #f2c14d, 0 0 12px 5px rgba(242, 193, 77, 0.75); }
 @keyframes work-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14%); }
@@ -1854,6 +1855,21 @@ p { margin: 0 0 12px; font-size: 15px; line-height: 1.35; }
 .fp-done .tick { width: 100%; height: 100%; border-radius: 50%; background: #3fae4f; border: 2px solid #fffaf3; box-shadow: 0 1px 2px rgba(43, 33, 24, 0.35); display: grid; place-items: center; }
 .fp-done .tick svg { width: 70%; height: 70%; }
 .fp-banner { position: absolute; left: 50%; margin-left: -142px; top: 50px; width: 284px; z-index: 5; pointer-events: none; }
+/* Zone stars. Hidden until the zone's completed point. The map pill rides inside the hammer so it fades and stacks with it. */
+.zone-stars { display: flex; align-items: center; pointer-events: none; }
+.zone-stars .zone-star { display: block; width: auto; max-width: none; object-fit: contain; flex: none; }
+.zone-stars.map {
+  position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+  gap: 2px; padding: 4px 7px; border-radius: 999px;
+  background: rgba(250, 236, 210, 0.94); border: 1px solid rgba(122, 78, 40, 0.75);
+  box-shadow: 0 1px 2px rgba(43, 33, 24, 0.28);
+}
+.zone-stars.map .zone-star { height: 18px; }
+.zone-stars.floor {
+  position: absolute; left: 50%; top: calc(100% + 9px); transform: translateX(-50%);
+  gap: 3px; background: none; border: 0; box-shadow: none;
+}
+.zone-stars.floor .zone-star { height: 23px; }
 .fp-ribbon { width: 284px; height: auto; display: block; filter: drop-shadow(0 3px 2px rgba(50, 30, 10, 0.35)); }
 .fp-title {
   position: absolute; left: 47px; top: 0; width: 190px; height: 100%; box-sizing: border-box;

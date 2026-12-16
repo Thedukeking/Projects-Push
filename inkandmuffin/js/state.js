@@ -238,6 +238,15 @@ export function freshState() {
     shifted: 11,
     foundBaskets: ["yarn", "timber"],
     zone: 1,
+    // The zone whose floorplan was opened last. Its map hammer wears the gold ring.
+    viewedZone: 1,
+    // When each region first unlocked. Region 1 is the original, so it stays the oldest.
+    regionUnlockedAt: { 1: 0 },
+    // Per zone, once it has reached its completed point: which callbacks were finished during the build or on a return visit.
+    zoneMile: {},
+    zoneLeft: {},
+    zoneReturned: {},
+    callbackEarly: {},
     townFrom: "board",
     styleMode: false,
     finished: false,
@@ -340,6 +349,17 @@ function sanitize(raw) {
   state.level = state.level || 1;
   state.xp = state.xp || 0;
   state.zone = SETTINGS.zones[raw.zone] ? Number(raw.zone) : 1;
+  state.viewedZone = SETTINGS.zones[raw.viewedZone] ? Number(raw.viewedZone) : state.zone;
+  state.regionUnlockedAt = cleanStamps(raw.regionUnlockedAt);
+  if (state.regionUnlockedAt[1] == null) state.regionUnlockedAt[1] = 0;
+  state.zoneLeft = cleanZoneFlags(raw.zoneLeft);
+  state.zoneReturned = cleanZoneFlags(raw.zoneReturned);
+  state.callbackEarly = cleanCallbackFlags(raw.callbackEarly);
+  state.zoneMile = cleanMile(raw.zoneMile);
+  for (const key of Object.keys(SETTINGS.zones)) {
+    const id = Number(key);
+    if (zoneAtCompletedPoint(state, id) && !state.zoneMile[id]) ensureZoneMile(state, id);
+  }
   state.townFrom = SCREENS.includes(raw.townFrom) && raw.townFrom !== "town" ? raw.townFrom : "board";
   scrub(state);
   seedSeen(state);
@@ -354,6 +374,188 @@ export function setReached(state) {
   REACHED.area = 1;
   REACHED.level = Math.max(1, state.reached || 1);
   ROOM.id = state.roomId || "living";
+}
+
+function cleanStamps(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const key of Object.keys(raw)) {
+    const id = Number(key);
+    const value = Number(raw[key]);
+    if (id >= 1 && id < 100 && Number.isFinite(value) && value >= 0) out[id] = value;
+  }
+  return out;
+}
+
+function cleanZoneFlags(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const key of Object.keys(raw)) {
+    const id = Number(key);
+    if (SETTINGS.zones[id] && raw[key]) out[id] = true;
+  }
+  return out;
+}
+
+function cleanCallbackIds(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((id) => {
+    const item = itemById(id);
+    return !!(item && item.callback);
+  });
+}
+
+function cleanCallbackFlags(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of Object.keys(raw)) {
+    const item = itemById(id);
+    if (raw[id] && item && item.callback) out[id] = true;
+  }
+  return out;
+}
+
+function cleanMile(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const key of Object.keys(raw)) {
+    const id = Number(key);
+    const row = raw[key];
+    if (!SETTINGS.zones[id] || !row || typeof row !== "object") continue;
+    out[id] = {
+      at: Number.isFinite(Number(row.at)) ? Number(row.at) : 1,
+      during: cleanCallbackIds(row.during),
+      open: cleanCallbackIds(row.open),
+      later: cleanCallbackIds(row.later),
+      returned: cleanCallbackIds(row.returned),
+    };
+  }
+  return out;
+}
+
+function roomsInZone(zoneId) {
+  const zone = Number(zoneId) || 1;
+  return ROOM_IDS.filter((id) => (SETTINGS.rooms[id].zone || 1) === zone);
+}
+
+function zonePieces(zoneId) {
+  return roomsInZone(zoneId).flatMap((id) => (SETTINGS.rooms[id].items || []).filter((item) => item && !item.hidden));
+}
+
+function zoneCallbacks(zoneId) {
+  return zonePieces(zoneId).filter((item) => item.callback);
+}
+
+function zoneOfItem(item) {
+  const roomId = item && roomOfItem(item.id);
+  const room = roomId && SETTINGS.rooms[roomId];
+  return Number(room && room.zone) || 1;
+}
+
+// The zone's completed point: every piece that is not a callback is built. Only callbacks may remain.
+export function zoneAtCompletedPoint(state, zoneId) {
+  const required = zonePieces(zoneId).filter((item) => !item.callback);
+  return required.length > 0 && required.every((item) => (state.stages[item.id] ?? 0) >= 3);
+}
+
+// 1 star once that point is reached. 2 stars when every callback the player can do was finished during the build.
+// 3 stars when they leave after that point, come back, and finish every callback.
+export function zoneStarCount(state, zoneId) {
+  const zone = Number(zoneId) || 1;
+  if (!zoneAtCompletedPoint(state, zone)) return 0;
+  setReached(state);
+  const callbacks = zoneCallbacks(zone);
+  if (!callbacks.length) return 1;
+  const built = (item) => (state.stages[item.id] ?? 0) >= 3;
+  const allBuilt = callbacks.every(built);
+  const mile = state.zoneMile && state.zoneMile[zone];
+  const cameBack = !!(state.zoneReturned && state.zoneReturned[zone]);
+  const onReturn = new Set(mile && Array.isArray(mile.returned) ? mile.returned : []);
+  if (allBuilt && cameBack && callbacks.some((item) => onReturn.has(item.id) && built(item))) return 3;
+  // A callback still waiting on a later chain does not block 2 stars. One the player can build now does.
+  const buildable = callbacks.filter((item) => built(item) || !callbackWaiting(item));
+  const during = buildable.length > 0 && buildable.every((item) => built(item) && !onReturn.has(item.id));
+  if (during) return 2;
+  return 1;
+}
+
+function ensureZoneMile(state, zoneId) {
+  const zone = Number(zoneId) || 1;
+  if (!state.zoneMile || typeof state.zoneMile !== "object") state.zoneMile = {};
+  if (state.zoneMile[zone]) return;
+  setReached(state);
+  const during = [];
+  const open = [];
+  const later = [];
+  for (const item of zoneCallbacks(zone)) {
+    const done = (state.stages[item.id] ?? 0) >= 3 || !!(state.callbackEarly && state.callbackEarly[item.id]);
+    if (done) during.push(item.id);
+    else if (callbackWaiting(item)) later.push(item.id);
+    else open.push(item.id);
+  }
+  state.zoneMile[zone] = { at: Date.now(), during, open, later, returned: [] };
+}
+
+function noteCallbackBuilt(state, item) {
+  const zone = zoneOfItem(item);
+  if (!state.callbackEarly || typeof state.callbackEarly !== "object") state.callbackEarly = {};
+  const mile = state.zoneMile && state.zoneMile[zone];
+  if (!mile) {
+    state.callbackEarly[item.id] = true;
+    return;
+  }
+  const drop = (list) => (Array.isArray(list) ? list.filter((id) => id !== item.id) : []);
+  const back = !!(state.zoneReturned && state.zoneReturned[zone]);
+  if (back) {
+    mile.open = drop(mile.open);
+    mile.later = drop(mile.later);
+    mile.during = drop(mile.during);
+    if (!mile.returned.includes(item.id)) mile.returned.push(item.id);
+    return;
+  }
+  mile.open = drop(mile.open);
+  mile.later = drop(mile.later);
+  if (!mile.during.includes(item.id)) mile.during.push(item.id);
+}
+
+function notePieceForStars(state, item) {
+  if (!item) return;
+  if (item.callback) noteCallbackBuilt(state, item);
+  const zone = zoneOfItem(item);
+  if (zoneAtCompletedPoint(state, zone)) ensureZoneMile(state, zone);
+}
+
+function floorplanScreen(zoneId) {
+  const zone = SETTINGS.zones[Number(zoneId)] || SETTINGS.zones[1];
+  return (zone && zone.floorplan) || "house";
+}
+
+function rememberFloorplan(state, screen) {
+  const id = Number(state.zone) || 1;
+  if (SETTINGS.zones[id] && floorplanScreen(id) === screen) {
+    state.viewedZone = id;
+    return;
+  }
+  const owners = Object.entries(SETTINGS.zones).filter(([, row]) => (row.floorplan || "house") === screen);
+  if (owners.length === 1) {
+    state.zone = Number(owners[0][0]);
+    state.viewedZone = state.zone;
+  }
+}
+
+// Home, the map and the shop count as leaving a finished zone. The board and its rooms stay inside the build.
+function noteZonePresence(state, screen) {
+  if (screen === "settings") return;
+  const zone = Number(state.zone) || 1;
+  if (!zoneAtCompletedPoint(state, zone)) return;
+  if (!state.zoneLeft || typeof state.zoneLeft !== "object") state.zoneLeft = {};
+  if (!state.zoneReturned || typeof state.zoneReturned !== "object") state.zoneReturned = {};
+  const inside = screen === "room" || screen === "board" || screen === floorplanScreen(zone);
+  if (!inside) {
+    state.zoneLeft[zone] = true;
+    return;
+  }
+  if (state.zoneLeft[zone]) state.zoneReturned[zone] = true;
 }
 
 // An order from an older build whose piece now asks for different things is rebuilt, if nothing has gone in yet.
@@ -762,6 +964,8 @@ function go(state, screen, effects, back = false) {
   state.repairId = null;
   state.armed = null;
   state.screen = screen;
+  rememberFloorplan(state, screen);
+  noteZonePresence(state, screen);
   if (SETTINGS.boostsEnabled && screen === "board" && !state.seen.starterGift) {
     state.seen.starterGift = true;
     state.boosts.split = (state.boosts.split || 0) + 1;
@@ -1394,6 +1598,7 @@ function buildPiece(state, id, effects) {
   effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
   const cheerModal = finishRoom(state, roomOfItem(id));
+  notePieceForStars(state, item);
   if (cheerModal) {
     state.queue = state.queue.filter((modal) => modal.type !== "info");
     state.queue.push(cheerModal);
@@ -1441,6 +1646,8 @@ function enterRoom(state, id, effects) {
   if (!ROOM_IDS.includes(id) || !(state.unlockedRooms || []).includes(id)) return fail();
   state.roomId = id;
   ROOM.id = id;
+  const room = SETTINGS.rooms[id];
+  if (room) state.zone = Number(room.zone) || 1;
   syncRoomOrders(state);
   return go(state, "room", effects);
 }
@@ -1689,7 +1896,19 @@ function apply(state, action, arg, effects) {
       effects.push({ sound: "buy" });
       result = ok();
     }
-  } else if (action === "floorplan") result = go(state, currentZone(state).floorplan || "house", effects);
+  } else if (action === "floorplan") {
+    if (!SETTINGS.zones[state.zone]) state.zone = 1;
+    state.viewedZone = Number(state.zone) || 1;
+    result = go(state, currentZone(state).floorplan || "house", effects);
+  } else if (action.startsWith("zone:")) {
+    const id = Number(action.slice(5));
+    if (!SETTINGS.zones[id]) result = fail();
+    else {
+      state.zone = id;
+      state.viewedZone = id;
+      result = go(state, SETTINGS.zones[id].floorplan || "house", effects);
+    }
+  }
   else if (action === "town-back") result = go(state, state.townFrom && state.townFrom !== "town" ? state.townFrom : "board", effects, true);
   else if (action === "nav-back") result = go(state, backTarget(state), effects, true);
   else if (action === "go:board" && state.screen === "room") result = boardWithNewOrders(state, "", effects);

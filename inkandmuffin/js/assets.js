@@ -46,6 +46,8 @@ export const Assets = {
   iconBackToBoard: "img/ui/icon_back_to_board.webp",
   discPadlock: "img/ui/disc_padlock.webp",
   discFloorplan: "img/ui/disc_floorplan.webp",
+  zoneStarFilled: "img/ui/zone_star_filled.webp",
+  zoneStarEmpty: "img/ui/zone_star_empty.webp",
   bannerFrame: "img/ui/banner_honeywood.webp",
   outline(kind) {
     return `img/ui/outline_${kind}.webp`;

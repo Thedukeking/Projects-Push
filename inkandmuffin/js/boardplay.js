@@ -315,10 +315,11 @@ function at(col, row, cols) {
 }
 
 // Dust bunnies sit only in the four corners: a small triangle of eight spots in each.
-// Every corner holds four pairs, so its pieces can be merged once they are free.
+// Spots are laid as pairs, so a corner's pieces can be merged once they are free.
 const BUNNY_SPOTS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
-// Each corner swaps one Yarn or Timber pair for a Tier 1 pair of an early side or find chain, so 12 Yarn and Timber pairs
-// stay and Buttons, Fixings, Candles and Frames each start with one pair.
+// Each corner swaps one Yarn or Timber pair for a Tier 1 pair of an early side or find chain.
+// Buttons, Fixings, Candles and Frames each keep one pair. Four edge spots then hide
+// Zone 1 Kitchen Cupboard and Plant items (EDGE_DUST).
 const BUNNY_PAIRS = [
   [["yarn", 1], ["buttons", 1], ["timber", 1], ["timber", 2]],
   [["timber", 1], ["yarn", 2], ["yarn", 1], ["fixings", 1]],
@@ -327,6 +328,16 @@ const BUNNY_PAIRS = [
 ];
 // Spots that share a pair sit side by side: outer row, inner row, corner edge, inner tip.
 const BUNNY_SLOTS = [0, 0, 2, 1, 1, 2, 3, 3];
+// New boards only. A save already in progress is not rewritten.
+// Two Teacups sit on the outer edge beside the open middle, so one is free to merge
+// once the Kitchen Cupboard arrives. Two Herb Pots sit in the top corners, the dust
+// furthest from the middle.
+const EDGE_DUST = {
+  2: ["kitchenware", 1], // (2,0) top edge, beside the open gap
+  60: ["kitchenware", 1], // (4,8) bottom edge, beside the open gap
+  0: ["plants", 2], // (0,0) top-left corner
+  6: ["plants", 2], // (6,0) top-right corner
+};
 
 export function layBoard() {
   const cols = SETTINGS.board.cols;
@@ -341,6 +352,12 @@ export function layBoard() {
       board[at(c, r, cols)] = { chain, tier: Math.min(tier, chainMax(chain)), cobweb: true };
     });
   });
+  for (const [index, item] of Object.entries(EDGE_DUST)) {
+    const spot = Number(index);
+    const [chain, tier] = item;
+    if (!board[spot] || !board[spot].cobweb || !SETTINGS.chains[chain]) continue;
+    board[spot] = { chain, tier: Math.min(tier, chainMax(chain)), cobweb: true };
+  }
   // The Yarn Basket and the Wood Crate start in the middle of the board, one tile apart.
   const mc = Math.floor((cols - 1) / 2);
   const mr = Math.floor((rows - 1) / 2);

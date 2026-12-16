@@ -541,6 +541,45 @@ function runPace(game, stop) {
 }
 
 {
+  const game = fresh();
+  const board = game.state.board;
+  const dust = board.filter((cell) => cell && cell.cobweb);
+  const spot = (index) => board[index] || {};
+  const same = (index, chain, tier) => spot(index).chain === chain && spot(index).tier === tier && spot(index).cobweb === true;
+  const cols = 7;
+  const rows = 9;
+  const bunny = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]];
+  const expectDust = [];
+  for (const [fx, fy] of [[false, false], [true, false], [false, true], [true, true]]) {
+    for (const [col, row] of bunny) {
+      const c = fx ? cols - 1 - col : col;
+      const r = fy ? rows - 1 - row : row;
+      expectDust.push(r * cols + c);
+    }
+  }
+  expectDust.sort((a, b) => a - b);
+  const gotDust = board.map((cell, index) => (cell && cell.cobweb ? index : -1)).filter((index) => index >= 0).sort((a, b) => a - b);
+  check("new board dust count and positions match v54", dust.length === 32 && gotDust.length === expectDust.length && gotDust.every((index, n) => index === expectDust[n]) && board.filter((cell) => cell && cell.kind === "basket").length === 2);
+  check("edge dust hides kitchen cupboard and plant items", same(2, "kitchenware", 1) && same(60, "kitchenware", 1) && same(0, "plants", 2) && same(6, "plants", 2));
+  check("side and find pairs stay on the opening board", ["buttons", "fixings", "candles", "frames"].every((chain) => dust.filter((cell) => cell.chain === chain && cell.tier === 1).length === 2));
+  const opened = JSON.parse(JSON.stringify(game.state));
+  opened.v = 5;
+  const reloaded = createGame(memory({ [KEY]: JSON.stringify(opened) }));
+  check("hidden kitchen and plant dust is not discovered on load", reloaded.state.board[2].chain === "kitchenware" && !reloaded.state.discovered.kitchenware && !reloaded.state.discovered.plants);
+  const raw = JSON.parse(JSON.stringify(game.state));
+  raw.v = 5;
+  raw.board[0] = { chain: "yarn", tier: 1, cobweb: true };
+  raw.board[2] = { chain: "timber", tier: 1, cobweb: true };
+  raw.board[6] = { chain: "timber", tier: 1, cobweb: true };
+  raw.board[60] = { chain: "yarn", tier: 1, cobweb: true };
+  const loaded = createGame(memory({ [KEY]: JSON.stringify(raw) }));
+  const kept = (index, chain) => loaded.state.board[index] && loaded.state.board[index].chain === chain && loaded.state.board[index].tier === 1 && loaded.state.board[index].cobweb === true;
+  check("v54 save keeps its own board", kept(0, "yarn") && kept(2, "timber") && kept(6, "timber") && kept(60, "yarn"));
+  const plan = readFileSync(new URL("../../planning/plan-data.js", import.meta.url), "utf8");
+  check("room unlocks notes the edge dust", plan.includes("A few edge dust spots hide tier 1-2 Kitchen Cupboard and Plant items."));
+}
+
+{
   const guide = readFileSync(new URL("../../planning/guidelines/index.html", import.meta.url), "utf8");
   check("guidelines have Region And Zone Unlocks", guide.includes("<h3>Region And Zone Unlocks</h3>") && guide.includes("Build Complete!") && guide.includes("New area unlocked") && guide.includes("A few pieces left. Come back for more stars!") && guide.includes("after the star card, the map glides to the new region") && guide.includes("the star card shows the new star filling in") && guide.includes("timings are set in one setting") && !guide.includes("map button glows") && !guide.includes("Zone complete!") && !guide.includes("Later stars fill on the map pill"));
   check("guidelines coming soon matches", guide.includes("Your Next Build is Coming Soon") && guide.includes("Check Back Soon") && guide.includes("Meanwhile, go back for any missing stars!") && !guide.includes("date to check back"));
@@ -558,7 +597,7 @@ function runPace(game, stop) {
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const renderSrc = readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-check("service worker is v54", sw.includes("ink-muffin-merge-v54") && !sw.includes("ink-muffin-merge-v53"));
+check("service worker is v55", sw.includes("ink-muffin-merge-v55") && !sw.includes("ink-muffin-merge-v54"));
 check("game pages do not link to planning", !html.includes("/planning/") && !renderSrc.includes("/planning/"));
 check("settings gear stays in the top right", renderSrc.includes('class="top-right"') && renderSrc.includes('iconBtn(Assets.iconCog, "Settings", "go:settings")'));
 const settingsHtml = render(fresh().state.screen === "home" ? (() => { const g = fresh(); g.state.screen = "settings"; return g.state; })() : fresh().state, null);

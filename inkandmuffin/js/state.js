@@ -1420,7 +1420,7 @@ function finishRoom(state, roomId) {
   addPaws(state, gift.paws);
   addCoins(state, gift.coins);
   const next = ROOM_IDS.map((id) => ({ id, room: SETTINGS.rooms[id] })).find((row) => row.room.level === room.level + 1);
-  let line = "Every room in the Bungalow is finished.";
+  let line = `Every room in ${SETTINGS.zones[1].name} is finished.`;
   if (next) {
     state.reached = Math.max(state.reached || 1, next.room.level);
     if (!state.unlockedRooms.includes(next.id)) state.unlockedRooms.push(next.id);

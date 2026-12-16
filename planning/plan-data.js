@@ -21,7 +21,7 @@ var PLAN = {
     { pieceId: "GAR_HAM", chainId: "books", area: 2, level: 1, label: "Books", fromId: "books", note: "Reading Hammock: needs Books, from the Shelf Of Books in Zone 2." }
   ],
   // Names players see. Mechanics and building keep the zone number.
-  zoneNames: { 1: "Bungalow" },
+  zoneNames: { 1: "Our First Home" },
   levels: [
     {
       area: 1, level: 1, name: "Living Room", chart: "a1l1", threshold: 9, startOpen: 1, subtitle: "Tutorial room: 100% to finish, no callbacks.",

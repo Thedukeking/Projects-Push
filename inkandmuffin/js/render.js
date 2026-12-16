@@ -1021,9 +1021,11 @@ function house(state) {
   </div>`;
 }
 
-// The town map: one painting the player drags around, with soft fog at its edges. Each zone has a disc that opens its floorplan.
-export const TOWN_MAP = { w: 740, h: 1021, art: "map/town_map.webp", edge: "map/town_fog_edge.webp" };
-export const TOWN_DISCS = [{ zone: 1, x: 279, y: 385 }];
+// The town map. The painting is the agreed 940×907 master, edge fog included, so nothing else is drawn over it.
+// close: source pixels across the stage at the nearest pinch. 187 of 940 is about a fifth of the map, the agreed phone framing.
+// Disc x and y are fractions of that painting. Zone 1 sits on the small orange-roofed house left of the greenhouse.
+export const TOWN_MAP = { w: 940, h: 907, art: "map/town_map.webp", close: 187 };
+export const TOWN_DISCS = [{ zone: 1, x: 0.073, y: 0.62 }];
 
 function town(state) {
   const discs = TOWN_DISCS.map((at) => {
@@ -1031,12 +1033,12 @@ function town(state) {
     // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
     const done = zoneComplete(state, at.zone);
     const mark = done ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc();
-    return `<button class="tm-disc${done ? " done" : " work"}" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}${done ? " Finished" : ""}" style="left:${at.x}px;top:${at.y}px">${mark}<b>${zone.name}</b></button>`;
+    const spot = `left:${(at.x * 100).toFixed(2)}%;top:${(at.y * 100).toFixed(2)}%`;
+    return `<button class="tm-disc${done ? " done" : " work"}" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}${done ? " Finished" : ""}" style="${spot}">${mark}<b>${zone.name}</b></button>`;
   }).join("");
   return `<div class="screen town-map">
     <div class="tm-view"><div class="tm-space" style="width:${TOWN_MAP.w}px;height:${TOWN_MAP.h}px">
-      <img class="tm-layer" src="${TOWN_MAP.art}" alt="" draggable="false">
-      <img class="tm-layer tm-edge" src="${TOWN_MAP.edge}" alt="" draggable="false">
+      <img class="tm-layer" src="${TOWN_MAP.art}" alt="" width="${TOWN_MAP.w}" height="${TOWN_MAP.h}" draggable="false">
       ${discs}
     </div></div>
     <div class="tm-top">${topBar("", "", levelPill(state))}</div>

@@ -811,10 +811,37 @@ function money(n) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-// ---- The town map: drag it about in any direction. It opens centred on the zone the player is in.
+// ---- The town map: one finger drags, a pinch zooms about the midpoint between the fingers.
+// Furthest out, the painting covers the stage (no cream around it). The nearest pinch shows TOWN_MAP.close source pixels across the stage.
+// Zone hammers stay off that overview and fade in over this slice of the zoom, so they are tappable well before the closest view.
+const DISC_FADE_START = 0.08;
+const DISC_FADE_FULL = 0.42;
 let mapPan = null;
-let mapGesture = null;
+let mapScale = 0;
+let mapAnchor = null;
+let mapPoints = new Map();
+let mapDrag = null;
+let mapPinch = null;
+let mapIgnoreTap = false;
+let mapTapTimer = 0;
 let mapGlide = 0;
+
+function mapLimits(vw, vh) {
+  const cover = Math.max(vw / TOWN_MAP.w, vh / TOWN_MAP.h);
+  const close = vw / TOWN_MAP.close;
+  return { min: cover, max: Math.max(cover, close) };
+}
+
+function discFade(scale, limits) {
+  const span = limits.max - limits.min;
+  if (span < 1e-4) return 1;
+  const start = limits.min + span * DISC_FADE_START;
+  const full = limits.min + span * DISC_FADE_FULL;
+  if (scale <= start) return 0;
+  if (scale >= full) return 1;
+  const t = (scale - start) / (full - start);
+  return t * t * (3 - 2 * t);
+}
 
 function mapBox() {
   const view = stage.querySelector(".tm-view");
@@ -822,31 +849,95 @@ function mapBox() {
   if (!view || !space) return null;
   const vw = view.clientWidth || 390;
   const vh = view.clientHeight || 844;
-  const s = Math.max(1, vw / TOWN_MAP.w, vh / TOWN_MAP.h);
-  return { view, space, vw, vh, s, mw: TOWN_MAP.w * s, mh: TOWN_MAP.h * s };
+  const limits = mapLimits(vw, vh);
+  const s = mapScale > 0 ? Math.min(limits.max, Math.max(limits.min, mapScale)) : limits.min;
+  return { view, space, vw, vh, s, limits };
 }
 
-function placeMap(box, x, y) {
-  const cx = Math.min(0, Math.max(box.vw - box.mw, x));
-  const cy = Math.min(0, Math.max(box.vh - box.mh, y));
+function placeMap(box, x, y, scale) {
+  const s = Math.min(box.limits.max, Math.max(box.limits.min, scale));
+  let mw = TOWN_MAP.w * s;
+  let mh = TOWN_MAP.h * s;
+  // At the cover scale, snap the axis that fills the stage so rounding cannot leave a gap.
+  if (Math.abs(s - box.limits.min) < 1e-4) {
+    if (box.vh / TOWN_MAP.h >= box.vw / TOWN_MAP.w) {
+      mh = box.vh;
+      mw = box.vh * (TOWN_MAP.w / TOWN_MAP.h);
+    } else {
+      mw = box.vw;
+      mh = box.vw * (TOWN_MAP.h / TOWN_MAP.w);
+    }
+  }
+  const cx = Math.min(0, Math.max(box.vw - mw, x));
+  const cy = Math.min(0, Math.max(box.vh - mh, y));
+  mapScale = s;
   mapPan = { x: cx, y: cy };
-  box.space.style.transform = "translate3d(" + cx.toFixed(1) + "px, " + cy.toFixed(1) + "px, 0) scale(" + box.s + ")";
+  mapAnchor = { mx: (box.vw / 2 - cx) / s, my: (box.vh / 2 - cy) / s };
+  box.space.style.width = mw.toFixed(2) + "px";
+  box.space.style.height = mh.toFixed(2) + "px";
+  box.space.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
+  const fade = discFade(s, box.limits);
+  box.space.querySelectorAll(".tm-disc").forEach((disc) => {
+    const label = disc.querySelector("b");
+    if (label) {
+      const frac = parseFloat(disc.style.left) / 100;
+      const center = cx + (Number.isFinite(frac) ? frac : 0) * mw;
+      const half = label.offsetWidth / 2;
+      const pad = 6;
+      let shift = 0;
+      if (center - half < pad) shift = pad - (center - half);
+      else if (center + half > box.vw - pad) shift = box.vw - pad - (center + half);
+      disc.style.setProperty("--tm-lab", shift.toFixed(1) + "px");
+    }
+    disc.style.opacity = fade.toFixed(3);
+    // A hidden hammer is not a button. It fades back in with the zoom.
+    if (fade <= 0) {
+      disc.style.pointerEvents = "none";
+      disc.setAttribute("disabled", "");
+      disc.setAttribute("aria-hidden", "true");
+    } else {
+      disc.style.pointerEvents = "auto";
+      disc.removeAttribute("disabled");
+      disc.removeAttribute("aria-hidden");
+    }
+  });
+}
+
+function settleMap() {
+  if (game.state.screen !== "town" || !mapAnchor || !(mapScale > 0)) return;
+  const box = mapBox();
+  if (!box) return;
+  const s = Math.min(box.limits.max, Math.max(box.limits.min, mapScale));
+  placeMap(box, box.vw / 2 - mapAnchor.mx * s, box.vh / 2 - mapAnchor.my * s, s);
+}
+
+function endMapPointers() {
+  window.removeEventListener("pointermove", mapMove);
+  window.removeEventListener("pointerup", mapUp, true);
+  window.removeEventListener("pointercancel", mapUp, true);
 }
 
 function wireMap() {
+  endMapPointers();
+  mapPoints.clear();
+  mapDrag = null;
+  mapPinch = null;
+  cancelAnimationFrame(mapGlide);
   if (game.state.screen !== "town") {
     mapPan = null;
-    mapGesture = null;
-    cancelAnimationFrame(mapGlide);
+    mapScale = 0;
+    mapAnchor = null;
     return;
   }
   const box = mapBox();
   if (!box) return;
   if (!mapPan) {
+    // Cover the stage, aimed at this zone. Edges that would leave a gap are pulled back in.
     const zone = TOWN_DISCS.find((row) => row.zone === (game.state.zone || 1)) || TOWN_DISCS[0];
-    placeMap(box, box.vw / 2 - zone.x * box.s, box.vh / 2 - zone.y * box.s);
+    const s = box.limits.min;
+    placeMap(box, box.vw / 2 - zone.x * TOWN_MAP.w * s, box.vh / 2 - zone.y * TOWN_MAP.h * s, s);
   } else {
-    placeMap(box, mapPan.x, mapPan.y);
+    placeMap(box, mapPan.x, mapPan.y, mapScale || box.s);
   }
   box.view.addEventListener("pointerdown", mapDown);
 }
@@ -856,57 +947,167 @@ function stageScale() {
   return rect.width / (stage.offsetWidth || 390) || 1;
 }
 
+function viewPoint(event, view) {
+  const rect = view.getBoundingClientRect();
+  const scale = rect.width / (view.clientWidth || 390) || 1;
+  return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale, cx: event.clientX, cy: event.clientY, t: performance.now() };
+}
+
+// A pinch, or a drag, must not become a tap on the hammer when the fingers lift.
+function holdMapTap() {
+  mapIgnoreTap = true;
+  suppressClick = true;
+  if (pendingPress) {
+    clearTimeout(pendingPress.timer);
+    pendingPress = null;
+  }
+}
+
+function releaseMapTapSoon() {
+  clearTimeout(mapTapTimer);
+  mapTapTimer = setTimeout(() => {
+    mapIgnoreTap = false;
+    suppressClick = false;
+  }, 400);
+}
+
+function pinchInfo() {
+  const pts = Array.from(mapPoints.values());
+  if (pts.length < 2) return null;
+  const a = pts[0];
+  const b = pts[1];
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+
+function startPinch() {
+  const info = pinchInfo();
+  if (!info || !mapPan || !(mapScale > 0)) return;
+  mapDrag = null;
+  mapPinch = {
+    dist: Math.max(1, info.dist),
+    mapX: (info.mid.x - mapPan.x) / mapScale,
+    mapY: (info.mid.y - mapPan.y) / mapScale,
+    s0: mapScale,
+  };
+}
+
+function applyPinch(box) {
+  const info = pinchInfo();
+  if (!info || !mapPinch) return;
+  // Clamp before panning. An overshoot past the limit must keep the same map point under the fingers.
+  let s = mapPinch.s0 * (Math.max(1, info.dist) / mapPinch.dist);
+  s = Math.min(box.limits.max, Math.max(box.limits.min, s));
+  placeMap(box, info.mid.x - mapPinch.mapX * s, info.mid.y - mapPinch.mapY * s, s);
+}
+
+function armDrag(id, swallow) {
+  const pt = mapPoints.get(id);
+  if (!pt || !mapPan) {
+    mapDrag = null;
+    return;
+  }
+  mapPinch = null;
+  mapDrag = {
+    id,
+    sx: pt.cx,
+    sy: pt.cy,
+    x0: mapPan.x,
+    y0: mapPan.y,
+    scale: stageScale(),
+    moved: false,
+    swallow: !!swallow,
+    samples: [{ x: pt.cx, y: pt.cy, t: pt.t }],
+  };
+}
+
 function mapDown(event) {
   if (event.button > 0 || !mapPan) return;
+  const box = mapBox();
+  if (!box) return;
   cancelAnimationFrame(mapGlide);
-  const scale = stageScale();
-  mapGesture = { id: event.pointerId, sx: event.clientX, sy: event.clientY, x0: mapPan.x, y0: mapPan.y, scale, moved: false, samples: [{ x: event.clientX, y: event.clientY, t: performance.now() }] };
+  mapPoints.set(event.pointerId, viewPoint(event, box.view));
+  if (mapPoints.size >= 2) {
+    holdMapTap();
+    startPinch();
+    box.view.classList.add("held");
+  } else {
+    armDrag(event.pointerId, false);
+  }
   window.addEventListener("pointermove", mapMove);
   window.addEventListener("pointerup", mapUp, true);
   window.addEventListener("pointercancel", mapUp, true);
 }
 
 function mapMove(event) {
-  const g = mapGesture;
+  const box = mapBox();
+  if (!box || !mapPoints.has(event.pointerId)) return;
+  mapPoints.set(event.pointerId, viewPoint(event, box.view));
+  if (mapPinch && mapPoints.size >= 2) {
+    box.view.classList.add("held");
+    applyPinch(box);
+    return;
+  }
+  const g = mapDrag;
   if (!g || event.pointerId !== g.id) return;
   const dx = (event.clientX - g.sx) / g.scale;
   const dy = (event.clientY - g.sy) / g.scale;
   if (!g.moved && Math.hypot(dx, dy) < 6) return;
-  const box = mapBox();
-  if (!box) return;
   if (!g.moved) {
     g.moved = true;
     box.view.classList.add("held");
   }
-  placeMap(box, g.x0 + dx, g.y0 + dy);
+  placeMap(box, g.x0 + dx, g.y0 + dy, mapScale);
   g.samples.push({ x: event.clientX, y: event.clientY, t: performance.now() });
   if (g.samples.length > 6) g.samples.shift();
 }
 
 function mapUp(event) {
-  const g = mapGesture;
-  if (!g || event.pointerId !== g.id) return;
-  mapGesture = null;
-  window.removeEventListener("pointermove", mapMove);
-  window.removeEventListener("pointerup", mapUp, true);
-  window.removeEventListener("pointercancel", mapUp, true);
+  if (!mapPoints.has(event.pointerId)) return;
   const box = mapBox();
+  const pinched = mapIgnoreTap || mapPinch != null;
+  mapPoints.delete(event.pointerId);
+  if (mapPoints.size >= 2 && box) {
+    holdMapTap();
+    startPinch();
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (mapPoints.size === 1 && box) {
+    if (pinched) holdMapTap();
+    armDrag(mapPoints.keys().next().value, pinched);
+    if (pinched) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return;
+  }
+  endMapPointers();
   if (box) box.view.classList.remove("held");
-  if (!g.moved) return;
-  // A drag is not a tap: the disc under the finger stays shut.
+  const drag = mapDrag;
+  mapDrag = null;
+  mapPinch = null;
+  // A drag or a pinch is not a tap: a finger that lifts on the hammer must not open the floor plan.
+  if (!pinched && !(drag && (drag.moved || drag.swallow))) return;
+  event.preventDefault();
   event.stopPropagation();
-  suppressClick = true;
-  setTimeout(() => { suppressClick = false; }, 250);
+  holdMapTap();
+  releaseMapTapSoon();
+  if (drag && drag.moved) startGlide(drag);
+}
+
+function startGlide(g) {
   const first = g.samples[0];
   const last = g.samples[g.samples.length - 1];
   const dt = Math.max(1, last.t - first.t);
+  const box = mapBox();
   if (!box || reducedMotion() || performance.now() - last.t > 80) return;
   let vx = (last.x - first.x) / dt / g.scale * 16;
   let vy = (last.y - first.y) / dt / g.scale * 16;
   const glide = () => {
     const now = mapBox();
     if (!now || !mapPan || Math.hypot(vx, vy) < 0.3) return;
-    placeMap(now, mapPan.x + vx, mapPan.y + vy);
+    placeMap(now, mapPan.x + vx, mapPan.y + vy, mapScale);
     vx *= 0.92;
     vy *= 0.92;
     mapGlide = requestAnimationFrame(glide);
@@ -1202,7 +1403,7 @@ let pressSeq = 0;
 let pendingPress = null;
 
 function runNode(node) {
-  if (!node || !node.isConnected || suppressClick) return;
+  if (!node || !node.isConnected || suppressClick || mapIgnoreTap) return;
   const action = node.dataset.act;
   audio.unlock();
   let arg;
@@ -1272,8 +1473,8 @@ window.addEventListener("click", (event) => {
 }, true);
 
 stage.addEventListener("click", (event) => {
-  if (suppressClick) {
-    suppressClick = false;
+  if (mapIgnoreTap || suppressClick) {
+    if (!mapIgnoreTap) suppressClick = false;
     return;
   }
   const node = actOf(event.target);
@@ -1529,7 +1730,7 @@ function tick() {
   }
 }
 
-window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); });
+window.addEventListener("resize", () => { fit(); fitScene(); fitBoard(); settleMap(); });
 window.addEventListener("pointerdown", () => { audio.unlock(); armIdle(); }, { once: false });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

@@ -1,11 +1,11 @@
 // Dev check for zone stars, per-zone chains, and the temporary Zone 1 test buttons.
 // Not linked from the game. Remove the Settings test buttons before release.
 import { readFileSync } from "node:fs";
-import { createGame, setReached, starsFor, unlocked, waitText, zoneAtCompletedPoint, zoneStarCount } from "../js/state.js";
+import { createGame, piecesLeftLine, setReached, starsFor, unlocked, waitText, zoneAtCompletedPoint, zonePiecesLeft, zoneStarCount } from "../js/state.js";
 import {
   ROOM_IDS, SETTINGS, callbackWaiting, chainArrives, chainOpen, itemById, itemNeeds, roomOfItem,
 } from "../js/settings.js";
-import { isRegionUnlocked, noteRegionUnlocks, openingFocus, render, townLayerSrcs } from "../js/render.js";
+import { allAvailableComplete, isRegionUnlocked, nextUnrevealed, noteRegionUnlocks, openTownVisit, openingFocus, render, settleMapCue, townLayerSrcs } from "../js/render.js";
 
 const KEY = "inkandmuffin.merge.v4";
 const rows = [];
@@ -144,13 +144,15 @@ delete SETTINGS.rooms[fakeId];
   check("region 3 stays locked with no zones in region 2", !isRegionUnlocked(3, game.state));
   game.state.screen = "town";
   const html = render(game.state, null);
-  check("region 2 fog is not drawn", !html.includes("town_fog_region_2.webp"));
+  check("region 2 fog stays until the reveal", html.includes("town_fog_region_2.webp"));
   check("later region fog still draws", html.includes("town_fog_region_3.webp"));
   check("zone 1 hammer is on the map", html.includes('data-zone="1"') && html.includes('data-stars="1"'));
   noteRegionUnlocks(game.state);
   const focus = openingFocus(game.state);
   check("map opens on region 2", focus.region === 2 && Math.abs(focus.x - 0.2504) < 1e-4 && Math.abs(focus.y - 0.6848) < 1e-4, JSON.stringify(focus));
-  check("town layers drop the lifted fog", !townLayerSrcs(game.state).includes("map/town_fog_region_2.webp"));
+  check("town layers keep fog until the reveal", townLayerSrcs(game.state).includes("map/town_fog_region_2.webp"));
+  game.state.regionRevealed[2] = true;
+  check("revealed region 2 drops its fog", !render(game.state, null).includes("town_fog_region_2.webp") && !townLayerSrcs(game.state).includes("map/town_fog_region_2.webp"));
 }
 
 // --- 6. Zone-wide orders ---
@@ -323,11 +325,135 @@ check("third callback button reaches 3 stars", zoneStarCount(buttonGame.state, 1
   check("old save still has its stages", loaded.state.stages && loaded.state.stages.sofa === null);
 }
 
-// --- 10. Gear, no planning links, service worker ---
+// --- 10. Finish sequence ---
+check("one piece left line", piecesLeftLine(1) === "One piece left. Come back for more stars!");
+check("a few pieces left line", piecesLeftLine(3) === "A few pieces left. Come back for more stars!");
+check("no line when nothing is left", piecesLeftLine(0) === "");
+
+{
+  const game = withRandom(3, () => fresh());
+  for (let guard = 0; guard < 40; guard += 1) {
+    if ((game.state.finishedRooms || []).includes("living")) break;
+    const item = nextNonCallback(game.state);
+    if (!item || roomOfItem(item.id) !== "living") break;
+    scriptedPiece(game, item);
+  }
+  check("room finish has no pop-up", !game.state.modal && !(game.state.queue || []).some((modal) => modal && modal.type === "celebrate"));
+  check("room finish hands off to the next room", game.state.afterPhoto && game.state.afterPhoto.type === "room" && game.state.afterPhoto.roomId === "kitchen" && game.state.afterPhoto.fromStage === 1 && game.state.afterPhoto.toStage === 2, JSON.stringify(game.state.afterPhoto));
+  game.state.photo = { id: "sofa", at: Date.now() };
+  game.perform("photo-done");
+  const floor = render(game.state, null);
+  check("floorplan lifts the fog and drops the new hammer", game.state.screen === "house" && floor.includes('data-arrival="kitchen"') && floor.includes("lifting") && floor.includes("drop-in") && floor.includes("fp-ring"));
+  check("floorplan sequence has no pop-up", !floor.includes("Zone complete!") && !floor.includes("is finished"));
+}
+
+{
+  const game = withRandom(11, () => {
+    const g = fresh();
+    g.perform("test-finish-zone");
+    return g;
+  });
+  check("test finish opens the map for the zone card", game.state.screen === "town" && game.state.mapCue && game.state.mapCue.type === "zone" && game.state.mapCue.zoneId === 1);
+  const paws = SETTINGS.zoneReward && SETTINGS.zoneReward.paws;
+  check("zone reward is the one settings entry", paws === 120 && Object.keys(SETTINGS.zoneReward).length === 1);
+  game.perform("show-zone-card");
+  const card = render(game.state, null);
+  check("zone card name, stars and complete line", card.includes("Our First Home") && card.includes("Zone complete!") && card.includes('data-stars="1"') && card.includes("pending-fill"));
+  check("zone card paws come from the setting", card.includes(`+${paws}`) && card.includes("Paws"));
+  check("zone card says a few pieces are left", zonePiecesLeft(game.state, 1) === 3 && card.includes("A few pieces left. Come back for more stars!"));
+  check("zone card does not say callback", !/callback/i.test(card));
+  check("zone pill stays hidden while the card is open", !card.includes('class="zone-stars map"'));
+  game.perform("dismiss");
+  check("closing the card records the star", Number(game.state.starsShown[1] ?? game.state.starsShown["1"]) === 1);
+  settleMapCue(game.state);
+  check("region 2 reveal follows the card", game.state.mapCue && game.state.mapCue.type === "reveal" && Number(game.state.mapCue.regionId) === 2);
+  const reveal = render(game.state, null);
+  check("region reveal has the fog and the banner", reveal.includes("town_fog_region_2.webp") && reveal.includes("New area unlocked"));
+  game.perform("reveal-done");
+  check("region 2 is marked revealed", !!(game.state.regionRevealed[2] || game.state.regionRevealed["2"]));
+  settleMapCue(game.state);
+  check("coming soon waits for the next map open", !(game.state.modal && game.state.modal.type === "coming-soon"));
+  game.perform("go:home");
+  game.perform("go:town");
+  openTownVisit(game.state);
+  const soon = render(game.state, null);
+  check("coming soon heading and lines", soon.includes("Your Next Build is Coming Soon") && soon.includes("You've finished every area in town for now. Ink and Muffin are getting the next one ready.") && soon.includes("Check Back Soon"));
+  check("coming soon nudge while a star is missing", soon.includes("Meanwhile, go back for any missing stars!"));
+  game.perform("dismiss");
+  game.perform("test-next-callback");
+  check("first callback reaches 2 stars", zoneStarCount(game.state, 1) === 2);
+  game.perform("go:town");
+  openTownVisit(game.state);
+  check("next map view fills the 2nd star", game.state.mapCue && game.state.mapCue.type === "stars" && Number(game.state.mapCue.zoneId) === 1 && Number(game.state.starsShown[1] ?? game.state.starsShown["1"]) === 1);
+  game.perform("stars-shown", { zone: 1 });
+  check("2nd star is then shown", Number(game.state.starsShown[1] ?? game.state.starsShown["1"]) === 2);
+  game.perform("test-next-callback");
+  check("second callback stays on 2 stars", zoneStarCount(game.state, 1) === 2);
+  game.perform("go:town");
+  openTownVisit(game.state);
+  check("no star fill when the count did not rise", !(game.state.mapCue && game.state.mapCue.type === "stars"));
+  if (game.state.modal && game.state.modal.type === "coming-soon") game.perform("dismiss");
+  game.perform("test-next-callback");
+  check("third callback reaches 3 stars", zoneStarCount(game.state, 1) === 3);
+  game.perform("go:town");
+  openTownVisit(game.state);
+  check("next map view fills the 3rd star", game.state.mapCue && game.state.mapCue.type === "stars");
+  game.perform("stars-shown", { zone: 1 });
+  const doneSoon = render(game.state, null);
+  check("coming soon drops the nudge at 3 stars", doneSoon.includes("Your Next Build is Coming Soon") && !doneSoon.includes("Meanwhile, go back for any missing stars!"));
+}
+
+{
+  const seed = fresh();
+  for (const id of ROOM_IDS) for (const item of SETTINGS.rooms[id].items) if (!item.callback) seed.state.stages[item.id] = 3;
+  const raw = JSON.parse(JSON.stringify(seed.state));
+  raw.v = 5;
+  raw.regionRevealed = { 1: true };
+  raw.starsShown = { 1: 1 };
+  raw.screen = "home";
+  const loaded = createGame(memory({ [KEY]: JSON.stringify(raw) }));
+  check("save with a starred zone and a hidden region 2 loads", zoneStarCount(loaded.state, 1) === 1 && !loaded.state.regionRevealed[2] && nextUnrevealed(loaded.state) === 2);
+  loaded.state.screen = "town";
+  loaded.state.townVisit = 8;
+  openTownVisit(loaded.state);
+  check("that save plays the reveal instead of Coming Soon", loaded.state.mapCue && loaded.state.mapCue.type === "reveal" && Number(loaded.state.mapCue.regionId) === 2 && !(loaded.state.modal && loaded.state.modal.type === "coming-soon"));
+}
+
+{
+  const seed = fresh();
+  for (const id of ROOM_IDS) for (const item of SETTINGS.rooms[id].items) if (!item.callback) seed.state.stages[item.id] = 3;
+  const raw = JSON.parse(JSON.stringify(seed.state));
+  raw.v = 5;
+  delete raw.regionRevealed;
+  delete raw.starsShown;
+  delete raw.mapCue;
+  delete raw.afterPhoto;
+  const loaded = createGame(memory({ [KEY]: JSON.stringify(raw) }));
+  check("old v51 save loads", loaded.state.v === 5 && loaded.state.stages && loaded.state.stages.sofa === 3 && zoneStarCount(loaded.state, 1) === 1);
+  noteRegionUnlocks(loaded.state);
+  check("old v51 save treats the open region as revealed", !!(loaded.state.regionRevealed[2] || loaded.state.regionRevealed["2"]) && nextUnrevealed(loaded.state) === 0);
+  check("old v51 save does not replay stars already earned", Number(loaded.state.starsShown[1] ?? loaded.state.starsShown["1"]) === 1);
+}
+
+{
+  const guide = readFileSync(new URL("../../planning/guidelines/index.html", import.meta.url), "utf8");
+  check("guidelines have Region And Zone Unlocks", guide.includes("<h3>Region And Zone Unlocks</h3>") && guide.includes("New area unlocked") && guide.includes("A few pieces left. Come back for more stars!"));
+  check("guidelines coming soon matches", guide.includes("Your Next Build is Coming Soon") && guide.includes("Check Back Soon") && guide.includes("Meanwhile, go back for any missing stars!") && !guide.includes("date to check back"));
+  check("a region with no zones is complete once revealed", (() => {
+    const game = fresh();
+    for (const id of ROOM_IDS) for (const item of SETTINGS.rooms[id].items) if (!item.callback) game.state.stages[item.id] = 3;
+    game.state.regionRevealed = { 1: true };
+    const before = allAvailableComplete(game.state);
+    game.state.regionRevealed[2] = true;
+    return before === false && allAvailableComplete(game.state) === true;
+  })());
+}
+
+// --- 11. Gear, no planning links, service worker ---
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const renderSrc = readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-check("service worker is v51", sw.includes("ink-muffin-merge-v51") && !sw.includes("ink-muffin-merge-v50"));
+check("service worker is v52", sw.includes("ink-muffin-merge-v52") && !sw.includes("ink-muffin-merge-v51"));
 check("game pages do not link to planning", !html.includes("/planning/") && !renderSrc.includes("/planning/"));
 check("settings gear stays in the top right", renderSrc.includes('class="top-right"') && renderSrc.includes('iconBtn(Assets.iconCog, "Settings", "go:settings")'));
 const settingsHtml = render(fresh().state.screen === "home" ? (() => { const g = fresh(); g.state.screen = "settings"; return g.state; })() : fresh().state, null);

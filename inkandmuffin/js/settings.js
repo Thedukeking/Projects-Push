@@ -385,6 +385,10 @@ export const SETTINGS = {
   },
 
   roomClear: { paws: 80, coins: 20 },
+  // The one reward for finishing a zone (every non-callback piece built). The card and the grant both read this object.
+  // Change a number here, or add another kind (coins, energy, gift), and nothing else needs editing.
+  // 120 paws is one and a half times the room-clear paw gift (80), and well under the four room gifts together.
+  zoneReward: { paws: 120 },
 
   chains: {
     // Chains follow planning/plan-data.js. art holds the icon file per tier; null means no art yet, so that tier is held back.

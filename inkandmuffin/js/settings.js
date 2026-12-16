@@ -66,6 +66,9 @@ export const SETTINGS = {
   zones: {
     1: { name: "Our First Home", floorplan: "house", art: "map/zone1_floorplan.webp", fog: "map/zone1_fog_", size: [780, 1076], fogPad: 56 },
   },
+  // Display names for zones that are not built yet. Callback pop-ups use these instead of "Zone 2".
+  // Books open in Zone 2, so the Reading Hammock says this name. Remove it once that zone has its own entry above.
+  zoneNames: { 2: "Bookshop" },
 
   baskets: {
     yarn: "Yarn Basket",
@@ -465,9 +468,9 @@ export function itemById(id) {
   return allItems().find((item) => item.id === id);
 }
 
-// The furthest area and level the game has opened. Chains from later levels stay out of the drops until then.
-// Finishing a room moves it on (see state.js setReached).
-export const REACHED = { area: 1, level: 1 };
+// How far the player has reached in each zone. A chain opens only when its own zone has reached its level.
+// Finishing one zone never opens another zone's chains (see state.js setReached).
+export const REACHED = { area: 1, level: 1, zones: { 1: 1 } };
 
 // A callback piece waits while any chain its order asks for has not arrived yet.
 export function callbackWaiting(item) {
@@ -479,19 +482,30 @@ export function waitingChains(item) {
   return [...new Set(itemNeeds(item).map((need) => need.chain).filter((chain) => !chainOpen(chain)))];
 }
 
-// Where a waiting chain arrives, for the locked hammer line: a room in this zone, or a later zone.
-export function chainArrives(chain) {
+// Where a waiting chain arrives, for the locked hammer line.
+// Same zone as the piece: that zone's room at the chain's level. Another zone: the zone's display name.
+export function chainArrives(chain, fromZone) {
   const unlock = (SETTINGS.chains[chain] || {}).unlock || { area: 1, level: 1 };
-  if (unlock.area !== 1) return `Zone ${unlock.area}`;
-  const room = ROOM_IDS.map((id) => SETTINGS.rooms[id]).find((row) => row.level === unlock.level);
-  return room ? `The ${room.name}` : `Zone 1 Level ${unlock.level}`;
+  const zoneId = Number(unlock.area) || 1;
+  const level = Number(unlock.level) || 1;
+  const room = ROOM_IDS.map((id) => SETTINGS.rooms[id]).find((row) => (Number(row.zone) || 1) === zoneId && Number(row.level) === level);
+  const origin = fromZone == null ? zoneId : (Number(fromZone) || 1);
+  if (origin === zoneId && room) return `The ${room.name}`;
+  const named = SETTINGS.zones[zoneId];
+  if (named && named.name) return named.name;
+  const extra = SETTINGS.zoneNames && SETTINGS.zoneNames[zoneId];
+  if (extra) return extra;
+  return room ? room.name : "";
 }
 
-
+// Open only once the player has reached this chain's own zone and level. Another zone's progress does not count.
 export function chainOpen(id) {
   const chain = SETTINGS.chains[id];
   if (!chain || !chain.unlock) return true;
-  return chain.unlock.area < REACHED.area || (chain.unlock.area === REACHED.area && chain.unlock.level <= REACHED.level);
+  const zone = Number(chain.unlock.area) || 1;
+  const level = Number(chain.unlock.level) || 1;
+  const got = Number(REACHED.zones && REACHED.zones[zone]) || 0;
+  return got >= level;
 }
 
 export function chainArt(id, tier) {

@@ -3,7 +3,8 @@ import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
   SETTINGS, builtCount, chainName, chainSources, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, genKnown, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
 import {
-  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText, zoneStarCount,
+  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, piecesLeftLine, unlocked, waitText,
+  zonePiecesLeft, zoneStarCount, starsShownFor,
 } from "./state.js";
 
 export { PHOTO_COUNT_MS, PHOTO_MS };
@@ -476,6 +477,8 @@ function modalHtml(state) {
   if (modal.type === "gift") return `<div class="scrim" data-act="dismiss">${giftBody(modal)}</div>`;
   if (modal.type === "treat") return `<div class="scrim">${treatBody()}</div>`;
   if (modal.type === "celebrate") return `<div class="scrim" data-act="dismiss">${celebrateBody(state, modal)}</div>`;
+  if (modal.type === "zone-card") return `<div class="scrim" data-act="dismiss">${zoneCardBody(state, modal)}</div>`;
+  if (modal.type === "coming-soon") return `<div class="scrim" data-act="dismiss">${comingSoonBody(state)}</div>`;
   if (modal.type === "spend") return `<div class="scrim" data-act="dismiss">${spendBody(state)}</div>`;
   if (modal.type === "order") return `<div class="scrim" data-act="dismiss">${orderBody(state)}</div>`;
   if (modal.type === "storage") return `<div class="scrim" data-act="dismiss">${storageBody(state)}</div>`;
@@ -658,6 +661,62 @@ function celebrateBody(state, modal) {
     </div>
     <p>${modal.text}</p>
     <button class="plate green lg" data-act="dismiss"><span class="btn-label">Wonderful</span></button>
+  </div>`;
+}
+
+const REWARD_FACE = {
+  paws: { icon: Assets.paw, word: "Paws" },
+  coins: { icon: Assets.coin, word: "Coins" },
+  energy: { word: "Energy" },
+  gift: { icon: Assets.giftClosed, word: "Gift" },
+  giftBox: { icon: Assets.giftClosed, word: "Gift" },
+};
+
+function rewardBlock(reward) {
+  return Object.entries(reward || {}).map(([kind, raw]) => {
+    const n = Math.floor(Number(raw));
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const face = REWARD_FACE[kind] || { word: kind.charAt(0).toUpperCase() + kind.slice(1) };
+    const icon = face.icon ? img(face.icon, face.word) : "";
+    return `<p class="reward-line">${icon}<span class="num">+${fmt(n)}</span> ${face.word}</p>`;
+  }).join("");
+}
+
+function cardStars(count, at) {
+  const n = Math.max(0, Math.min(3, Math.floor(Number(count)) || 0));
+  const gone = Math.max(0, Date.now() - Number(at || Date.now()));
+  const slot = (i) => {
+    const on = i <= n;
+    const empty = img(Assets.zoneStarEmpty, "");
+    if (!on) return `<span class="star-slot">${empty}</span>`;
+    const vars = `--i:${i - 1};--d:-${gone}ms`;
+    return `<span class="star-slot">${empty}${img(Assets.zoneStarFilled, "", `class="pending-fill" style="${vars}"`)}<i class="twinkle" style="${vars}"></i></span>`;
+  };
+  return `<span class="zone-stars card-stars go" data-stars="${n}">${slot(1)}${slot(2)}${slot(3)}</span>`;
+}
+
+function zoneCardBody(state, modal) {
+  const zoneId = Number(modal.zoneId) || 1;
+  const zone = SETTINGS.zones[zoneId] || { name: "Zone" };
+  const left = piecesLeftLine(zonePiecesLeft(state, zoneId));
+  return `<div class="card zone-card" data-act="stop">
+    <div class="zone-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
+    ${cardStars(modal.stars, modal.at)}
+    <h2>Zone complete!</h2>
+    ${rewardBlock(SETTINGS.zoneReward)}
+    ${left ? `<p class="left-line">${left}</p>` : ""}
+    <button class="plate green lg" data-act="dismiss"><span class="btn-label">OK</span></button>
+  </div>`;
+}
+
+function comingSoonBody(state) {
+  const nudge = anyZoneShort(state);
+  return `<div class="card town-soon" data-act="stop">
+    <h2>Your Next Build is Coming Soon</h2>
+    <p>You've finished every area in town for now. Ink and Muffin are getting the next one ready.</p>
+    <p class="soon-kicker">Check Back Soon</p>
+    ${nudge ? `<p class="left-line">Meanwhile, go back for any missing stars!</p>` : ""}
+    <button class="plate green lg" data-act="dismiss"><span class="btn-label">OK</span></button>
   </div>`;
 }
 
@@ -988,12 +1047,16 @@ const pct = (part, whole) => `${(part / whole * 100).toFixed(4)}%`;
 
 function house(state) {
   const zone = currentZone(state);
+  const zoneId = Number(state.zone) || 1;
+  const arrival = state.arrival && Number(state.arrival.zoneId) === zoneId ? state.arrival : null;
   let stage = 0;
   for (const id of FOG_ORDER) {
     if (!roomUnlocked(state, id)) break;
     stage += 1;
   }
   stage = Math.max(1, Math.min(FOG_ORDER.length, stage));
+  if (arrival && arrival.toStage) stage = arrival.toStage;
+  const elapsed = arrival ? Math.max(0, Date.now() - Number(arrival.at || 0)) : 0;
   // The art sits in a slot sized from its own shape, so a taller floorplan fits the same way.
   const [w, h] = zone.size || [780, 1076];
   const pad = zone.fogPad || 0;
@@ -1003,17 +1066,34 @@ function house(state) {
     const at = FLOORPLAN_DISCS[id];
     const meta = SETTINGS.house.find((row) => row.id === id) || { name: id };
     const pos = `style="left:${pct(at.x, w)};top:${pct(at.y, h)}"`;
+    const arriving = arrival && arrival.roomId === id;
+    // The ring travels on its own during the drop, then sits on the new room once that drop is done.
+    const current = !arrival && id === state.roomId ? " current" : "";
+    const fresh = !arrival && state.freshRoom === id ? " fresh" : "";
+    const spark = arriving ? `<i class="twinkle hammer-spark"></i>` : "";
     return roomUnlocked(state, id)
-      ? `<button class="fp-disc open${id === state.roomId ? " current" : ""}${done(id) ? " done" : " work"}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${done(id) ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc()}</button>`
+      ? `<button class="fp-disc open${current}${fresh}${done(id) ? " done" : " work"}${arriving ? " drop-in" : ""}" data-act="room:${id}" data-room="${id}" aria-label="${meta.name}${done(id) ? " Finished" : ""}" ${pos}>${done(id) ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc()}${spark}</button>`
       : `<button class="fp-disc lock" data-act="soon:${meta.name}" data-room="${id}" aria-label="${meta.name} locked" ${pos}>${img(Assets.discPadlock, "")}</button>`;
   }).join("");
+  const ring = (() => {
+    if (!arrival) return "";
+    const from = FLOORPLAN_DISCS[arrival.prevRoomId];
+    const to = FLOORPLAN_DISCS[arrival.roomId];
+    if (!from || !to) return "";
+    return `<span class="fp-ring" style="--x0:${pct(from.x, w)};--y0:${pct(from.y, h)};--x1:${pct(to.x, w)};--y1:${pct(to.y, h)};--d:-${Math.min(elapsed, 1400)}ms"></span>`;
+  })();
   // The fog image has a margin all round so it can drift past the art onto the cream.
   const fogBox = `left:-${pct(pad, w)};top:-${pct(pad, h)};width:${pct(w + 2 * pad, w)};height:${pct(h + 2 * pad, h)}`;
-  return `<div class="screen floorplan" data-stage="${stage}">
+  const lift = arrival && arrival.fromStage && arrival.fromStage !== stage
+    ? `<img class="fp-fog lifting" src="${zone.fog}${arrival.fromStage}.webp" alt="" draggable="false" style="${fogBox};--d:-${Math.min(elapsed, 1200)}ms">`
+    : "";
+  return `<div class="screen floorplan" data-stage="${stage}"${arrival ? ` data-arrival="${arrival.roomId}"` : ""}>
     <div class="fp-slot"><div class="fp-art" style="--ar:${w} / ${h};--arn:${(w / h).toFixed(5)}">
       <img class="fp-layer" src="${zone.art}" alt="" draggable="false">
       <img class="fp-fog" src="${zone.fog}${stage}.webp" alt="" draggable="false" style="${fogBox}">
+      ${lift}
       ${discs}
+      ${ring}
     </div></div>
     <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b>${zoneStarRow(state, state.zone || 1, "floor")}</div>
     <div class="fp-top">${topBar("", "", "")}</div>
@@ -1070,6 +1150,13 @@ export function isRegionUnlocked(n, state) {
 }
 
 // Stamp a region the first time it is open. Region 1 stays at 0 so a later region is always the more recent one.
+function isRegionRevealed(state, id) {
+  if (Number(id) === 1) return true;
+  const book = state && state.regionRevealed;
+  if (!book || typeof book !== "object") return false;
+  return !!(book[id] || book[String(id)]);
+}
+
 export function noteRegionUnlocks(state) {
   if (!state.regionUnlockedAt || typeof state.regionUnlockedAt !== "object" || Array.isArray(state.regionUnlockedAt)) {
     state.regionUnlockedAt = {};
@@ -1084,7 +1171,129 @@ export function noteRegionUnlocks(state) {
       changed = true;
     }
   }
+  // An old save has no reveal book. Regions already unlocked were already on the map, so they count as revealed.
+  // Region 1 is always revealed. A book that exists is left alone, so a pending reveal can stay pending.
+  if (!state.regionRevealed || typeof state.regionRevealed !== "object" || Array.isArray(state.regionRevealed)) {
+    state.regionRevealed = { 1: true };
+    for (const id of ids) if (isRegionUnlocked(id, state)) state.regionRevealed[id] = true;
+    changed = true;
+  }
+  if (!state.regionRevealed[1]) {
+    state.regionRevealed[1] = true;
+    changed = true;
+  }
   return changed;
+}
+
+export function regionZones(regionId) {
+  return zonesInRegion(regionId);
+}
+
+export function regionIsComplete(state, id) {
+  if (!isRegionUnlocked(id, state)) return false;
+  const zones = zonesInRegion(id);
+  if (!zones.length) return isRegionRevealed(state, id);
+  return zones.every((zoneId) => zoneStarCount(state, zoneId) >= 1);
+}
+
+export function allAvailableComplete(state) {
+  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)];
+  const open = ids.filter((id) => isRegionUnlocked(id, state));
+  return open.length > 0 && open.every((id) => regionIsComplete(state, id));
+}
+
+export function anyZoneShort(state) {
+  return TOWN_DISCS.some((disc) => isRegionUnlocked(disc.region || 1, state) && zoneStarCount(state, disc.zone) < 3);
+}
+
+export function nextUnrevealed(state) {
+  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)].sort((a, b) => a - b);
+  for (const id of ids) {
+    if (id === 1) continue;
+    if (isRegionUnlocked(id, state) && !isRegionRevealed(state, id)) return id;
+  }
+  return 0;
+}
+
+function nextUnshownStar(state) {
+  for (const disc of TOWN_DISCS) {
+    const region = disc.region || 1;
+    if (!isRegionUnlocked(region, state) || !isRegionRevealed(state, region)) continue;
+    const count = zoneStarCount(state, disc.zone);
+    const shown = starsShownFor(state, disc.zone);
+    if (shown == null) continue;
+    if (shown < count) return disc.zone;
+  }
+  return 0;
+}
+
+const TOWN_HANDLED = Symbol("townHandled");
+
+// Once per map open: a pending reveal, else a star filling in, else the Coming Soon card.
+export function openTownVisit(state) {
+  if (!state || state.screen !== "town") return false;
+  noteRegionUnlocks(state);
+  const visit = Number(state.townVisit) || 0;
+  if (state[TOWN_HANDLED] === visit) return false;
+  state[TOWN_HANDLED] = visit;
+  if (state.mapCue && (state.mapCue.type === "zone" || state.mapCue.type === "reveal" || state.mapCue.type === "stars")) return false;
+  const revealId = nextUnrevealed(state);
+  if (revealId) {
+    if (!state.modal || state.modal.type !== "zone-card") state.modal = null;
+    state.mapCue = { type: "reveal", regionId: revealId };
+    state.afterStars = "";
+    return true;
+  }
+  const starZone = nextUnshownStar(state);
+  if (starZone) {
+    if (state.modal && state.modal.type === "coming-soon") state.modal = null;
+    state.mapCue = { type: "stars", zoneId: starZone };
+    state.afterStars = allAvailableComplete(state) ? "soon" : "";
+    return true;
+  }
+  if (allAvailableComplete(state) && !(state.modal && state.modal.type === "zone-card")) {
+    state.modal = { type: "coming-soon" };
+    return true;
+  }
+  return false;
+}
+
+export function settleMapCue(state) {
+  if (!state || !state.mapCue || state.mapCue.type !== "reveal-check") return false;
+  const id = nextUnrevealed(state);
+  if (id) {
+    state.mapCue = { type: "reveal", regionId: id };
+    return true;
+  }
+  state.mapCue = null;
+  if (state.afterStars === "soon" && !state.modal) {
+    state.afterStars = "";
+    state.modal = { type: "coming-soon" };
+  } else state.afterStars = "";
+  return true;
+}
+
+export function zoneMapPoint(zoneId) {
+  const disc = TOWN_DISCS.find((row) => row.zone === Number(zoneId));
+  if (!disc) return { x: 0.5, y: 0.5 };
+  return { x: disc.x, y: disc.y };
+}
+
+export function regionMapPoint(regionId) {
+  const id = Number(regionId);
+  const discs = TOWN_DISCS.filter((row) => (row.region || 1) === id);
+  if (!discs.length && TOWN_REGION_FOCUS[id]) return { ...TOWN_REGION_FOCUS[id] };
+  if (!discs.length) return { x: 0.5, y: 0.5 };
+  return {
+    x: discs.reduce((sum, row) => sum + row.x, 0) / discs.length,
+    y: discs.reduce((sum, row) => sum + row.y, 0) / discs.length,
+  };
+}
+
+export function revealStartPoint(regionId) {
+  const region = TOWN_REGIONS[Number(regionId)];
+  const prev = region && region.unlockedBy != null ? Number(region.unlockedBy) : 1;
+  return regionMapPoint(prev);
 }
 
 // The map opens on the middle of the hammers in the most recently unlocked region.
@@ -1115,27 +1324,41 @@ export function openingFocus(state) {
 function zoneStarRow(state, zoneId, kind) {
   const count = zoneStarCount(state, zoneId);
   if (!count) return "";
+  const held = kind === "map" && (
+    (state.modal && state.modal.type === "zone-card" && Number(state.modal.zoneId) === Number(zoneId))
+    || (state.mapCue && state.mapCue.type === "zone" && Number(state.mapCue.zoneId) === Number(zoneId))
+  );
+  if (held) return "";
+  const recorded = kind === "map" ? starsShownFor(state, zoneId) : null;
+  const shown = recorded == null ? count : Math.max(0, Math.min(count, recorded));
+  const popping = kind === "map" && state.pillAt && Number(state.pillAt.zoneId) === Number(zoneId) && Date.now() - Number(state.pillAt.at) < 900;
   const star = (n) => {
-    const src = n <= count ? Assets.zoneStarFilled : Assets.zoneStarEmpty;
-    return `<img class="zone-star" src="${src}" alt="" draggable="false">`;
+    if (n <= shown) return `<span class="star-slot">${img(Assets.zoneStarFilled, "")}</span>`;
+    if (n <= count) {
+      const i = n - shown - 1;
+      return `<span class="star-slot">${img(Assets.zoneStarEmpty, "")}${img(Assets.zoneStarFilled, "", `class="pending-fill" style="--i:${i}"`)}<i class="twinkle" style="--i:${i}"></i></span>`;
+    }
+    return `<span class="star-slot">${img(Assets.zoneStarEmpty, "")}</span>`;
   };
   const label = kind === "map" ? ` aria-hidden="true"` : ` aria-label="${count} of 3 stars"`;
-  return `<span class="zone-stars ${kind}" data-stars="${count}"${label}>${star(1)}${star(2)}${star(3)}</span>`;
+  return `<span class="zone-stars ${kind}${popping ? " pill-in" : ""}" data-stars="${count}" data-shown="${shown}"${label}>${star(1)}${star(2)}${star(3)}</span>`;
 }
 
 // Permanent edge fog. Drop a side from this list when that side of the map is expanded.
 // map/town_fog_edge.webp is the combined reference and is never drawn with these.
 export const TOWN_FOG_EDGES = ["top", "right", "bottom", "left"];
 
-function fogOverlay(src, kind) {
-  return `<img class="tm-fog ${kind}" src="${src}" alt="" width="${TOWN_MAP.w}" height="${TOWN_MAP.h}" draggable="false">`;
+function fogOverlay(src, kind, region) {
+  const data = region ? ` data-region="${region}"` : "";
+  return `<img class="tm-fog ${kind}" src="${src}" alt="" width="${TOWN_MAP.w}" height="${TOWN_MAP.h}" draggable="false"${data}>`;
 }
 
 // Base art plus every overlay the current unlocks will draw, so they can be decoded together.
 export function townLayerSrcs(state) {
+  noteRegionUnlocks(state);
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)
-    .filter((n) => !isRegionUnlocked(n, state))
+    .filter((n) => !isRegionUnlocked(n, state) || !isRegionRevealed(state, n))
     .map((n) => `map/town_fog_region_${n}.webp`);
   const edges = TOWN_FOG_EDGES.map((side) => `map/town_fog_edge_${side}.webp`);
   return [TOWN_MAP.art, ...regions, ...edges];
@@ -1161,8 +1384,15 @@ export const TOWN_REGION_FOCUS = {
 };
 
 function town(state) {
+  noteRegionUnlocks(state);
   const viewed = Number(state.viewedZone) || Number(state.zone) || 1;
-  const discs = TOWN_DISCS.filter((at) => isRegionUnlocked(at.region || 1, state)).map((at) => {
+  const revealing = state.mapCue && state.mapCue.type === "reveal" ? Number(state.mapCue.regionId) : 0;
+  const discs = TOWN_DISCS.filter((at) => {
+    const region = at.region || 1;
+    if (!isRegionUnlocked(region, state)) return false;
+    if (isRegionRevealed(state, region)) return true;
+    return region === revealing;
+  }).map((at) => {
     const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
     // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
     // The property name stays in the accessible name only. It is not drawn under the hammer.
@@ -1171,15 +1401,20 @@ function town(state) {
     const mark = done ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc();
     const spot = `left:${(at.x * 100).toFixed(4)}%;top:${(at.y * 100).toFixed(4)}%`;
     const current = at.zone === viewed ? " current" : "";
+    const arriving = (at.region || 1) === revealing;
+    const spark = arriving ? `<i class="twinkle hammer-spark"></i>` : "";
     const starLabel = stars ? `, ${stars} of 3 stars` : "";
-    return `<button class="tm-disc${done ? " done" : " work"}${current}" data-act="zone:${at.zone}" data-zone="${at.zone}" data-stars="${stars}" aria-label="${zone.name}${done ? " Finished" : ""}${starLabel}" style="${spot}">${mark}${zoneStarRow(state, at.zone, "map")}</button>`;
+    return `<button class="tm-disc${done ? " done" : " work"}${current}${arriving ? " hold-out reveal-hammer" : ""}" data-act="zone:${at.zone}" data-zone="${at.zone}" data-stars="${stars}" aria-label="${zone.name}${done ? " Finished" : ""}${starLabel}" style="${spot}">${mark}${spark}${zoneStarRow(state, at.zone, "map")}</button>`;
   }).join("");
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)
-    .filter((n) => !isRegionUnlocked(n, state))
-    .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, "tm-region"))
+    .filter((n) => !isRegionUnlocked(n, state) || !isRegionRevealed(state, n))
+    .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, "tm-region", n))
     .join("");
   const edges = TOWN_FOG_EDGES.map((side) => fogOverlay(`map/town_fog_edge_${side}.webp`, "tm-edge")).join("");
+  const banner = state.mapCue && state.mapCue.type === "reveal"
+    ? `<div class="area-banner" data-area-banner>New area unlocked</div>`
+    : "";
   const left = (TOWN_MAP.pad / TOWN_MAP.w * 100).toFixed(4);
   const top = (TOWN_MAP.pad / TOWN_MAP.h * 100).toFixed(4);
   const width = (TOWN_MAP.artW / TOWN_MAP.w * 100).toFixed(4);
@@ -1191,6 +1426,7 @@ function town(state) {
       ${discs}
       ${edges}
     </div></div>
+    ${banner}
     <div class="tm-top">${topBar("", "", levelPill(state))}</div>
     <footer class="dock roomdock fp-dock tm-dock"><div class="dock-row three">${dockBox(Assets.iconHome, "Menu", 'data-act="go:home"')}</div></footer>
   </div>`;

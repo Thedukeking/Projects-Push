@@ -245,6 +245,12 @@ export function freshState() {
     viewedZone: 1,
     // When each region first unlocked. Region 1 is the original, so it stays the oldest.
     regionUnlockedAt: { 1: 0 },
+    // Regions whose reveal has already played. Region 1 starts revealed. Null means an old save still to migrate.
+    regionRevealed: { 1: true },
+    // Last star count drawn on each zone's map pill. A missing key means "already showing the current count".
+    starsShown: {},
+    // Bumps each time the map is opened, so a visit can show its reveal or Coming Soon card once.
+    townVisit: 0,
     townFrom: "board",
     styleMode: false,
     finished: false,
@@ -354,11 +360,22 @@ function sanitize(raw) {
   state.viewedZone = SETTINGS.zones[raw.viewedZone] ? Number(raw.viewedZone) : state.zone;
   state.regionUnlockedAt = cleanStamps(raw.regionUnlockedAt);
   if (state.regionUnlockedAt[1] == null) state.regionUnlockedAt[1] = 0;
+  state.regionRevealed = cleanRevealed(raw.regionRevealed);
+  state.starsShown = cleanStarsShown(raw, state);
+  state.townVisit = Math.max(0, Math.floor(Number(raw.townVisit)) || 0);
+  // A half-played reveal, photo handoff or floorplan drop does not resume. The map open plays anything still owed.
+  state.mapCue = null;
+  state.arrival = null;
+  state.afterPhoto = null;
+  state.afterStars = "";
+  state.pillAt = null;
+  state.freshRoom = ROOM_IDS.includes(raw.freshRoom) ? raw.freshRoom : "";
   // Older saves kept a "came back" star record. Stars no longer use it. Drop it so the save still loads.
   delete state.zoneLeft;
   delete state.zoneReturned;
   delete state.callbackEarly;
   delete state.zoneMile;
+  if (state.modal && (state.modal.type === "zone-card" || state.modal.type === "coming-soon" || state.modal.type === "celebrate")) state.modal = null;
   state.townFrom = SCREENS.includes(raw.townFrom) && raw.townFrom !== "town" ? raw.townFrom : "board";
   scrub(state);
   seedSeen(state);
@@ -428,6 +445,31 @@ function cleanZoneReached(raw, finishedRooms) {
   return out;
 }
 
+function cleanRevealed(raw) {
+  // Missing means the save is from before reveals. noteRegionUnlocks marks what was already on screen.
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out = { 1: true };
+  for (const [key, value] of Object.entries(raw)) if (value) out[key] = true;
+  return out;
+}
+
+function cleanStarsShown(raw, state) {
+  const zones = Object.keys(SETTINGS.zones);
+  // An old save has no book. Treat every current star as already shown so it does not sparkle again.
+  if (!raw.starsShown || typeof raw.starsShown !== "object" || Array.isArray(raw.starsShown)) {
+    const shown = {};
+    for (const id of zones) shown[id] = zoneStarCount(state, Number(id));
+    return shown;
+  }
+  const shown = {};
+  for (const id of zones) {
+    const key = Object.prototype.hasOwnProperty.call(raw.starsShown, id) ? id : String(Number(id));
+    const n = Math.floor(Number(raw.starsShown[key]));
+    shown[id] = Number.isFinite(n) && n >= 0 && n <= 3 ? n : zoneStarCount(state, Number(id));
+  }
+  return shown;
+}
+
 function cleanStamps(raw) {
   const out = {};
   if (!raw || typeof raw !== "object") return out;
@@ -481,6 +523,57 @@ export function zoneStarCount(state, zoneId) {
   const callbacks = zoneCallbacks(zone);
   const built = callbacks.filter((item) => (state.stages[item.id] ?? 0) >= 3).length;
   return starsFor(callbacks.length, built);
+}
+
+// Callback pieces not built yet, whether or not their chain has arrived.
+export function zonePiecesLeft(state, zoneId) {
+  return zoneCallbacks(zoneId).filter((item) => (state.stages[item.id] ?? 0) < 3).length;
+}
+
+export function piecesLeftLine(count) {
+  const n = Math.floor(Number(count)) || 0;
+  if (n === 1) return "One piece left. Come back for more stars!";
+  if (n > 1) return "A few pieces left. Come back for more stars!";
+  return "";
+}
+
+// Known reward kinds. A new kind in SETTINGS.zoneReward is stored and still shown on the card.
+const REWARD_GRANT = {
+  paws: (state, n) => addPaws(state, n),
+  coins: (state, n) => addCoins(state, n),
+  energy: (state, n) => { state.energy = money(state.energy) + n; },
+  gift: (state, n) => { state.gifts = money(state.gifts) + n; },
+  giftBox: (state, n) => { state.gifts = money(state.gifts) + n; },
+};
+
+export function grantReward(state, reward) {
+  const given = [];
+  for (const [kind, raw] of Object.entries(reward || {})) {
+    const n = Math.floor(Number(raw));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const grant = REWARD_GRANT[kind];
+    if (grant) grant(state, n);
+    else {
+      if (!state.bonus || typeof state.bonus !== "object") state.bonus = {};
+      state.bonus[kind] = money(state.bonus[kind]) + n;
+    }
+    given.push({ kind, n });
+  }
+  return given;
+}
+
+function starBook(state) {
+  if (!state.starsShown || typeof state.starsShown !== "object" || Array.isArray(state.starsShown)) state.starsShown = {};
+  return state.starsShown;
+}
+
+export function starsShownFor(state, zoneId) {
+  const book = state && state.starsShown;
+  if (!book || typeof book !== "object") return null;
+  const key = String(Number(zoneId) || 1);
+  if (Object.prototype.hasOwnProperty.call(book, key)) return Number(book[key]);
+  if (Object.prototype.hasOwnProperty.call(book, Number(key))) return Number(book[Number(key)]);
+  return null;
 }
 
 function floorplanScreen(zoneId) {
@@ -927,12 +1020,19 @@ export function backTarget(state) {
 
 function go(state, screen, effects, back = false) {
   if (!SCREENS.includes(screen)) return fail();
+  const from = state.screen;
   // Going back forgets the trail, so Back never bounces between two screens. Settings is not a place to go back to.
   if (back || screen === "settings" || state.screen === "settings") navPrev = "";
   else if (screen !== state.screen) navPrev = state.screen;
   if (state.screen === "home" && screen !== "home") state.skipTreat = false;
   // The town map's Back button returns to the screen it was opened from.
-  if (screen === "town" && state.screen !== "town") state.townFrom = state.screen;
+  if (screen === "town" && from !== "town") {
+    state.townFrom = from;
+    state.townVisit = (Number(state.townVisit) || 0) + 1;
+  }
+  // Leaving the map drops a reveal or star glide. A zone card that has not opened yet stays queued.
+  if (from === "town" && screen !== "town" && state.mapCue && state.mapCue.type !== "zone") state.mapCue = null;
+  if (screen !== floorplanScreen(state.zone)) state.arrival = null;
   state.modal = null;
   state.photo = null;
   state.wave = [];
@@ -1571,12 +1671,7 @@ function buildPiece(state, id, effects) {
   state.reactUntil = Date.now() + 900;
   effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
-  const cheerModal = finishRoom(state, roomOfItem(id));
-  if (cheerModal) {
-    state.queue = state.queue.filter((modal) => modal.type !== "info");
-    state.queue.push(cheerModal);
-    effects.push({ sound: "win" });
-  }
+  finishRoom(state, roomOfItem(id));
 
   // No pop-up: the game heads back to the room for the photo. Anything already showing waits its turn.
   if (state.modal && state.modal.type !== "piece-order") state.queue.unshift(state.modal);
@@ -1596,7 +1691,20 @@ function nextRoomInZone(room) {
   return id ? { id, room: SETTINGS.rooms[id] } : null;
 }
 
-// A room is finished once its required pieces are built. That opens the next room in the same zone, and that zone's chains.
+// Fog stages follow the room order. One stage per room open, stopping at the first room still locked.
+function fogStageNow(state) {
+  const order = ["living", "kitchen", "bedroom", "garden"];
+  let stage = 0;
+  for (const id of order) {
+    if (id !== "living" && !(state.unlockedRooms || []).includes(id)) break;
+    stage += 1;
+  }
+  return Math.max(1, Math.min(order.length, stage || 1));
+}
+
+// A room is finished once its required pieces are built. That opens the next room in the same zone.
+// The room-clear gift is added here and counted up with the photo. There is no pop-up.
+// The zone's last room also grants SETTINGS.zoneReward and hands off to the map card.
 function finishRoom(state, roomId) {
   const room = SETTINGS.rooms[roomId];
   if (!room || (state.finishedRooms || []).includes(roomId)) return null;
@@ -1609,28 +1717,36 @@ function finishRoom(state, roomId) {
   addPaws(state, gift.paws);
   addCoins(state, gift.coins);
   const zoneId = Number(room.zone) || 1;
-  const zoneName = (SETTINGS.zones[zoneId] && SETTINGS.zones[zoneId].name) || (SETTINGS.zoneNames && SETTINGS.zoneNames[zoneId]) || "this zone";
   const next = nextRoomInZone(room);
-  let line = `Every room in ${zoneName} is finished.`;
   if (next) {
+    const fromStage = fogStageNow(state);
     if (!state.zoneReached || typeof state.zoneReached !== "object") state.zoneReached = {};
     state.zoneReached[zoneId] = Math.max(Number(state.zoneReached[zoneId]) || 1, Number(next.room.level) || 1);
     if (!state.unlockedRooms.includes(next.id)) state.unlockedRooms.push(next.id);
     setReached(state);
-    line = `The ${next.room.name} is unlocked on the Floorplan.`;
+    state.afterPhoto = {
+      type: "room",
+      zoneId,
+      roomId: next.id,
+      prevRoomId: roomId,
+      fromStage,
+      toStage: Math.min(4, fromStage + 1),
+    };
+    return null;
   }
-  return {
-    type: "celebrate",
-    coins: gift.coins,
-    paws: gift.paws,
-    title: room.name,
-    text: `The ${room.name} is finished. ${line} Here are ${fmt(gift.paws)} paws and ${fmt(gift.coins)} coins.`,
-  };
+  grantReward(state, SETTINGS.zoneReward);
+  const book = starBook(state);
+  const key = String(zoneId);
+  if (!Object.prototype.hasOwnProperty.call(book, key)) book[key] = 0;
+  state.afterPhoto = { type: "zone", zoneId };
+  return null;
 }
 
 // Moving to another open room from the Floorplan. Its own orders come back to the board; the others wait.
 function enterRoom(state, id, effects) {
   if (!ROOM_IDS.includes(id) || !(state.unlockedRooms || []).includes(id)) return fail();
+  if (state.freshRoom === id) state.freshRoom = "";
+  state.arrival = null;
   state.roomId = id;
   ROOM.id = id;
   const room = SETTINGS.rooms[id];
@@ -1772,13 +1888,22 @@ function playPieceForTest(state, item) {
   skipTestPopups(state);
 }
 
-function testFinishZone(state) {
+function testFinishZone(state, effects) {
   for (let guard = 0; guard < 80; guard += 1) {
     const item = nextZoneTarget(state, 1, false, false);
     if (!item) break;
     playPieceForTest(state, item);
   }
   skipTestPopups(state);
+  const next = state.afterPhoto;
+  state.afterPhoto = null;
+  if (next && next.type === "zone") {
+    const zoneId = Number(next.zoneId) || 1;
+    state.zone = zoneId;
+    state.viewedZone = zoneId;
+    state.mapCue = { type: "zone", zoneId };
+    go(state, "town", effects || []);
+  }
 }
 
 function testNextCallback(state) {
@@ -1866,7 +1991,84 @@ function apply(state, action, arg, effects) {
   if (action === "photo-done") {
     if (!state.photo) return fail();
     state.photo = null;
+    const next = state.afterPhoto;
+    state.afterPhoto = null;
     effects.push({ sound: "none" });
+    if (next && next.type === "room") {
+      state.zone = Number(next.zoneId) || state.zone || 1;
+      state.arrival = {
+        roomId: next.roomId,
+        prevRoomId: next.prevRoomId,
+        zoneId: state.zone,
+        fromStage: next.fromStage,
+        toStage: next.toStage,
+        at: Date.now(),
+      };
+      state.freshRoom = next.roomId;
+      go(state, floorplanScreen(state.zone), effects);
+      return ok();
+    }
+    if (next && next.type === "zone") {
+      const zoneId = Number(next.zoneId) || state.zone || 1;
+      state.zone = zoneId;
+      state.viewedZone = zoneId;
+      state.mapCue = { type: "zone", zoneId };
+      go(state, "town", effects);
+      return ok();
+    }
+    flush(state);
+    return ok();
+  }
+
+  if (action === "show-zone-card") {
+    const cue = state.mapCue;
+    if (!cue || cue.type !== "zone") return fail();
+    const zoneId = Number(cue.zoneId) || 1;
+    state.mapCue = null;
+    state.modal = { type: "zone-card", zoneId, at: Date.now(), stars: zoneStarCount(state, zoneId) };
+    return ok();
+  }
+
+  if (action === "arrival-done") {
+    const arrival = state.arrival;
+    if (!arrival) return fail();
+    if ((state.unlockedRooms || []).includes(arrival.roomId)) {
+      state.roomId = arrival.roomId;
+      ROOM.id = arrival.roomId;
+      state.zone = Number(arrival.zoneId) || state.zone || 1;
+    }
+    state.arrival = null;
+    if (!state.modal) flush(state);
+    return ok();
+  }
+
+  if (action === "stars-shown") {
+    const zoneId = Number(arg && arg.zone) || 0;
+    if (!SETTINGS.zones[zoneId]) return fail();
+    starBook(state)[String(zoneId)] = zoneStarCount(state, zoneId);
+    if (state.mapCue && state.mapCue.type === "stars" && Number(state.mapCue.zoneId) === zoneId) state.mapCue = null;
+    if (state.afterStars === "soon") {
+      state.afterStars = "";
+      state.modal = { type: "coming-soon" };
+    }
+    return ok();
+  }
+
+  if (action === "reveal-done") {
+    const cue = state.mapCue;
+    if (!cue || cue.type !== "reveal") return fail();
+    const id = Number(cue.regionId);
+    if (!state.regionRevealed || typeof state.regionRevealed !== "object" || Array.isArray(state.regionRevealed)) {
+      state.regionRevealed = { 1: true };
+    }
+    state.regionRevealed[id] = true;
+    state.regionRevealed[1] = true;
+    state.mapCue = { type: "reveal-check" };
+    return ok();
+  }
+
+  if (action === "flush-queue") {
+    if (state.modal || state.mapCue) return fail();
     flush(state);
     return ok();
   }
@@ -2039,6 +2241,14 @@ function apply(state, action, arg, effects) {
   else if (action === "topup") result = topup(state, effects);
   else if (action === "split-at" && SETTINGS.boostsEnabled) result = splitAt(state, arg, effects);
   else if (action === "dismiss") {
+    if (state.modal && state.modal.type === "zone-card") {
+      const zoneId = Number(state.modal.zoneId) || 1;
+      starBook(state)[String(zoneId)] = zoneStarCount(state, zoneId);
+      state.pillAt = { zoneId, at: Date.now() };
+      state.modal = null;
+      state.mapCue = { type: "reveal-check" };
+      result = ok();
+    } else {
     const ask = state.modal && state.modal.type === "recycle" ? state.modal : null;
     // Cancelling a recycle puts the item back where it came from.
     if (ask && ask.from.area === "cell") {
@@ -2048,6 +2258,7 @@ function apply(state, action, arg, effects) {
     state.modal = null;
     flush(state);
     result = ok();
+    }
   } else if (action === "chain") {
     state.modal = { type: "chain" };
     result = ok();
@@ -2073,7 +2284,7 @@ function apply(state, action, arg, effects) {
     result = ok();
   } else if (action === "test-finish-zone") {
     // TEMPORARY. Remove before release.
-    testFinishZone(state);
+    testFinishZone(state, effects);
     result = ok();
   } else if (action === "test-next-callback") {
     // TEMPORARY. Remove before release.

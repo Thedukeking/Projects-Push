@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openingFocus, render, setStripPage, townLayerSrcs } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, noteRegionUnlocks, openTownVisit, openingFocus, regionMapPoint, render, revealStartPoint, setStripPage, settleMapCue, townLayerSrcs, zoneMapPoint } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -454,6 +454,191 @@ function launchSpawn(effect, screen) {
   setTimeout(finish, 520 + wait);
 }
 
+// Map and floorplan sequences. A redraw must not restart a glide that is already running.
+let cueToken = "";
+let cueTimers = [];
+let arrivalToken = "";
+let arrivalTimers = [];
+let chimeKey = "";
+let bootedTown = false;
+
+function clearTimers(list) {
+  for (const id of list) clearTimeout(id);
+  list.length = 0;
+}
+
+function after(list, ms, fn) {
+  const id = setTimeout(fn, ms);
+  list.push(id);
+  return id;
+}
+
+function glideMapTo(fx, fy, ms, done) {
+  const box = mapBox();
+  if (!box || !(mapScale > 0)) {
+    if (done) done();
+    return;
+  }
+  const s = mapScale;
+  const x0 = mapPan.x;
+  const y0 = mapPan.y;
+  const wantX = box.vw / 2 - fx * TOWN_MAP.w * s;
+  const wantY = box.vh / 2 - fy * TOWN_MAP.h * s;
+  placeMap(box, wantX, wantY, s);
+  const destX = mapPan.x;
+  const destY = mapPan.y;
+  placeMap(box, x0, y0, s);
+  if (reducedMotion() || Math.hypot(destX - x0, destY - y0) < 2) {
+    placeMap(box, destX, destY, s);
+    if (done) done();
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now) => {
+    const live = mapBox();
+    if (!live || game.state.screen !== "town") return;
+    const t = Math.min(1, (now - t0) / Math.max(1, ms));
+    const e = t * t * (3 - 2 * t);
+    placeMap(live, x0 + (destX - x0) * e, y0 + (destY - y0) * e, s);
+    if (t < 1) mapGlide = requestAnimationFrame(step);
+    else if (done) done();
+  };
+  cancelAnimationFrame(mapGlide);
+  mapGlide = requestAnimationFrame(step);
+}
+
+function prepareTownPresentation() {
+  if (!bootedTown) {
+    bootedTown = true;
+    if (game.state.screen === "town") game.state.townVisit = (Number(game.state.townVisit) || 0) + 1;
+  }
+  if (game.state.screen !== "town") return;
+  openTownVisit(game.state);
+  settleMapCue(game.state);
+  if (!game.state.mapCue && !game.state.modal && (game.state.queue || []).length) game.perform("flush-queue");
+}
+
+function armZoneGlide() {
+  const cue = game.state.mapCue;
+  const target = zoneMapPoint(cue.zoneId);
+  glideMapTo(target.x, target.y, 820, () => {
+    if (!game.state.mapCue || game.state.mapCue.type !== "zone") return;
+    handle(game.perform("show-zone-card"));
+  });
+}
+
+function armReveal() {
+  const cue = game.state.mapCue;
+  const target = regionMapPoint(cue.regionId);
+  // The star pill pops in under the hammer before the map leaves for the new region.
+  after(cueTimers, reducedMotion() ? 0 : 480, () => {
+    if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+    glideMapTo(target.x, target.y, 900, () => {
+      if (game.state.screen !== "town" || !game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+      const fog = stage.querySelector(`.tm-region[data-region="${cue.regionId}"]`);
+      if (fog) fog.classList.add("clearing");
+      audio.play("reveal");
+      const banner = stage.querySelector("[data-area-banner]");
+      if (banner) banner.classList.add("show");
+      const hammers = [...stage.querySelectorAll(".tm-disc.reveal-hammer")];
+      hammers.forEach((disc, i) => {
+        after(cueTimers, reducedMotion() ? 0 : 220 + i * 340, () => {
+          disc.classList.remove("hold-out");
+          disc.classList.add("drop-in");
+          const box = mapBox();
+          if (box && mapPan) placeMap(box, mapPan.x, mapPan.y, mapScale);
+          audio.play("pop");
+          after(cueTimers, reducedMotion() ? 0 : 280, () => audio.play("lucky"));
+        });
+      });
+      const last = hammers.length ? 220 + (hammers.length - 1) * 340 + 760 : 0;
+      const end = reducedMotion() ? 0 : Math.max(2300, last);
+      after(cueTimers, end, () => {
+        if (!game.state.mapCue || game.state.mapCue.type !== "reveal") return;
+        handle(game.perform("reveal-done"));
+      });
+    });
+  });
+}
+
+
+function armStarCue() {
+  const cue = game.state.mapCue;
+  const target = zoneMapPoint(cue.zoneId);
+  glideMapTo(target.x, target.y, 780, () => {
+    if (!game.state.mapCue || game.state.mapCue.type !== "stars") return;
+    const row = stage.querySelector(`.tm-disc[data-zone="${cue.zoneId}"] .zone-stars`);
+    if (row) row.classList.add("go");
+    const shown = row ? Number(row.dataset.shown) : 0;
+    const count = row ? Number(row.dataset.stars) : shown;
+    const extra = Math.max(1, (count || 0) - (shown || 0));
+    for (let i = 0; i < extra; i += 1) after(cueTimers, reducedMotion() ? 0 : i * 520, () => audio.play("reveal"));
+    after(cueTimers, reducedMotion() ? 0 : 420 + extra * 520, () => {
+      if (!game.state.mapCue || game.state.mapCue.type !== "stars") return;
+      handle(game.perform("stars-shown", { zone: cue.zoneId }));
+    });
+  });
+}
+
+function armMapCue() {
+  if (game.state.screen !== "town") {
+    if (cueToken) {
+      clearTimers(cueTimers);
+      cancelAnimationFrame(mapGlide);
+      cueToken = "";
+    }
+    return;
+  }
+  const cue = game.state.mapCue;
+  if (!cue || cue.type === "reveal-check") {
+    if (cueToken) {
+      clearTimers(cueTimers);
+      cueToken = "";
+    }
+    return;
+  }
+  const token = `${cue.type}:${cue.zoneId || ""}:${cue.regionId || ""}:${game.state.townVisit || 0}`;
+  if (token === cueToken) return;
+  clearTimers(cueTimers);
+  cancelAnimationFrame(mapGlide);
+  cueToken = token;
+  if (cue.type === "zone") armZoneGlide();
+  else if (cue.type === "reveal") armReveal();
+  else if (cue.type === "stars") armStarCue();
+}
+
+function armFloorplan() {
+  const arrival = game.state.arrival;
+  if (game.state.screen !== "house" || !arrival) {
+    arrivalToken = "";
+    return;
+  }
+  const key = String(arrival.at);
+  if (key === arrivalToken) return;
+  clearTimers(arrivalTimers);
+  arrivalToken = key;
+  after(arrivalTimers, reducedMotion() ? 0 : 1040, () => audio.play("pop"));
+  after(arrivalTimers, reducedMotion() ? 0 : 1280, () => audio.play("lucky"));
+  after(arrivalTimers, reducedMotion() ? 0 : 1720, () => {
+    if (game.state.arrival && String(game.state.arrival.at) === key) handle(game.perform("arrival-done"));
+  });
+}
+
+function armZoneChime() {
+  const modal = game.state.modal;
+  if (!modal || modal.type !== "zone-card") return;
+  const key = String(modal.at);
+  if (key === chimeKey) return;
+  chimeKey = key;
+  const count = Math.max(0, Math.min(3, Number(modal.stars) || 0));
+  const delays = [560, 1180, 1800];
+  for (let i = 0; i < count; i += 1) {
+    setTimeout(() => {
+      if (game.state.modal && game.state.modal.type === "zone-card" && String(game.state.modal.at) === key) audio.play("reveal");
+    }, reducedMotion() ? 0 : delays[i]);
+  }
+}
+
 // Each step after a redraw is on its own, so one that throws cannot leave the screen half drawn or stop the rest.
 function show() {
   const step = (label, run) => {
@@ -463,6 +648,7 @@ function show() {
       console.error("[ink] " + label, error);
     }
   };
+  step("present", prepareTownPresentation);
   step("render", () => {
     setStripPage(stripPage);
     stage.innerHTML = render(game.state, layout, toasts, mapRooms);
@@ -484,6 +670,11 @@ function show() {
   step("armPhoto", armPhoto);
   step("wireMap", wireMap);
   step("townLayers", armTownLayers);
+  step("cues", () => {
+    armMapCue();
+    armFloorplan();
+    armZoneChime();
+  });
   step("paintHeld", paintHeld);
   step("live", () => {
     const latest = toasts[toasts.length - 1];
@@ -879,6 +1070,14 @@ function placeMap(box, x, y, scale) {
   box.space.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
   const fade = discFade(s, box.limits);
   box.space.querySelectorAll(".tm-disc").forEach((disc) => {
+    // A hammer waiting to drop stays hidden until the reveal lets it go.
+    if (disc.classList.contains("hold-out")) {
+      disc.style.opacity = "0";
+      disc.style.pointerEvents = "none";
+      disc.setAttribute("disabled", "");
+      disc.setAttribute("aria-hidden", "true");
+      return;
+    }
     disc.style.opacity = fade.toFixed(3);
     // A hidden hammer is not a button. It fades back in with the zoom.
     if (fade <= 0) {
@@ -965,8 +1164,16 @@ function wireMap() {
   if (!mapPan) {
     // Hammer-visible zoom, aimed at the middle of the latest unlocked region's hammers.
     // placeMap pulls an edge region back in so the painting never leaves a gap.
+    // A zone card or a new star starts a little aside, so the glide onto the hammer can be seen.
     if (noteRegionUnlocks(game.state)) game.persist();
-    const focus = openingFocus(game.state);
+    const cue = game.state.mapCue;
+    let focus = openingFocus(game.state);
+    if (cue && (cue.type === "zone" || cue.type === "stars")) {
+      const at = zoneMapPoint(cue.zoneId);
+      focus = { x: Math.min(0.92, at.x + 0.1), y: Math.max(0.08, at.y - 0.08) };
+    } else if (cue && cue.type === "reveal") {
+      focus = revealStartPoint(cue.regionId);
+    }
     const s = openingMapScale(box.limits);
     placeMap(box, box.vw / 2 - focus.x * TOWN_MAP.w * s, box.vh / 2 - focus.y * TOWN_MAP.h * s, s);
   } else {

@@ -812,7 +812,10 @@ function money(n) {
 }
 
 // ---- The town map: one finger drags, a pinch zooms about the midpoint between the fingers.
-// It opens on the whole painting. The nearest pinch shows TOWN_MAP.close source pixels across the stage.
+// Furthest out, the painting covers the stage (no cream around it). The nearest pinch shows TOWN_MAP.close source pixels across the stage.
+// Zone hammers stay off that overview and fade in over this slice of the zoom, so they are tappable well before the closest view.
+const DISC_FADE_START = 0.08;
+const DISC_FADE_FULL = 0.42;
 let mapPan = null;
 let mapScale = 0;
 let mapAnchor = null;
@@ -823,10 +826,21 @@ let mapIgnoreTap = false;
 let mapTapTimer = 0;
 let mapGlide = 0;
 
-function mapLimits(vw) {
-  const min = vw / TOWN_MAP.w;
-  const max = vw / TOWN_MAP.close;
-  return { min, max: Math.max(min, max) };
+function mapLimits(vw, vh) {
+  const cover = Math.max(vw / TOWN_MAP.w, vh / TOWN_MAP.h);
+  const close = vw / TOWN_MAP.close;
+  return { min: cover, max: Math.max(cover, close) };
+}
+
+function discFade(scale, limits) {
+  const span = limits.max - limits.min;
+  if (span < 1e-4) return 1;
+  const start = limits.min + span * DISC_FADE_START;
+  const full = limits.min + span * DISC_FADE_FULL;
+  if (scale <= start) return 0;
+  if (scale >= full) return 1;
+  const t = (scale - start) / (full - start);
+  return t * t * (3 - 2 * t);
 }
 
 function mapBox() {
@@ -835,38 +849,58 @@ function mapBox() {
   if (!view || !space) return null;
   const vw = view.clientWidth || 390;
   const vh = view.clientHeight || 844;
-  const limits = mapLimits(vw);
+  const limits = mapLimits(vw, vh);
   const s = mapScale > 0 ? Math.min(limits.max, Math.max(limits.min, mapScale)) : limits.min;
   return { view, space, vw, vh, s, limits };
 }
 
 function placeMap(box, x, y, scale) {
   const s = Math.min(box.limits.max, Math.max(box.limits.min, scale));
-  // At the furthest zoom the painting is exactly as wide as the stage, so the sides are not cropped and no gap opens.
-  const fit = Math.abs(s - box.limits.min) < 1e-4;
-  const mw = fit ? box.vw : TOWN_MAP.w * s;
-  const mh = mw * (TOWN_MAP.h / TOWN_MAP.w);
+  let mw = TOWN_MAP.w * s;
+  let mh = TOWN_MAP.h * s;
+  // At the cover scale, snap the axis that fills the stage so rounding cannot leave a gap.
+  if (Math.abs(s - box.limits.min) < 1e-4) {
+    if (box.vh / TOWN_MAP.h >= box.vw / TOWN_MAP.w) {
+      mh = box.vh;
+      mw = box.vh * (TOWN_MAP.w / TOWN_MAP.h);
+    } else {
+      mw = box.vw;
+      mh = box.vw * (TOWN_MAP.h / TOWN_MAP.w);
+    }
+  }
   const cx = Math.min(0, Math.max(box.vw - mw, x));
-  const cy = mh <= box.vh ? (box.vh - mh) / 2 : Math.min(0, Math.max(box.vh - mh, y));
+  const cy = Math.min(0, Math.max(box.vh - mh, y));
   mapScale = s;
   mapPan = { x: cx, y: cy };
   mapAnchor = { mx: (box.vw / 2 - cx) / s, my: (box.vh / 2 - cy) / s };
   box.space.style.width = mw.toFixed(2) + "px";
   box.space.style.height = mh.toFixed(2) + "px";
   box.space.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
-  // The zone name is centred on the hammer, then nudged so it stays on screen at the map's edge.
-  const disc = box.space.querySelector(".tm-disc");
-  const label = disc && disc.querySelector("b");
-  if (disc && label) {
-    const frac = parseFloat(disc.style.left) / 100;
-    const center = cx + (Number.isFinite(frac) ? frac : 0) * mw;
-    const half = label.offsetWidth / 2;
-    const pad = 6;
-    let shift = 0;
-    if (center - half < pad) shift = pad - (center - half);
-    else if (center + half > box.vw - pad) shift = box.vw - pad - (center + half);
-    disc.style.setProperty("--tm-lab", shift.toFixed(1) + "px");
-  }
+  const fade = discFade(s, box.limits);
+  box.space.querySelectorAll(".tm-disc").forEach((disc) => {
+    const label = disc.querySelector("b");
+    if (label) {
+      const frac = parseFloat(disc.style.left) / 100;
+      const center = cx + (Number.isFinite(frac) ? frac : 0) * mw;
+      const half = label.offsetWidth / 2;
+      const pad = 6;
+      let shift = 0;
+      if (center - half < pad) shift = pad - (center - half);
+      else if (center + half > box.vw - pad) shift = box.vw - pad - (center + half);
+      disc.style.setProperty("--tm-lab", shift.toFixed(1) + "px");
+    }
+    disc.style.opacity = fade.toFixed(3);
+    // A hidden hammer is not a button. It fades back in with the zoom.
+    if (fade <= 0) {
+      disc.style.pointerEvents = "none";
+      disc.setAttribute("disabled", "");
+      disc.setAttribute("aria-hidden", "true");
+    } else {
+      disc.style.pointerEvents = "auto";
+      disc.removeAttribute("disabled");
+      disc.removeAttribute("aria-hidden");
+    }
+  });
 }
 
 function settleMap() {
@@ -898,7 +932,7 @@ function wireMap() {
   const box = mapBox();
   if (!box) return;
   if (!mapPan) {
-    // The whole town is on screen. A closer scale still aims at this zone, and the frame pulls the edges back in.
+    // Cover the stage, aimed at this zone. Edges that would leave a gap are pulled back in.
     const zone = TOWN_DISCS.find((row) => row.zone === (game.state.zone || 1)) || TOWN_DISCS[0];
     const s = box.limits.min;
     placeMap(box, box.vw / 2 - zone.x * TOWN_MAP.w * s, box.vh / 2 - zone.y * TOWN_MAP.h * s, s);

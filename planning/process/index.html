@@ -25,6 +25,7 @@
   .venue { background: #161622; border-radius: 12px; padding: 16px 18px 4px; margin-bottom: 24px; }
   .venue ol { margin-bottom: 16px; }
   strong { font-weight: 600; }
+  code { font-family: inherit; }
 </style>
 </head>
 <body>
@@ -66,6 +67,32 @@
       <li><strong>Pitch And Art Review.</strong> The user sees the whole zone, and art is reviewed before anything is built.</li>
       <li><strong>Build, Check And Play.</strong> Build, then run the Check per zone and per region. The finished level, zone, region and build must match the full plan and meet every process and guideline. Nothing is exempt. Then play it through and feed the lessons back into the Rolling Outline. See <a href="/planning/check/">Check</a>.</li>
       <li><strong>Archive Cleanup.</strong> At the end of every zone, review the Archive list and permanently remove whatever is unlikely to be used. See <a href="/planning/archive/">Archive</a>.</li>
+    </ol>
+    <h2>Designing A Region</h2>
+    <p class="lead">How the Region 2 draft was reasoned. Use the same steps for later regions.</p>
+    <ol>
+      <li>Read the Guidelines and the real game data first: the planning pages, <code>settings.js</code> and <code>plan-data.js</code>.</li>
+      <li>Inventory the existing chains, their tiers, generators and drop mixes, and the names already in use.</li>
+      <li>Check proposed ideas against the inventory for clashes, such as a side chain that already exists or a name already taken.</li>
+      <li>Set each zone's level count from the logic of its building, and name the levels to suit it.</li>
+      <li>Build each zone's first level only from chains the player already has, so any zone works as a start.</li>
+      <li>Give each zone one new thing when its first level is finished, earned in its own zone: a generator, a side chain or a find.</li>
+      <li>Choose a new side chain or find over a longer existing chain.</li>
+      <li>Place generators by zone, then count active generators at each stage, on the route that gives the worst case.</li>
+      <li>Design crossover pieces as optional callbacks, with each zone both giving to and taking from the others.</li>
+      <li>Put something new on every level after the first, such as an openable top tier, a new side chain or a late showpiece.</li>
+      <li>List honestly where the real data conflicts with the draft.</li>
+    </ol>
+    <h2>Presenting A Region Draft</h2>
+    <p class="lead">Show the draft as one review page with simple diagrams and short text. Label it as a draft proposal, and mark new names as proposals.</p>
+    <ol>
+      <li><strong>Region Overview.</strong> Diagram: the zones unlock together, each with its level count and what it brings. Say the total level count.</li>
+      <li><strong>Room Trees.</strong> One per zone: levels in order with the chains each uses and what is new there, where the zone's new thing arrives, and dashed optional callbacks with the zone each needs. Add a short note on why the zone has that many levels.</li>
+      <li><strong>Chains.</strong> Table: each chain's type, the generator that drops it, notes and tiers, and when it opens. Say why side chains or finds were chosen, and mark generator tiers.</li>
+      <li><strong>Generators.</strong> Table: each generator's role, drops, and when it arrives or retires. Then a count chart by stage, with the guideline limit as a line.</li>
+      <li><strong>Crossover Callbacks.</strong> Diagram: dashed arrows from the zone that unlocks a chain to the zone whose piece needs it. Give the count per zone.</li>
+      <li><strong>Pacing And Logic.</strong> Short notes on why each choice was made, the risks, and what the sim will test.</li>
+      <li><strong>Data Conflicts.</strong> Table: the item, what the real data says, and the proposal.</li>
     </ol>
   </div>
   <script src="/planning/tabs.js"></script>

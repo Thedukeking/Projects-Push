@@ -48,7 +48,7 @@
     <section>
       <h2>Zone And Level Guidelines</h2>
       <h3>Levels In A Zone</h3>
-      <p>The number of levels in a zone can vary. A later house might be very big, while some shops might be quite small.</p>
+      <p>The number of levels in a zone can vary. A later house might be very big, while some shops might be quite small. Choose the count from the logic of the space, such as a smaller greenhouse and a larger bookshop.</p>
       <h3>Match The Zone</h3>
       <p>Every level in a zone should suit that zone's type of building. A bookshop would not suddenly have a garage.</p>
       <h3>Repetition</h3>
@@ -102,6 +102,8 @@
         <li>The base map has no fog painted in. A permanent soft pale edge-fog layer covers the outer edges, and each locked region has its own soft pale fog layer that lifts when that region unlocks. Region 1, around Zone 1, starts clear. Zone 1 is the tutorial.</li>
         <li>Zone 1 earning its first star reveals Region 2. That clearing is bigger than the Zone 1 area, but not huge.</li>
         <li>A region holds several zones. They all unlock together, and the player can do them in any order.</li>
+        <li>No zone's main chain depends on another zone's chain or generator.</li>
+        <li>A zone's first level uses only chains the player already has.</li>
         <li>A region is about the size of the earlier small map, or a little bigger, roughly a couple of phone screens across and down.</li>
         <li>Callbacks stay inside one region. The callback popup names the zone, for example "Needs Books, Unlocks in Bookshop".</li>
         <li>A callback draws only on chains from its own region or carried from earlier regions.</li>
@@ -232,7 +234,7 @@
       <p>Something new every level. A zone brings one new generator normally, two at most.</p>
       <p>About five active generators at most at once across a region's open zones. When a new one arrives, an old one retires, is sold or becomes an order.</p>
       <p>Each zone brings themed generators that mostly retire at the end of the zone. A small core (Timber, Yarn, Paint) carries through every zone.</p>
-      <p>Cheaper novelty between generators: a new side chain, a new find, an extra top tier, a new openable, a new paint colour, or a chain returning from an earlier zone.</p>
+      <p>Cheaper novelty between generators: a new side chain, a new find, an extra top tier, a new openable, a new paint colour, or a chain returning from an earlier zone. New drops are side chains or finds, not longer existing chains.</p>
       <h3>New Chains Per Zone</h3>
       <p>The first zone can be the busiest. It brings in the starter chains plus its new generators.</p>
       <p>A new generator brings a main chain and an optional side chain. Some zones may bring in none if that works better. Add a second only if the zone's theme truly needs it, such as a bookshop needing Books.</p>
@@ -243,7 +245,7 @@
       <p>A room that introduces a new chain should use it in a few of its pieces, for a good spread across the zone (not every build uses every chain). Every chain, main and side, should turn up regularly across a zone, rather than defaulting to wood and fabric. Recipe logic still matters, but within reason. A piece can include contents, decoration, or finishes from other chains, such as plates in a cupboard.</p>
       <p>A cross-chain item must plausibly show in the piece's art, as contents, decoration or finish. A Flour Bag on the Kitchen Table works. A Butter Dish on Curtains does not.</p>
       <h3>Callbacks</h3>
-      <p>The odd few per zone, re-using an earlier chain or piece on purpose. They are optional: players return to them later, and finishing them improves the zone's star rating. They never block progression or a zone unlock.</p>
+      <p>The odd few per zone, re-using an earlier chain or piece on purpose. They are optional: players return to them later, and finishing them improves the zone's star rating. They never block progression or a zone unlock. Crossover pieces between zones are always optional callbacks.</p>
       <h3>Recipes Page</h3>
       <p>The Recipes page concept is approved. The page is still a draft.</p>
     </section>

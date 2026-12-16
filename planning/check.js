@@ -1,11 +1,29 @@
 (function (root) {
-  function key(area, level) {
-    return area * 100 + level;
-  }
-
   function chainById(plan, id) {
     for (var i = 0; i < plan.chains.length; i++) {
       if (plan.chains[i].id === id) return plan.chains[i];
+    }
+    return null;
+  }
+
+  function zoneByArea(plan, area) {
+    var zones = plan.zones || [];
+    for (var i = 0; i < zones.length; i++) {
+      if (zones[i].area === area) return zones[i];
+    }
+    return null;
+  }
+
+  function regionOf(plan, level) {
+    if (level && level.region != null) return level.region;
+    var zone = zoneByArea(plan, level && level.area);
+    return zone && zone.region != null ? zone.region : null;
+  }
+
+  function levelAt(plan, area, level) {
+    for (var i = 0; i < plan.levels.length; i++) {
+      var item = plan.levels[i];
+      if (item.area === area && item.level === level) return item;
     }
     return null;
   }
@@ -24,6 +42,24 @@
     return plan.callbacks.filter(function (item) {
       return item.pieceId === pieceId && (!chainId || item.chainId === chainId);
     });
+  }
+
+  // A chain is ready when this level can count on it.
+  // Same zone: it has already opened at this level or earlier.
+  // Same region, other zone: not guaranteed, because those zones can be played in any order.
+  // Earlier region: carried in. Later region: not unlocked.
+  function chainReady(plan, chain, level) {
+    if (!chain || !chain.unlock || chain.unlock.region == null) return false;
+    var here = regionOf(plan, level);
+    if (here == null) return false;
+    if (chain.unlock.region < here) return true;
+    if (chain.unlock.region > here) return false;
+    if (chain.unlock.area !== level.area) return false;
+    return chain.unlock.level <= level.level;
+  }
+
+  function namesSourceZone(text) {
+    return /Zone \d+/.test(text || "");
   }
 
   function runPlanCheck(plan) {
@@ -46,6 +82,12 @@
     var levels = plan.levels.map(function (level) {
       var fails = [];
       var title = labelOf(level);
+      var zone = zoneByArea(plan, level.area);
+      if (!zone || zone.region == null) {
+        fails.push(title + " has no region.");
+      } else if (level.region != null && level.region !== zone.region) {
+        fails.push(title + " is marked Region " + level.region + ", but Zone " + level.area + " is Region " + zone.region + ".");
+      }
       if (!level.pieces || !level.pieces.length) {
         if (level.toPlan) warn(level.area, title + " - Level " + level.level + " is still to plan.");
         return { label: title, area: level.area, fails: fails, share: "", notes: [] };
@@ -101,13 +143,13 @@
             blocked = true;
             return;
           }
-          var here = key(level.area, level.level);
-          var arrivesAfter = !chain.unlock || key(chain.unlock.area, chain.unlock.level) > here;
-          if (arrivesAfter) {
+          var needsCallback = !chainReady(plan, chain, level);
+          if (needsCallback) {
             blocked = true;
             var marked = callbacksFor(plan, piece.id, chain.id);
             if (!marked.length) {
-              fails.push(piece.name + " needs " + chain.name + ", which arrives at " + place(chain.unlock && chain.unlock.area, chain.unlock && chain.unlock.level) + ", after this level, and the piece is not marked as a callback.");
+              var where = chain.unlock ? place(chain.unlock.area, chain.unlock.level) : "nowhere";
+              fails.push(piece.name + " needs " + chain.name + ", which is not unlocked yet (" + where + "), and the piece is not marked as a callback.");
             }
           }
           if (chain.toPlan) return;
@@ -138,16 +180,49 @@
         return;
       }
       var title = labelOf(owner.level);
-      var here = key(owner.level.area, owner.level.level);
-      var named = key(item.area, item.level);
       if (!chain || !chain.unlock) {
         ownerFail(levels, title, owner.piece.name + " callback has no arrival for its chain.");
         return;
       }
-      var real = key(chain.unlock.area, chain.unlock.level);
-      if (real <= here) return;
-      if (named !== real) {
-        ownerFail(levels, title, owner.piece.name + " needs " + chain.name + " at " + place(owner.level.area, owner.level.level) + ", but it arrives later at " + place(chain.unlock.area, chain.unlock.level) + ".");
+      var pieceRegion = regionOf(plan, owner.level);
+      var chainRegion = chain.unlock.region;
+      if (pieceRegion == null || chainRegion == null) {
+        ownerFail(levels, title, owner.piece.name + " callback is missing a region.");
+        return;
+      }
+      var zone = zoneByArea(plan, chain.unlock.area);
+      if (zone && zone.region != null && zone.region !== chainRegion) {
+        ownerFail(levels, title, chain.name + " unlocks in Region " + chainRegion + ", but Zone " + chain.unlock.area + " is Region " + zone.region + ".");
+      }
+      // A later region is outside this callback. Carried chains (an earlier region) are allowed.
+      // A source zone that is still to plan is not a finished region yet, so it does not fail the current zone.
+      var source = levelAt(plan, chain.unlock.area, chain.unlock.level);
+      if (chainRegion > pieceRegion && !(source && source.toPlan)) {
+        ownerFail(levels, title, owner.piece.name + " needs " + chain.name + ", which unlocks in Region " + chainRegion + ", outside Region " + pieceRegion + ".");
+      }
+      if (!chainReady(plan, chain, owner.level)) {
+        if (item.area !== chain.unlock.area || item.level !== chain.unlock.level) {
+          ownerFail(levels, title, owner.piece.name + " needs " + chain.name + ", which unlocks at " + place(chain.unlock.area, chain.unlock.level) + ", but the callback names " + place(item.area, item.level) + ".");
+        }
+      }
+      if (!namesSourceZone(item.note)) {
+        warn(owner.level.area, owner.piece.name + " callback does not name a source zone.");
+      }
+    });
+
+    var seenRegion = {};
+    plan.levels.forEach(function (level) {
+      var region = regionOf(plan, level);
+      if (region == null || seenRegion[region]) return;
+      seenRegion[region] = true;
+      var names = [];
+      plan.chains.forEach(function (chain) {
+        if (chain.kind !== "main" || !chain.unlock || chain.unlock.region == null) return;
+        if (chain.unlock.region > region) return;
+        if (names.indexOf(chain.generator) < 0) names.push(chain.generator);
+      });
+      if (names.length > 5) {
+        warn(level.area, "Region " + region + " has " + names.length + " generators active across its open zones (" + names.join(", ") + "). About five is the limit.");
       }
     });
 
@@ -165,6 +240,13 @@
       var n = byArea[area].levels;
       var fails = byArea[area].fails;
       return "Zone " + area + ": " + n + (n === 1 ? " level" : " levels") + ", " + warnCount + (warnCount === 1 ? " warning" : " warnings") + ", " + fails + (fails === 1 ? " fail" : " fails");
+    });
+    var seenReport = {};
+    plan.levels.forEach(function (level) {
+      var region = regionOf(plan, level);
+      if (region == null || seenReport[region]) return;
+      seenReport[region] = true;
+      summary.push("Every zone in Region " + region + " has a star rating: Region " + (Number(region) + 1) + " opens");
     });
     return { summary: summary, levels: levels, warnings: warnings };
   }

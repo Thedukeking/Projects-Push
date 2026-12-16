@@ -194,6 +194,7 @@ function starterBoard() {
 export function freshState() {
   REACHED.area = 1;
   REACHED.level = 1;
+  REACHED.zones = { 1: 1 };
   ROOM.id = "living";
   return {
     v: SAVE_VERSION,
@@ -217,8 +218,10 @@ export function freshState() {
     ownedStyles: {},
     styleNew: false,
     unlockedRooms: ["living"],
-    // Zone 1 level reached: each finished room opens the next level and its room.
+    // Zone 1's reached level, kept so an older save can be read. Chains use zoneReached.
     reached: 1,
+    // Highest level reached in each zone. A chain opens only from its own zone's level.
+    zoneReached: { 1: 1 },
     finishedRooms: [],
     roomId: "living",
     furnTab: "decor",
@@ -242,11 +245,6 @@ export function freshState() {
     viewedZone: 1,
     // When each region first unlocked. Region 1 is the original, so it stays the oldest.
     regionUnlockedAt: { 1: 0 },
-    // Per zone, once it has reached its completed point: which callbacks were finished during the build or on a return visit.
-    zoneMile: {},
-    zoneLeft: {},
-    zoneReturned: {},
-    callbackEarly: {},
     townFrom: "board",
     styleMode: false,
     finished: false,
@@ -318,13 +316,17 @@ function sanitize(raw) {
     state.orders = state.orders.filter((order) => !(order.piece === state.modal.itemId && !order.items.some((ask) => ask.got)));
   }
   state.orders.forEach((order) => { if (order) order.hammers = 0; });
-  // Rooms finished and the level reached. A save from before rooms had levels counts a finished Living Room as Level 2.
+  // Rooms finished, and how far each zone has reached. An older save's single reached level is Zone 1.
   state.finishedRooms = Array.isArray(raw.finishedRooms) ? raw.finishedRooms.filter((id) => ROOM_IDS.includes(id)) : (raw.finished ? ["living"] : []);
   state.finished = state.finishedRooms.includes("living");
-  state.reached = Math.max(1, Math.min(ROOM_IDS.length, Number(raw.reached) || 1, 99));
-  for (const id of state.finishedRooms) state.reached = Math.max(state.reached, Math.min(ROOM_IDS.length, roomById(id).level + 1));
+  state.zoneReached = cleanZoneReached(raw, state.finishedRooms);
+  state.reached = state.zoneReached[1] || 1;
   state.unlockedRooms = state.unlockedRooms.filter((id) => ROOM_IDS.includes(id));
-  for (const id of ROOM_IDS) if (roomById(id).level <= state.reached && !state.unlockedRooms.includes(id)) state.unlockedRooms.push(id);
+  for (const id of ROOM_IDS) {
+    const room = roomById(id);
+    const zone = Number(room.zone) || 1;
+    if ((Number(room.level) || 1) <= (state.zoneReached[zone] || 0) && !state.unlockedRooms.includes(id)) state.unlockedRooms.push(id);
+  }
   if (!state.unlockedRooms.includes("living")) state.unlockedRooms.unshift("living");
   setReached(state);
   state.roomId = typeof raw.roomId === "string" && state.unlockedRooms.includes(raw.roomId) ? raw.roomId : "living";
@@ -352,14 +354,11 @@ function sanitize(raw) {
   state.viewedZone = SETTINGS.zones[raw.viewedZone] ? Number(raw.viewedZone) : state.zone;
   state.regionUnlockedAt = cleanStamps(raw.regionUnlockedAt);
   if (state.regionUnlockedAt[1] == null) state.regionUnlockedAt[1] = 0;
-  state.zoneLeft = cleanZoneFlags(raw.zoneLeft);
-  state.zoneReturned = cleanZoneFlags(raw.zoneReturned);
-  state.callbackEarly = cleanCallbackFlags(raw.callbackEarly);
-  state.zoneMile = cleanMile(raw.zoneMile);
-  for (const key of Object.keys(SETTINGS.zones)) {
-    const id = Number(key);
-    if (zoneAtCompletedPoint(state, id) && !state.zoneMile[id]) ensureZoneMile(state, id);
-  }
+  // Older saves kept a "came back" star record. Stars no longer use it. Drop it so the save still loads.
+  delete state.zoneLeft;
+  delete state.zoneReturned;
+  delete state.callbackEarly;
+  delete state.zoneMile;
   state.townFrom = SCREENS.includes(raw.townFrom) && raw.townFrom !== "town" ? raw.townFrom : "board";
   scrub(state);
   seedSeen(state);
@@ -369,11 +368,64 @@ function sanitize(raw) {
   return state;
 }
 
-// The game's reached level drives which chains are open (settings REACHED).
+// Copy each zone's reached level into the chain table. One zone's progress never opens another's chains.
 export function setReached(state) {
+  const zones = {};
+  const src = state && state.zoneReached;
+  if (src && typeof src === "object") {
+    for (const key of Object.keys(src)) {
+      const id = Number(key);
+      const level = Math.floor(Number(src[key]));
+      if (id >= 1 && level >= 1) zones[id] = level;
+    }
+  }
+  if (!zones[1]) zones[1] = Math.max(1, Math.floor(Number(state && state.reached)) || 1);
+  REACHED.zones = zones;
+  REACHED.level = zones[1];
   REACHED.area = 1;
-  REACHED.level = Math.max(1, state.reached || 1);
-  ROOM.id = state.roomId || "living";
+  if (state) state.reached = zones[1];
+  ROOM.id = (state && state.roomId) || "living";
+}
+
+function maxZoneLevel(zoneId) {
+  let max = 1;
+  for (const id of ROOM_IDS) {
+    const room = SETTINGS.rooms[id];
+    if (!room || (Number(room.zone) || 1) !== Number(zoneId)) continue;
+    max = Math.max(max, Number(room.level) || 1);
+  }
+  return max;
+}
+
+// Per-zone reached levels. A save from before this stored one level, and that level is Zone 1.
+function cleanZoneReached(raw, finishedRooms) {
+  const out = {};
+  const saved = raw && raw.zoneReached;
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+    for (const key of Object.keys(saved)) {
+      const id = Number(key);
+      const level = Math.floor(Number(saved[key]));
+      if (id >= 1 && id < 100 && level >= 1 && level < 100) out[id] = level;
+    }
+  }
+  if (out[1] == null) {
+    const legacy = Math.floor(Number(raw && raw.reached));
+    out[1] = legacy >= 1 ? Math.min(99, legacy) : 1;
+  }
+  for (const id of finishedRooms || []) {
+    const room = SETTINGS.rooms[id];
+    if (!room) continue;
+    const zone = Number(room.zone) || 1;
+    const next = Math.min(maxZoneLevel(zone), (Number(room.level) || 1) + 1);
+    out[zone] = Math.max(out[zone] || 1, next);
+  }
+  for (const key of Object.keys(out)) {
+    const zone = Number(key);
+    if (!roomsInZone(zone).length) continue;
+    out[zone] = Math.min(maxZoneLevel(zone), out[zone]);
+  }
+  if (!out[1]) out[1] = 1;
+  return out;
 }
 
 function cleanStamps(raw) {
@@ -383,52 +435,6 @@ function cleanStamps(raw) {
     const id = Number(key);
     const value = Number(raw[key]);
     if (id >= 1 && id < 100 && Number.isFinite(value) && value >= 0) out[id] = value;
-  }
-  return out;
-}
-
-function cleanZoneFlags(raw) {
-  const out = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const key of Object.keys(raw)) {
-    const id = Number(key);
-    if (SETTINGS.zones[id] && raw[key]) out[id] = true;
-  }
-  return out;
-}
-
-function cleanCallbackIds(list) {
-  if (!Array.isArray(list)) return [];
-  return list.filter((id) => {
-    const item = itemById(id);
-    return !!(item && item.callback);
-  });
-}
-
-function cleanCallbackFlags(raw) {
-  const out = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const id of Object.keys(raw)) {
-    const item = itemById(id);
-    if (raw[id] && item && item.callback) out[id] = true;
-  }
-  return out;
-}
-
-function cleanMile(raw) {
-  const out = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const key of Object.keys(raw)) {
-    const id = Number(key);
-    const row = raw[key];
-    if (!SETTINGS.zones[id] || !row || typeof row !== "object") continue;
-    out[id] = {
-      at: Number.isFinite(Number(row.at)) ? Number(row.at) : 1,
-      during: cleanCallbackIds(row.during),
-      open: cleanCallbackIds(row.open),
-      later: cleanCallbackIds(row.later),
-      returned: cleanCallbackIds(row.returned),
-    };
   }
   return out;
 }
@@ -458,71 +464,23 @@ export function zoneAtCompletedPoint(state, zoneId) {
   return required.length > 0 && required.every((item) => (state.stages[item.id] ?? 0) >= 3);
 }
 
-// 1 star once that point is reached. 2 stars when every callback the player can do was finished during the build.
-// 3 stars when they leave after that point, come back, and finish every callback.
-export function zoneStarCount(state, zoneId) {
-  const zone = Number(zoneId) || 1;
-  if (!zoneAtCompletedPoint(state, zone)) return 0;
-  setReached(state);
-  const callbacks = zoneCallbacks(zone);
-  if (!callbacks.length) return 1;
-  const built = (item) => (state.stages[item.id] ?? 0) >= 3;
-  const allBuilt = callbacks.every(built);
-  const mile = state.zoneMile && state.zoneMile[zone];
-  const cameBack = !!(state.zoneReturned && state.zoneReturned[zone]);
-  const onReturn = new Set(mile && Array.isArray(mile.returned) ? mile.returned : []);
-  if (allBuilt && cameBack && callbacks.some((item) => onReturn.has(item.id) && built(item))) return 3;
-  // A callback still waiting on a later chain does not block 2 stars. One the player can build now does.
-  const buildable = callbacks.filter((item) => built(item) || !callbackWaiting(item));
-  const during = buildable.length > 0 && buildable.every((item) => built(item) && !onReturn.has(item.id));
-  if (during) return 2;
+// Stars from how many of the zone's callback pieces are built.
+// 3 when every callback is built (including a zone with none). 2 once at least half are built. Otherwise 1.
+// Hidden (0) until the completed point. A callback counts whether or not its chain was open early.
+export function starsFor(total, built) {
+  const n = Math.max(0, Math.floor(Number(total)) || 0);
+  const d = Math.max(0, Math.min(n, Math.floor(Number(built)) || 0));
+  if (d === n) return 3;
+  if (d >= Math.floor(n / 2)) return 2;
   return 1;
 }
 
-function ensureZoneMile(state, zoneId) {
+export function zoneStarCount(state, zoneId) {
   const zone = Number(zoneId) || 1;
-  if (!state.zoneMile || typeof state.zoneMile !== "object") state.zoneMile = {};
-  if (state.zoneMile[zone]) return;
-  setReached(state);
-  const during = [];
-  const open = [];
-  const later = [];
-  for (const item of zoneCallbacks(zone)) {
-    const done = (state.stages[item.id] ?? 0) >= 3 || !!(state.callbackEarly && state.callbackEarly[item.id]);
-    if (done) during.push(item.id);
-    else if (callbackWaiting(item)) later.push(item.id);
-    else open.push(item.id);
-  }
-  state.zoneMile[zone] = { at: Date.now(), during, open, later, returned: [] };
-}
-
-function noteCallbackBuilt(state, item) {
-  const zone = zoneOfItem(item);
-  if (!state.callbackEarly || typeof state.callbackEarly !== "object") state.callbackEarly = {};
-  const mile = state.zoneMile && state.zoneMile[zone];
-  if (!mile) {
-    state.callbackEarly[item.id] = true;
-    return;
-  }
-  const drop = (list) => (Array.isArray(list) ? list.filter((id) => id !== item.id) : []);
-  const back = !!(state.zoneReturned && state.zoneReturned[zone]);
-  if (back) {
-    mile.open = drop(mile.open);
-    mile.later = drop(mile.later);
-    mile.during = drop(mile.during);
-    if (!mile.returned.includes(item.id)) mile.returned.push(item.id);
-    return;
-  }
-  mile.open = drop(mile.open);
-  mile.later = drop(mile.later);
-  if (!mile.during.includes(item.id)) mile.during.push(item.id);
-}
-
-function notePieceForStars(state, item) {
-  if (!item) return;
-  if (item.callback) noteCallbackBuilt(state, item);
-  const zone = zoneOfItem(item);
-  if (zoneAtCompletedPoint(state, zone)) ensureZoneMile(state, zone);
+  if (!zoneAtCompletedPoint(state, zone)) return 0;
+  const callbacks = zoneCallbacks(zone);
+  const built = callbacks.filter((item) => (state.stages[item.id] ?? 0) >= 3).length;
+  return starsFor(callbacks.length, built);
 }
 
 function floorplanScreen(zoneId) {
@@ -541,21 +499,6 @@ function rememberFloorplan(state, screen) {
     state.zone = Number(owners[0][0]);
     state.viewedZone = state.zone;
   }
-}
-
-// Home, the map and the shop count as leaving a finished zone. The board and its rooms stay inside the build.
-function noteZonePresence(state, screen) {
-  if (screen === "settings") return;
-  const zone = Number(state.zone) || 1;
-  if (!zoneAtCompletedPoint(state, zone)) return;
-  if (!state.zoneLeft || typeof state.zoneLeft !== "object") state.zoneLeft = {};
-  if (!state.zoneReturned || typeof state.zoneReturned !== "object") state.zoneReturned = {};
-  const inside = screen === "room" || screen === "board" || screen === floorplanScreen(zone);
-  if (!inside) {
-    state.zoneLeft[zone] = true;
-    return;
-  }
-  if (state.zoneLeft[zone]) state.zoneReturned[zone] = true;
 }
 
 // An order from an older build whose piece now asks for different things is rebuilt, if nothing has gone in yet.
@@ -587,7 +530,7 @@ export function waitText(id) {
   const chains = waitingChains(item);
   if (!chains.length) return "";
   const names = chains.map((chain) => SETTINGS.chains[chain].name).join(" And ");
-  return `Needs ${names}, Unlocks In ${chainArrives(chains[0])}`;
+  return `Needs ${names}, Unlocks in ${chainArrives(chains[0], zoneOfItem(item))}`;
 }
 
 export function unlocked(state, id) {
@@ -772,10 +715,29 @@ function orderWho(state, slot) {
   return spot.id;
 }
 
-// Main board orders follow the room: one order for each kept piece that is open and not yet Perfect.
-// Pieces marked hidden in settings stay in the room but give no orders.
+// A piece can take an order: it is open, its chains are here, and it is not built yet.
+function orderable(state, item) {
+  return !!(item && !item.hidden && !callbackWaiting(item) && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+}
+
+// Orders for the zone the board was opened from. The room the player came in through fills the slots first.
+// Buildable callbacks from the zone's other rooms fill in after those. The slot count is unchanged.
+function zoneBoardPieces(state) {
+  const here = state.roomId || "living";
+  const zone = Number((SETTINGS.rooms[here] || {}).zone) || 1;
+  const hereItems = ((SETTINGS.rooms[here] || {}).items || []).filter((item) => orderable(state, item));
+  const rest = [];
+  for (const id of roomsInZone(zone)) {
+    if (id === here) continue;
+    for (const item of (SETTINGS.rooms[id].items || [])) {
+      if (item && item.callback && orderable(state, item)) rest.push(item);
+    }
+  }
+  return [...hereItems, ...rest];
+}
+
 function openOrderPieces(state) {
-  return roomItems().filter((item) => !item.hidden && !callbackWaiting(item) && (state.stages[item.id] ?? -1) < 3 && unlocked(state, item.id));
+  return zoneBoardPieces(state);
 }
 
 function roomOrder(state, item, slot) {
@@ -790,7 +752,7 @@ function roomOrder(state, item, slot) {
     coins: SETTINGS.orders.pieceCoins,
     piece: item.id,
     room: true,
-    home: state.roomId || "living",
+    home: roomOfItem(item.id) || state.roomId || "living",
   };
 }
 
@@ -856,31 +818,44 @@ function addPieceOrder(state, id) {
   return state.orders.length - 1;
 }
 
-// Orders reach the board only from a room hammer tap. This just drops orders that no longer apply.
+// Orders reach the board only from a room hammer tap. This parks orders that do not belong on this zone's board
+// and brings back the ones that do, entry room first, then the zone's other buildable callbacks.
 function syncRoomOrders(state) {
-  // Unfinished orders belong to their room. Orders from another room wait in parkedOrders until the player returns.
   const here = state.roomId || "living";
-  const parked = state.parkedOrders || (state.parkedOrders = {});
-  const keep = [];
-  for (const order of Array.isArray(state.orders) ? state.orders : []) {
-    if (!order) continue;
-    const home = order.home || here;
-    if (home === here) keep.push(order);
-    else (parked[home] = parked[home] || []).push(order);
+  const wanted = zoneBoardPieces(state);
+  const wantedIds = new Set(wanted.map((item) => item.id));
+  const parked = state.parkedOrders && typeof state.parkedOrders === "object" ? state.parkedOrders : {};
+  const pool = [];
+  for (const order of Array.isArray(state.orders) ? state.orders : []) if (order) pool.push(order);
+  for (const list of Object.values(parked)) {
+    for (const order of Array.isArray(list) ? list : []) if (order) pool.push(order);
   }
-  if (parked[here] && parked[here].length) {
-    keep.push(...parked[here]);
-    delete parked[here];
+  const byPiece = new Map();
+  for (const order of pool) {
+    if (!order.piece || byPiece.has(order.piece)) continue;
+    byPiece.set(order.piece, order);
   }
-  state.orders = keep;
-  const current = state.orders;
-  const ids = new Set(openOrderPieces(state).map((item) => item.id));
-  const next = current.filter((order) => order && order.room && ids.has(order.piece));
+  const next = [];
+  for (const item of wanted) {
+    const order = byPiece.get(item.id);
+    if (order) next.push(order);
+  }
+  const newParked = {};
+  for (const [piece, order] of byPiece) {
+    if (wantedIds.has(piece)) continue;
+    const item = itemById(piece);
+    if (!item || !orderable(state, item)) continue;
+    const home = order.home || roomOfItem(piece) || here;
+    if (!ROOM_IDS.includes(home)) continue;
+    (newParked[home] = newParked[home] || []).push(order);
+  }
+  state.parkedOrders = newParked;
   let grew = false;
   for (const order of next) {
     const item = itemById(order.piece);
     if (item && grantBaskets(state, item)) grew = true;
   }
+  const current = Array.isArray(state.orders) ? state.orders : [];
   const same = next.length === current.length && next.every((order, index) => order === current[index]);
   state.orders = next;
   return !same || grew;
@@ -965,7 +940,6 @@ function go(state, screen, effects, back = false) {
   state.armed = null;
   state.screen = screen;
   rememberFloorplan(state, screen);
-  noteZonePresence(state, screen);
   if (SETTINGS.boostsEnabled && screen === "board" && !state.seen.starterGift) {
     state.seen.starterGift = true;
     state.boosts.split = (state.boosts.split || 0) + 1;
@@ -1598,7 +1572,6 @@ function buildPiece(state, id, effects) {
   effects.push({ sound: "perfect", built: id, vibrate: [10, 40, 16] });
 
   const cheerModal = finishRoom(state, roomOfItem(id));
-  notePieceForStars(state, item);
   if (cheerModal) {
     state.queue = state.queue.filter((modal) => modal.type !== "info");
     state.queue.push(cheerModal);
@@ -1612,7 +1585,18 @@ function buildPiece(state, id, effects) {
   effects.push({ built: id });
 }
 
-// A room is finished once its required pieces are built. That opens the next level: its room, its chains and generators.
+// The next room in this zone only. A later zone's room with the next level number stays locked.
+function nextRoomInZone(room) {
+  const zone = Number(room.zone) || 1;
+  const level = (Number(room.level) || 1) + 1;
+  const id = ROOM_IDS.find((key) => {
+    const row = SETTINGS.rooms[key];
+    return row && (Number(row.zone) || 1) === zone && Number(row.level) === level;
+  });
+  return id ? { id, room: SETTINGS.rooms[id] } : null;
+}
+
+// A room is finished once its required pieces are built. That opens the next room in the same zone, and that zone's chains.
 function finishRoom(state, roomId) {
   const room = SETTINGS.rooms[roomId];
   if (!room || (state.finishedRooms || []).includes(roomId)) return null;
@@ -1624,10 +1608,13 @@ function finishRoom(state, roomId) {
   const gift = SETTINGS.roomClear;
   addPaws(state, gift.paws);
   addCoins(state, gift.coins);
-  const next = ROOM_IDS.map((id) => ({ id, room: SETTINGS.rooms[id] })).find((row) => row.room.level === room.level + 1);
-  let line = `Every room in ${SETTINGS.zones[1].name} is finished.`;
+  const zoneId = Number(room.zone) || 1;
+  const zoneName = (SETTINGS.zones[zoneId] && SETTINGS.zones[zoneId].name) || (SETTINGS.zoneNames && SETTINGS.zoneNames[zoneId]) || "this zone";
+  const next = nextRoomInZone(room);
+  let line = `Every room in ${zoneName} is finished.`;
   if (next) {
-    state.reached = Math.max(state.reached || 1, next.room.level);
+    if (!state.zoneReached || typeof state.zoneReached !== "object") state.zoneReached = {};
+    state.zoneReached[zoneId] = Math.max(Number(state.zoneReached[zoneId]) || 1, Number(next.room.level) || 1);
     if (!state.unlockedRooms.includes(next.id)) state.unlockedRooms.push(next.id);
     setReached(state);
     line = `The ${next.room.name} is unlocked on the Floorplan.`;
@@ -1731,6 +1718,81 @@ function catchUp(state, now, onBoard) {
   return true;
 }
 
+// TEMPORARY test tools. Remove before release.
+function skipTestPopups(state) {
+  state.modal = null;
+  state.queue = [];
+  state.photo = null;
+  state.photoNext = "";
+  state.wave = [];
+}
+
+function nextZoneTarget(state, zoneId, wantCallback, waiting) {
+  const rooms = roomsInZone(zoneId).slice().sort((a, b) => (Number(SETTINGS.rooms[a].level) || 1) - (Number(SETTINGS.rooms[b].level) || 1));
+  for (const roomId of rooms) {
+    for (const item of SETTINGS.rooms[roomId].items || []) {
+      if (!item || item.hidden) continue;
+      if (!!item.callback !== !!wantCallback) continue;
+      if ((state.stages[item.id] ?? 0) >= 3) continue;
+      if (!unlocked(state, item.id)) continue;
+      if (wantCallback && !!callbackWaiting(item) !== !!waiting) continue;
+      return item;
+    }
+  }
+  return null;
+}
+
+// Builds one piece the way play does: open its room, place the order, hand the pieces in, then the real build and room finish.
+// Photos and pop-ups are cleared. Generators, chain levels, room gifts, XP and level-ups still run.
+function playPieceForTest(state, item) {
+  const effects = [];
+  const roomId = roomOfItem(item.id);
+  if (roomId && (state.unlockedRooms || []).includes(roomId)) apply(state, `room:${roomId}`, null, effects);
+  sweepGens(state, effects);
+  if (!callbackWaiting(item)) {
+    const onBoard = (state.orders || []).some((order) => order && order.piece === item.id);
+    if (!onBoard) {
+      apply(state, `open:${item.id}`, null, effects);
+      sweepGens(state, effects);
+      apply(state, "piece-order-go", null, effects);
+      sweepGens(state, effects);
+    }
+    for (const need of itemNeeds(item)) {
+      const spot = state.board.findIndex((cell) => !cell);
+      const orderIndex = (state.orders || []).findIndex((order) => order && order.piece === item.id);
+      if (spot < 0 || orderIndex < 0) break;
+      state.board[spot] = { chain: need.chain, tier: need.tier };
+      apply(state, "drop", { from: { area: "cell", index: spot }, to: { area: "order", index: orderIndex } }, effects);
+      sweepGens(state, effects);
+    }
+  } else {
+    buildPiece(state, item.id, effects);
+    sweepGens(state, effects);
+  }
+  skipTestPopups(state);
+}
+
+function testFinishZone(state) {
+  for (let guard = 0; guard < 80; guard += 1) {
+    const item = nextZoneTarget(state, 1, false, false);
+    if (!item) break;
+    playPieceForTest(state, item);
+  }
+  skipTestPopups(state);
+}
+
+function testNextCallback(state) {
+  const open = nextZoneTarget(state, 1, true, false);
+  if (open) {
+    playPieceForTest(state, open);
+    return;
+  }
+  // The Reading Hammock waits on Zone 2. Build it with the real build so the third star can be checked.
+  const waiting = nextZoneTarget(state, 1, true, true);
+  if (!waiting) return;
+  playPieceForTest(state, waiting);
+}
+
 function apply(state, action, arg, effects) {
   // Any other action (another tap, a drop, a screen change) clears the Tap To Open tag.
   if (state.openPick != null && !action.startsWith("cell-tap:")) state.openPick = null;
@@ -1779,6 +1841,13 @@ function apply(state, action, arg, effects) {
     const id = state.photoNext;
     if (!id) return fail();
     state.photoNext = "";
+    const roomId = roomOfItem(id);
+    if (roomId) {
+      state.roomId = roomId;
+      ROOM.id = roomId;
+      const room = SETTINGS.rooms[roomId];
+      if (room) state.zone = Number(room.zone) || 1;
+    }
     go(state, "room", effects);
     const side = Math.random() < 0.5 ? -1 : 1;
     state.photo = { id, at: Date.now(), tilt: Number((side * (2 + Math.random() * 4)).toFixed(1)) };
@@ -2001,6 +2070,14 @@ function apply(state, action, arg, effects) {
   } else if (action === "toggle:music") {
     state.music = !state.music;
     effects.push({ music: true });
+    result = ok();
+  } else if (action === "test-finish-zone") {
+    // TEMPORARY. Remove before release.
+    testFinishZone(state);
+    result = ok();
+  } else if (action === "test-next-callback") {
+    // TEMPORARY. Remove before release.
+    testNextCallback(state);
     result = ok();
   } else if (action === "ask-reset") {
     state.modal = {

@@ -933,7 +933,7 @@ function armTownLayers() {
 }
 
 function warmTownMap() {
-  for (const src of townLayerSrcs()) {
+  for (const src of townLayerSrcs(game.state)) {
     const image = new Image();
     image.src = src;
     if (image.decode) image.decode().catch(() => {});

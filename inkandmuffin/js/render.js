@@ -651,7 +651,7 @@ function giftBody(modal) {
 
 function celebrateBody(state, modal) {
   return `<div class="card" data-act="stop">
-    <h2>Living Room</h2>
+    <h2>${modal.title || "Room"}</h2>
     <div class="celebrate-pets">
       ${img(Assets.classic("ink"), "Ink")}
       ${img(Assets.classic("muffin"), "Muffin")}
@@ -1039,20 +1039,34 @@ export const TOWN_MAP = {
 };
 
 // Region 1 (Zone 1, the blue-roofed starting house) is always open and has no fog layer.
-// A later region lifts when unlockedBy is set to the marker that opened it.
+// unlockedBy is the previous region. This region opens once every zone there has at least one star.
 export const TOWN_REGIONS = {
-  2: { unlockedBy: null },
-  3: { unlockedBy: null },
-  4: { unlockedBy: null },
-  5: { unlockedBy: null },
-  6: { unlockedBy: null },
+  2: { unlockedBy: 1 },
+  3: { unlockedBy: 2 },
+  4: { unlockedBy: 3 },
+  5: { unlockedBy: 4 },
+  6: { unlockedBy: 5 },
 };
 
-export function isRegionUnlocked(n) {
+function zonesInRegion(regionId) {
+  const ids = [];
+  for (const disc of TOWN_DISCS) {
+    if ((disc.region || 1) !== Number(regionId) || ids.includes(disc.zone)) continue;
+    ids.push(disc.zone);
+  }
+  return ids;
+}
+
+export function isRegionUnlocked(n, state) {
   const id = Number(n);
   if (id === 1) return true;
   const region = TOWN_REGIONS[id];
-  return !!(region && region.unlockedBy != null);
+  if (!region || region.unlockedBy == null || !state) return false;
+  const prev = Number(region.unlockedBy);
+  if (!Number.isFinite(prev) || prev === id || !isRegionUnlocked(prev, state)) return false;
+  const zones = zonesInRegion(prev);
+  if (!zones.length) return false;
+  return zones.every((zoneId) => zoneStarCount(state, zoneId) >= 1);
 }
 
 // Stamp a region the first time it is open. Region 1 stays at 0 so a later region is always the more recent one.
@@ -1064,7 +1078,7 @@ export function noteRegionUnlocks(state) {
   let clock = Date.now();
   let changed = false;
   for (const id of ids) {
-    if (!isRegionUnlocked(id)) continue;
+    if (!isRegionUnlocked(id, state)) continue;
     if (state.regionUnlockedAt[id] == null) {
       state.regionUnlockedAt[id] = id === 1 ? 0 : clock++;
       changed = true;
@@ -1075,7 +1089,7 @@ export function noteRegionUnlocks(state) {
 
 // The map opens on the middle of the hammers in the most recently unlocked region.
 export function openingFocus(state) {
-  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)].filter((id) => isRegionUnlocked(id));
+  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)].filter((id) => isRegionUnlocked(id, state));
   const stamps = state.regionUnlockedAt || {};
   let region = 1;
   let best = -Infinity;
@@ -1088,6 +1102,7 @@ export function openingFocus(state) {
     }
   }
   const discs = TOWN_DISCS.filter((row) => (row.region || 1) === region);
+  if (!discs.length && TOWN_REGION_FOCUS[region]) return { region, ...TOWN_REGION_FOCUS[region] };
   const use = discs.length ? discs : TOWN_DISCS.filter((row) => (row.region || 1) === 1);
   if (!use.length) return { region, x: 0.5, y: 0.5 };
   return {
@@ -1117,10 +1132,10 @@ function fogOverlay(src, kind) {
 }
 
 // Base art plus every overlay the current unlocks will draw, so they can be decoded together.
-export function townLayerSrcs() {
+export function townLayerSrcs(state) {
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)
-    .filter((n) => !isRegionUnlocked(n))
+    .filter((n) => !isRegionUnlocked(n, state))
     .map((n) => `map/town_fog_region_${n}.webp`);
   const edges = TOWN_FOG_EDGES.map((side) => `map/town_fog_edge_${side}.webp`);
   return [TOWN_MAP.art, ...regions, ...edges];
@@ -1139,9 +1154,15 @@ function onPainting(artX, artY) {
 // 347, 804.5 is the centre of that roof on the 940×907 painting.
 export const TOWN_DISCS = [{ zone: 1, region: 1, ...onPainting(347, 804.5) }];
 
+// Centre of a region's fog, as a fraction of the full map, for a region that has no hammers yet.
+// Region 2's figure is the middle of map/town_fog_region_2.webp.
+export const TOWN_REGION_FOCUS = {
+  2: { x: 0.2504, y: 0.6848 },
+};
+
 function town(state) {
   const viewed = Number(state.viewedZone) || Number(state.zone) || 1;
-  const discs = TOWN_DISCS.filter((at) => isRegionUnlocked(at.region || 1)).map((at) => {
+  const discs = TOWN_DISCS.filter((at) => isRegionUnlocked(at.region || 1, state)).map((at) => {
     const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
     // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
     // The property name stays in the accessible name only. It is not drawn under the hammer.
@@ -1155,7 +1176,7 @@ function town(state) {
   }).join("");
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)
-    .filter((n) => !isRegionUnlocked(n))
+    .filter((n) => !isRegionUnlocked(n, state))
     .map((n) => fogOverlay(`map/town_fog_region_${n}.webp`, "tm-region"))
     .join("");
   const edges = TOWN_FOG_EDGES.map((side) => fogOverlay(`map/town_fog_edge_${side}.webp`, "tm-edge")).join("");
@@ -1186,6 +1207,12 @@ function settings(state) {
       <button class="plate cream lg" data-act="go:home"><span class="btn-label">Main Menu</span></button>
       <p class="small">This is a test save on this device. You can clear it whenever you like.</p>
       <button class="plate cream lg" data-act="ask-reset"><span class="btn-label">Start Again</span></button>
+      <!-- TEMPORARY test tools. Remove before release. -->
+      <div class="test-tools">
+        <p class="test-label">Test</p>
+        <button class="plate cream lg" data-act="test-finish-zone"><span class="btn-label">Test: finish Zone 1</span></button>
+        <button class="plate cream lg" data-act="test-next-callback"><span class="btn-label">Test: build next callback</span></button>
+      </div>
     </div>
   </div>`;
 }

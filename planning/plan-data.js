@@ -10,7 +10,7 @@ var PLAN = {
     { id: "baking", name: "Baking", kind: "side", toPlan: false, colour: "Warm Gold", generator: "Kitchen Cupboard", source: "Kitchen Cupboard, 15%. Colour: Warm Gold.", unlock: { area: 1, level: 2, region: 1 }, tiers: ["Butter Dish", "Flour Bag", "Dough", "Cake Tin", "Loaf Tin", "Bread Loaf"] },
     { id: "plants", name: "Plants", kind: "main", toPlan: false, colour: "Leaf Green", generator: "Seed Tray", source: "Seed Tray. The Wood Crate drops Potted Tomato (Tier 4) about 1 tap in 10 from Zone 1 - Level 4, Region 1, and four merge into the Seed Tray. The drop stops while a Seed Tray exists. Colour: Leaf Green.", unlock: { area: 1, level: 4, region: 1 }, tiers: ["Seedling", "Herb Pot", "Lettuce", "Potted Tomato", "Veg Trug", "Seed Tray", "Potting Bench", "Garden Shed"] },
     { id: "flowers", name: "Flowers", kind: "side", toPlan: false, colour: "Lilac", generator: "Seed Tray", source: "Seed Tray, rare. Colour: Lilac.", unlock: { area: 1, level: 4, region: 1 }, tiers: ["Daisy", "Posy", "Tulip Bunch", "Rose Bunch", "Hanging Basket", "Flower Barrow"] },
-    { id: "books", name: "Books", kind: "main", toPlan: false, colour: "Deep Red", generator: "Shelf Of Books", source: "Shelf Of Books. Colour: Deep Red, when Region 2 opens. Zone 1 sees Books only as the Reading Hammock callback.", unlock: { area: 2, level: 1, region: 2 }, tiers: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"] },
+    { id: "books", name: "Books", kind: "main", toPlan: false, colour: "Deep Red", generator: "Shelf Of Books", source: "Shelf Of Books. Colour: Deep Red, when Region 2 opens. Zone 1 does not use Books.", unlock: { area: 2, level: 1, region: 2 }, tiers: ["Storybook", "Picture Book", "Novel", "Book Stack", "Book Bundle", "Shelf Of Books", "Book Chest", "Bookcase"] },
     { id: "frames", name: "Frames", kind: "find", toPlan: false, colour: "Dusty Rose", generator: "Wood Crate", source: "Wood Crate, 6% of taps. One start board pair. Tier 5 and 6 are never needed in Zone 1 (Wall Mirror, Gallery Wall).", unlock: { area: 1, level: 1, region: 1 }, tiers: ["Postcard", "Photo Print", "Small Frame", "Large Frame", "Wall Mirror", "Gallery Wall"] },
     { id: "candles", name: "Candles", kind: "find", toPlan: false, colour: "Candle Cream", generator: "Yarn Basket", source: "Yarn Basket 8% and Kitchen Cupboard 8% of taps. One start board pair.", unlock: { area: 1, level: 1, region: 1 }, tiers: ["Tea Light", "Candle", "Candle Trio", "Lantern", "Candelabra"] },
     { id: "writing", name: "Writing", kind: "side", toPlan: false, colour: "Charcoal", generator: "Shelf Of Books", source: "Shelf Of Books, rare. Colour: Charcoal.", unlock: { area: 2, level: 1, region: 2 }, tiers: ["Pencil", "Bookmark", "Notebook", "Reading Glasses", "Writing Set"] },
@@ -18,7 +18,6 @@ var PLAN = {
   callbacks: [
     { pieceId: "KIT_HERB", chainId: "plants", area: 1, level: 4, label: "Plants", fromId: "seed", note: "Herb Box: needs Plants, from the Seed Tray in Zone 1 - Level 4." },
     { pieceId: "KIT_JUG", chainId: "flowers", area: 1, level: 4, label: "Flowers", fromId: "seed", note: "Jug Of Flowers: needs Flowers, from the Seed Tray in Zone 1 - Level 4." },
-    { pieceId: "GAR_HAM", chainId: "books", area: 2, level: 1, label: "Books", fromId: "books", note: "Reading Hammock: needs Books, from the Shelf Of Books in Zone 2." }
   ],
   // Names players see. Mechanics and building keep the zone number.
   zoneNames: { 1: "Our First Home" },
@@ -98,10 +97,10 @@ var PLAN = {
       ]
     },
     {
-      area: 1, region: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 9, startOpen: 2,
+      area: 1, region: 1, level: 4, name: "Garden", chart: "a1l4", threshold: 10, startOpen: 2,
       unlocks: [
         { id: "seed", text: "Seed Tray, made by merging Potted Tomatoes (Plants Tier 4). From Zone 1 - Level 4 the Wood Crate drops one about 1 tap in 10. Four merge into the Seed Tray. The drop stops while a Seed Tray exists." },
-        { text: "Books only as the Reading Hammock callback in Zone 1. Shelf Of Books arrives in Zone 2. No generator retires in Zone 1." }
+        { text: "Shelf Of Books arrives in Zone 2. No generator retires in Zone 1." }
       ],
       links: [
         ["GAR_FENCE", "GAR_WASH"], ["GAR_FENCE", "GAR_BIRD"], ["GAR_BIRD", "GAR_ROSE"],
@@ -117,7 +116,7 @@ var PLAN = {
         { id: "GAR_FLOWER", name: "Flower Bed", needs: [{ chainId: "plants", tier: 2, count: 2 }, { chainId: "flowers", tier: 1, count: 1 }] },
         { id: "GAR_VEG", name: "Veg Patch", needs: [{ chainId: "plants", tier: 5, count: 1 }, { chainId: "kitchenware", tier: 4, count: 1 }] },
         { id: "GAR_APPLE", name: "Apple Tree", needs: [{ chainId: "plants", tier: 5, count: 3 }, { chainId: "timber", tier: 6, count: 2 }] },
-        { id: "GAR_HAM", name: "Reading Hammock", needs: [{ chainId: "books", tier: 1, count: 1 }, { chainId: "yarn", tier: 6, count: 1 }] },
+        { id: "GAR_HAM", name: "Reading Hammock", needs: [{ chainId: "yarn", tier: 6, count: 1 }] },
         { id: "GAR_BENCH", name: "Bench", needs: [{ chainId: "timber", tier: 6, count: 1 }, { chainId: "bluepaint", tier: 5, count: 1 }] }
       ]
     },

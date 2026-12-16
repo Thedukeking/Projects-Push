@@ -331,7 +331,7 @@ export const SETTINGS = {
         { id: "gar_flower", name: "Flower Bed", art: "z1/garden/flowerbed", unlockAfter: "gar_path", disc: { x: 56, y: 446 }, needs: [{ chain: "plants", tier: 2 }, { chain: "plants", tier: 2 }, { chain: "flowers", tier: 1 }] },
         { id: "gar_veg", name: "Veg Patch", art: "z1/garden/veg", unlockAfter: "gar_flower", disc: { x: 310, y: 405 }, needs: [{ chain: "plants", tier: 5 }, { chain: "kitchenware", tier: 4 }] },
         { id: "gar_apple", name: "Apple Tree", art: "z1/garden/tree_hammock", unlockAfter: "gar_flower", disc: { x: 68, y: 186 }, needs: [{ chain: "plants", tier: 5 }, { chain: "plants", tier: 5 }, { chain: "plants", tier: 5 }, { chain: "timber", tier: 6 }, { chain: "timber", tier: 6 }] },
-        { id: "gar_ham", name: "Reading Hammock", art: "z1/garden/tree_hammock", unlockAfter: "gar_apple", callback: true, disc: { x: 77, y: 322 }, needs: [{ chain: "books", tier: 1 }, { chain: "yarn", tier: 6 }] },
+        { id: "gar_ham", name: "Reading Hammock", art: "z1/garden/tree_hammock", unlockAfter: "gar_apple", disc: { x: 77, y: 322 }, needs: [{ chain: "yarn", tier: 6 }] },
         { id: "gar_bench", name: "Bench", art: "z1/garden/bench", unlockAfter: "gar_path", disc: { x: 337, y: 495 }, needs: [{ chain: "timber", tier: 6 }, { chain: "bluepaint", tier: 5 }] },
       ],
     },

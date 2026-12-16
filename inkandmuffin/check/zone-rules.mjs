@@ -73,11 +73,9 @@ for (const id of ROOM_IDS) {
 }
 check("zone 1 at the completed point is 1 star", zoneAtCompletedPoint(done.state, 1) && zoneStarCount(done.state, 1) === 1);
 done.state.stages.kit_herb = 3;
-check("one of three callbacks is 2 stars", zoneStarCount(done.state, 1) === 2);
+check("one of two callbacks is 2 stars", zoneStarCount(done.state, 1) === 2);
 done.state.stages.kit_jug = 3;
-check("two of three callbacks is still 2 stars", zoneStarCount(done.state, 1) === 2);
-done.state.stages.gar_ham = 3;
-check("all three callbacks is 3 stars", zoneStarCount(done.state, 1) === 3);
+check("both callbacks is 3 stars", zoneStarCount(done.state, 1) === 3);
 
 // --- 2. Per-zone chain arrival, both play orders ---
 const savedChains = { ...SETTINGS.chains };
@@ -111,9 +109,15 @@ check("zone 1 level 4 opens plants and not books", chainOpen("plants") && chainO
 // --- 3. Popup text ---
 setReached({ zoneReached: { 1: 1 }, roomId: "living" });
 check("same-zone popup names the room", waitText("kit_herb") === "Needs Plants, Unlocks in The Garden", waitText("kit_herb"));
-check("other-zone popup names the zone", waitText("gar_ham") === "Needs Books, Unlocks in Bookshop", waitText("gar_ham"));
-check("chainArrives works past zone 1", chainArrives("books", 1) === "Bookshop" && !/Zone \d/.test(waitText("gar_ham")));
-check("popup does not say Unlocks In", !waitText("kit_herb").includes("Unlocks In") && !waitText("gar_ham").includes("Unlocks In"));
+// No Zone 1 piece waits on another zone now, so a stand-in callback asks for Books.
+const herbItem = itemById("kit_herb");
+const herbNeeds = herbItem.needs;
+herbItem.needs = [{ chain: "books", tier: 1 }];
+check("other-zone popup names the zone", waitText("kit_herb") === "Needs Books, Unlocks in Bookshop", waitText("kit_herb"));
+check("chainArrives works past zone 1", chainArrives("books", 1) === "Bookshop" && !/Zone \d/.test(waitText("kit_herb")));
+check("popup does not say Unlocks In", !waitText("kit_herb").includes("Unlocks In"));
+herbItem.needs = herbNeeds;
+check("hammock needs yarn only", JSON.stringify(itemNeeds(itemById("gar_ham"))) === JSON.stringify([{ chain: "yarn", tier: 6 }]) && !itemById("gar_ham").callback);
 
 // --- 4. Next room stays in the zone ---
 const fakeId = "zz-book";
@@ -171,7 +175,7 @@ delete SETTINGS.rooms[fakeId];
   check("entry room piece is the first order", game.state.modal && game.state.modal.itemId === "rug");
   check("another living piece comes before other rooms' callbacks", wave.includes("wall") && wave.indexOf("wall") < wave.indexOf("kit_herb"), wave.join(","));
   check("buildable callbacks from other rooms are offered", wave.includes("kit_herb") && wave.includes("kit_jug"));
-  check("a locked callback is not offered", !wave.includes("gar_ham"));
+  check("a piece not yet unlocked is not offered", !wave.includes("gar_ham"));
   game.perform("piece-order-go");
   const rug = game.state.orders.find((order) => order && order.piece === "rug");
   game.state.unlockedRooms = ["living", "kitchen", "bedroom", "garden"];
@@ -300,9 +304,9 @@ check("region 2 is open after the test finish", isRegionUnlocked(2, buttonGame.s
 buttonGame.perform("test-next-callback");
 check("first callback button reaches 2 stars", zoneStarCount(buttonGame.state, 1) === 2 && buttonGame.state.stages.kit_herb >= 3, String(zoneStarCount(buttonGame.state, 1)));
 buttonGame.perform("test-next-callback");
-check("second callback stays on 2 stars", zoneStarCount(buttonGame.state, 1) === 2 && buttonGame.state.stages.kit_jug >= 3, String(zoneStarCount(buttonGame.state, 1)));
+check("second callback reaches 3 stars", zoneStarCount(buttonGame.state, 1) === 3 && buttonGame.state.stages.kit_jug >= 3, String(zoneStarCount(buttonGame.state, 1)));
 buttonGame.perform("test-next-callback");
-check("third callback button reaches 3 stars", zoneStarCount(buttonGame.state, 1) === 3 && buttonGame.state.stages.gar_ham >= 3, String(zoneStarCount(buttonGame.state, 1)));
+check("callback button with nothing left keeps 3 stars", zoneStarCount(buttonGame.state, 1) === 3, String(zoneStarCount(buttonGame.state, 1)));
 
 // --- 9. Old v50 save ---
 {
@@ -416,7 +420,7 @@ function runPace(game, stop) {
   check("zone card name, stars and complete line", card.includes("Our First Home") && card.includes("Build Complete!") && !card.includes("Zone complete!") && card.includes('data-stars="1"') && card.includes('data-from="0"') && card.includes("pending-fill"));
   check("zone card opens on three slots with one new star", (card.match(/star-slot/g) || []).length === 3 && (card.match(/pending-fill/g) || []).length === 1);
   check("zone card paws come from the setting", card.includes(`+${paws}`) && card.includes("Paws"));
-  check("zone card says a few pieces are left", zonePiecesLeft(game.state, 1) === 3 && card.includes("A few pieces left. Come back for more stars!"));
+  check("zone card says a few pieces are left", zonePiecesLeft(game.state, 1) === 2 && card.includes("A few pieces left. Come back for more stars!"));
   check("zone card does not say callback", !/callback/i.test(card));
   check("map pill stays hidden while the card is open", !card.includes("zone-stars map") && !card.includes("zone-stars floor"));
   check("zone card is over the map", card.includes("town-map") && card.includes("card-in") && !card.includes("floorplan") && !card.includes("map-glow"));
@@ -456,16 +460,12 @@ function runPace(game, stop) {
   const upSteps = runPace(reloaded);
   const up = render(reloaded.state, null);
   check("upgrade card waits out hold, fade and settle", upSteps.join(",") === "hold,out,in,settle", upSteps.join(","));
-  check("upgrade card shows the new star on the floorplan", reloaded.state.screen === "house" && up.includes("More stars!") && !up.includes("Build Complete!") && up.includes('data-from="1"') && up.includes('data-stars="2"') && (up.match(/pending-fill/g) || []).length === 1 && up.includes("A few pieces left. Come back for more stars!") && !up.includes("+120") && !up.includes("town-map") && !/callback/i.test(up));
+  check("upgrade card shows the new star on the floorplan", reloaded.state.screen === "house" && up.includes("More stars!") && !up.includes("Build Complete!") && up.includes('data-from="1"') && up.includes('data-stars="2"') && (up.match(/pending-fill/g) || []).length === 1 && up.includes("One piece left. Come back for more stars!") && !up.includes("+120") && !up.includes("town-map") && !/callback/i.test(up));
   reloaded.perform("dismiss");
   while (reloaded.state.modal) reloaded.perform("dismiss");
   check("2nd star is recorded for the map pill", Number(reloaded.state.starsShown[1] ?? reloaded.state.starsShown["1"]) === 2);
   reloaded.perform("test-next-callback");
-  reloaded.perform("photo-go");
-  reloaded.perform("photo-done");
-  check("second callback stays on 2 stars and skips the card", zoneStarCount(reloaded.state, 1) === 2 && !(reloaded.state.modal && reloaded.state.modal.type === "zone-card"));
-  reloaded.perform("test-next-callback");
-  check("third callback reaches 3 stars", zoneStarCount(reloaded.state, 1) === 3 && reloaded.state.photoNext === "gar_ham");
+  check("second callback reaches 3 stars", zoneStarCount(reloaded.state, 1) === 3 && reloaded.state.photoNext === "kit_jug");
   reloaded.perform("photo-go");
   reloaded.perform("photo-done");
   runPace(reloaded);
@@ -597,7 +597,7 @@ function runPace(game, stop) {
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const renderSrc = readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-check("service worker is v55", sw.includes("ink-muffin-merge-v55") && !sw.includes("ink-muffin-merge-v54"));
+check("service worker is v56", sw.includes("ink-muffin-merge-v56") && !sw.includes("ink-muffin-merge-v55"));
 check("game pages do not link to planning", !html.includes("/planning/") && !renderSrc.includes("/planning/"));
 check("settings gear stays in the top right", renderSrc.includes('class="top-right"') && renderSrc.includes('iconBtn(Assets.iconCog, "Settings", "go:settings")'));
 const settingsHtml = render(fresh().state.screen === "home" ? (() => { const g = fresh(); g.state.screen = "settings"; return g.state; })() : fresh().state, null);

@@ -3,7 +3,7 @@ import { ICON_BOUNDS } from "./icon-bounds.js";
 import {
   SETTINGS, builtCount, chainName, chainSources, fmt, itemNeeds, chainArt, chainOpen, genName, genTier, genKnown, itemById, openableOf, roomById, ROOM_IDS } from "./settings.js";
 import {
-  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText,
+  PHOTO_COUNT_MS, PHOTO_MS, currentZone, discKind, jarIndex, lockText, paintOpen, unlocked, waitText, zoneStarCount,
 } from "./state.js";
 
 export { PHOTO_COUNT_MS, PHOTO_MS };
@@ -1015,7 +1015,7 @@ function house(state) {
       <img class="fp-fog" src="${zone.fog}${stage}.webp" alt="" draggable="false" style="${fogBox}">
       ${discs}
     </div></div>
-    <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b></div>
+    <div class="fp-banner">${img(Assets.bannerFrame, "", 'class="fp-ribbon"')}<b class="fp-title">${zone.name}</b>${zoneStarRow(state, state.zone || 1, "floor")}</div>
     <div class="fp-top">${topBar("", "", "")}</div>
     <footer class="dock roomdock fp-dock"><div class="dock-row three">${dockBox(Assets.iconMap, "Map", 'data-act="go:town"')}</div></footer>
   </div>`;
@@ -1055,6 +1055,59 @@ export function isRegionUnlocked(n) {
   return !!(region && region.unlockedBy != null);
 }
 
+// Stamp a region the first time it is open. Region 1 stays at 0 so a later region is always the more recent one.
+export function noteRegionUnlocks(state) {
+  if (!state.regionUnlockedAt || typeof state.regionUnlockedAt !== "object" || Array.isArray(state.regionUnlockedAt)) {
+    state.regionUnlockedAt = {};
+  }
+  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)].sort((a, b) => a - b);
+  let clock = Date.now();
+  let changed = false;
+  for (const id of ids) {
+    if (!isRegionUnlocked(id)) continue;
+    if (state.regionUnlockedAt[id] == null) {
+      state.regionUnlockedAt[id] = id === 1 ? 0 : clock++;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// The map opens on the middle of the hammers in the most recently unlocked region.
+export function openingFocus(state) {
+  const ids = [1, ...Object.keys(TOWN_REGIONS).map(Number)].filter((id) => isRegionUnlocked(id));
+  const stamps = state.regionUnlockedAt || {};
+  let region = 1;
+  let best = -Infinity;
+  for (const id of ids) {
+    const stamp = Number(stamps[id]);
+    const value = Number.isFinite(stamp) ? stamp : (id === 1 ? 0 : -1);
+    if (value > best || (value === best && id > region)) {
+      best = value;
+      region = id;
+    }
+  }
+  const discs = TOWN_DISCS.filter((row) => (row.region || 1) === region);
+  const use = discs.length ? discs : TOWN_DISCS.filter((row) => (row.region || 1) === 1);
+  if (!use.length) return { region, x: 0.5, y: 0.5 };
+  return {
+    region,
+    x: use.reduce((sum, row) => sum + row.x, 0) / use.length,
+    y: use.reduce((sum, row) => sum + row.y, 0) / use.length,
+  };
+}
+
+function zoneStarRow(state, zoneId, kind) {
+  const count = zoneStarCount(state, zoneId);
+  if (!count) return "";
+  const star = (n) => {
+    const src = n <= count ? Assets.zoneStarFilled : Assets.zoneStarEmpty;
+    return `<img class="zone-star" src="${src}" alt="" draggable="false">`;
+  };
+  const label = kind === "map" ? ` aria-hidden="true"` : ` aria-label="${count} of 3 stars"`;
+  return `<span class="zone-stars ${kind}" data-stars="${count}"${label}>${star(1)}${star(2)}${star(3)}</span>`;
+}
+
 // Permanent edge fog. Drop a side from this list when that side of the map is expanded.
 // map/town_fog_edge.webp is the combined reference and is never drawn with these.
 export const TOWN_FOG_EDGES = ["top", "right", "bottom", "left"];
@@ -1087,14 +1140,18 @@ function onPainting(artX, artY) {
 export const TOWN_DISCS = [{ zone: 1, region: 1, ...onPainting(347, 804.5) }];
 
 function town(state) {
+  const viewed = Number(state.viewedZone) || Number(state.zone) || 1;
   const discs = TOWN_DISCS.filter((at) => isRegionUnlocked(at.region || 1)).map((at) => {
     const zone = SETTINGS.zones[at.zone] || { name: "", floorplan: "house" };
     // The zone keeps the bobbing hammer until every room in it is complete. Then it shows the ticked floorplan disc.
     // The property name stays in the accessible name only. It is not drawn under the hammer.
     const done = zoneComplete(state, at.zone);
+    const stars = zoneStarCount(state, at.zone);
     const mark = done ? `${img(Assets.discFloorplan, "")}<span class="fp-done">${TICK}</span>` : workDisc();
     const spot = `left:${(at.x * 100).toFixed(4)}%;top:${(at.y * 100).toFixed(4)}%`;
-    return `<button class="tm-disc${done ? " done" : " work"}" data-act="go:${zone.floorplan || "house"}" aria-label="${zone.name}${done ? " Finished" : ""}" style="${spot}">${mark}</button>`;
+    const current = at.zone === viewed ? " current" : "";
+    const starLabel = stars ? `, ${stars} of 3 stars` : "";
+    return `<button class="tm-disc${done ? " done" : " work"}${current}" data-act="zone:${at.zone}" data-zone="${at.zone}" data-stars="${stars}" aria-label="${zone.name}${done ? " Finished" : ""}${starLabel}" style="${spot}">${mark}${zoneStarRow(state, at.zone, "map")}</button>`;
   }).join("");
   const regions = Object.keys(TOWN_REGIONS)
     .map(Number)

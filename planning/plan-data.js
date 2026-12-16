@@ -30,7 +30,7 @@ var PLAN = {
     {
       area: 1, region: 1, level: 1, name: "Living Room", chart: "a1l1", threshold: 9, startOpen: 1, subtitle: "Tutorial room: 100% to finish, no callbacks.",
       unlocks: [
-        { text: "Yarn Basket and Wood Crate, at the start. Start board: 12 Yarn and Timber pairs (Tier 1 to 2) and one pair each of Buttons, Fixings, Candles and Frames (Tier 1)." },
+        { text: "Yarn Basket and Wood Crate, at the start. Start board: Yarn and Timber (Tier 1 to 2) and one pair each of Buttons, Fixings, Candles and Frames (Tier 1). A few edge dust spots hide tier 1-2 Kitchen Cupboard and Plant items." },
         { text: "Yarn Basket drops Yarn 77, Buttons 15, Candles 8. Wood Crate drops Timber 79, Fixings 15, Frames 6." },
         { text: "Blue Paint Bucket, in a moving box when Wall Paint opens, right after the Sofa. Drops Blue Paint only." }
       ],

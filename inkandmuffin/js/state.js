@@ -155,6 +155,9 @@ function packBoard(old, slots, storage) {
 function seedSeen(state) {
   const look = (cell) => {
     if (!cell || !cell.chain || cell.chain === "wild") return;
+    // Kitchen Cupboard and Plant pieces hidden under opening dust are not found yet.
+    // A reload must not skip their New! card or raise order tiers before a real drop.
+    if (cell.cobweb && (cell.chain === "kitchenware" || cell.chain === "plants")) return;
     state.discovered[cell.chain] = Math.max(state.discovered[cell.chain] || 0, cell.tier || 0);
   };
   (state.board || []).forEach(look);

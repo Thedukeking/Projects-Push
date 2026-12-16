@@ -1,6 +1,6 @@
 import { Assets, applyAssetVars } from "./assets.js";
 import { createAudio } from "./audio.js";
-import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, render, setStripPage } from "./render.js";
+import { PHOTO_COUNT_MS, PHOTO_MS, TOWN_DISCS, TOWN_MAP, applyRecolour, figures, fitVisibleIcons, paintTownFog, render, setStripPage } from "./render.js";
 import { SETTINGS, fmt } from "./settings.js";
 import { createGame, jarIndex } from "./state.js";
 
@@ -483,6 +483,7 @@ function show() {
   step("drawHammerTip", drawHammerTip);
   step("armPhoto", armPhoto);
   step("wireMap", wireMap);
+  step("townFog", paintTownFogNow);
   step("paintHeld", paintHeld);
   step("live", () => {
     const latest = toasts[toasts.length - 1];
@@ -812,7 +813,7 @@ function money(n) {
 }
 
 // ---- The town map: one finger drags, a pinch zooms about the midpoint between the fingers.
-// Furthest out, the painting covers the stage (no cream around it). The nearest pinch shows TOWN_MAP.close source pixels across the stage.
+// Furthest out, the painting plus its outer fog covers the stage (no cream past the fog). The nearest pinch shows TOWN_MAP.close source pixels of the painting across the stage.
 // Zone hammers stay off that overview and fade in over this slice of the zoom, so they are tappable well before the closest view.
 const DISC_FADE_START = 0.08;
 const DISC_FADE_FULL = 0.42;
@@ -878,17 +879,6 @@ function placeMap(box, x, y, scale) {
   box.space.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
   const fade = discFade(s, box.limits);
   box.space.querySelectorAll(".tm-disc").forEach((disc) => {
-    const label = disc.querySelector("b");
-    if (label) {
-      const frac = parseFloat(disc.style.left) / 100;
-      const center = cx + (Number.isFinite(frac) ? frac : 0) * mw;
-      const half = label.offsetWidth / 2;
-      const pad = 6;
-      let shift = 0;
-      if (center - half < pad) shift = pad - (center - half);
-      else if (center + half > box.vw - pad) shift = box.vw - pad - (center + half);
-      disc.style.setProperty("--tm-lab", shift.toFixed(1) + "px");
-    }
     disc.style.opacity = fade.toFixed(3);
     // A hidden hammer is not a button. It fades back in with the zoom.
     if (fade <= 0) {
@@ -915,6 +905,21 @@ function endMapPointers() {
   window.removeEventListener("pointermove", mapMove);
   window.removeEventListener("pointerup", mapUp, true);
   window.removeEventListener("pointercancel", mapUp, true);
+}
+
+// The fog band is painted from the loaded master, so the file's own pixels stay the ones on screen.
+function paintTownFogNow() {
+  if (game.state.screen !== "town") return;
+  const img = stage.querySelector(".tm-layer");
+  const canvas = stage.querySelector(".tm-fog");
+  if (!img || !canvas || canvas.dataset.ready === "1") return;
+  const draw = () => {
+    if (!img.isConnected || canvas.dataset.ready === "1") return;
+    paintTownFog(img, canvas);
+    canvas.dataset.ready = "1";
+  };
+  if (img.complete && img.naturalWidth) draw();
+  else img.addEventListener("load", draw, { once: true });
 }
 
 function wireMap() {

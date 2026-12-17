@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tea Table Tumble — Planning</title>
+<link rel="icon" href="../assets/tile-teacup.png" type="image/png" />
+<style>
+  @font-face { font-family: "Lilita One"; src: url("../fonts/LilitaOne-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Fredoka"; src: url("../fonts/Fredoka-VariableFont_wdth_wght.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --paper: #f6ead2;
+    --card: #fffaf3;
+    --ink: #2b2118;
+    --wood-dark: #5c3b1e;
+    --wood-line: #c4925c;
+    --sage: #8fb56d;
+    --gold: #f2c14d;
+  }
+
+  body {
+    font-family: "Fredoka", ui-rounded, system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 228, 158, 0.45), rgba(246, 234, 210, 0) 55%),
+      radial-gradient(ellipse at 50% 100%, rgba(196, 146, 92, 0.2), rgba(246, 234, 210, 0) 55%);
+    padding: 22px 16px 48px;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .plaque {
+    font-family: "Lilita One", sans-serif;
+    font-size: 26px;
+    color: var(--wood-dark);
+    padding: 8px 20px 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fff6e4 0%, #f1d7ae 100%);
+    border: 2.5px solid #5c3b1e;
+    box-shadow: 0 4px 0 #8d5d30;
+  }
+  .meta-tag {
+    font-size: 13px;
+    font-weight: 700;
+    color: #6b4726;
+    background: var(--card);
+    border: 2px solid var(--wood-line);
+    border-radius: 999px;
+    padding: 5px 14px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 2.5px solid #5c3b1e;
+    border-radius: 20px;
+    padding: 18px 20px;
+    box-shadow: 0 4px 0 rgba(141, 93, 48, 0.28);
+    position: relative;
+  }
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border-radius: 14px;
+    border: 1.5px dashed rgba(164, 114, 62, 0.35);
+    pointer-events: none;
+  }
+  .card h2 {
+    font-family: "Lilita One", sans-serif;
+    font-size: 20px;
+    color: var(--wood-dark);
+    margin-bottom: 10px;
+    letter-spacing: 0.3px;
+  }
+  .card p, .card li {
+    font-size: 14.5px;
+    color: #3f2d1d;
+  }
+  .card ul {
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  th, td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1.5px dashed rgba(196, 146, 92, 0.4);
+  }
+  th { color: var(--wood-dark); font-weight: 700; background: rgba(246, 234, 210, 0.55); }
+
+  /* 12-tile visual reference grid */
+  .tile-ref-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .tile-ref-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .tile-preview {
+    position: relative;
+    width: 64px;
+    height: 70px;
+    filter: drop-shadow(0 4px 4px rgba(58, 38, 24, 0.25));
+  }
+  .tile-preview img.b { position: absolute; inset: 0; width: 64px; height: 70px; }
+  .tile-preview img.i { position: absolute; left: 5px; top: 4px; width: 54px; height: 54px; }
+  .tile-ref-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #4b341e;
+    text-align: center;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f6ead2;
+    border: 1.5px solid rgba(164, 114, 62, 0.45);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid #3a2618;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-head">
+      <div class="plaque">Tea Table Tumble — Planning</div>
+      <div class="meta-tag">v1 · Separate Planning Page</div>
+    </header>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>1. Overview &amp; v1 Scope Cap</h2>
+        <ul>
+          <li><strong>Genre:</strong> Cosy 3-tile-stack tabletop puzzle (layered illustrated tiles → 7-slot wooden tray → match 3 to clear).</li>
+          <li><strong>Target:</strong> Fast, readable mobile + desktop play on <code>kingdogprojects.net/teatabletumble/</code> with real fail tension and rescue items.</li>
+          <li><strong>v1 Scope Cap:</strong> 12 Bakehouse &amp; Garden tiles, 1 sunlit linen table mat, 7-slot honey-wood tray, endless solvable procedural levels, hearts/coins, Undo, Side Saucer, and reserved Avatar spot.</li>
+          <li><strong>Out of scope for v1:</strong> Store/payments, seasonal skins, animated avatar character, daily challenge mode (all parked for post-v1).</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>2. Core Loop, Fail Tension &amp; Rescues</h2>
+        <ul>
+          <li><strong>7-Slot Tray:</strong> Tapping an uncovered tile groups it beside matching tiles; 3 identical tiles pop and clear with chime + sparkles.</li>
+          <li><strong>Tension Cues:</strong> Soft amber pulse at 5/7 slots, terracotta warning at 6/7 slots.</li>
+          <li><strong>Fail State (7/7 full, no match):</strong> Offers immediate rescue via <strong>Side Saucer</strong> or <strong>Retry Level</strong> (costs 1 of 5 hearts; regenerates 1 heart per 20 min, refillable for 40 coins).</li>
+          <li><strong>Undo:</strong> Returns last tile to its exact stack position (starts with 3; +1 for 20 coins).</li>
+          <li><strong>Side Saucer:</strong> Pulls up to 3 tiles out of the tray onto a playable porcelain saucer (starts with 2; +1 for 30 coins).</li>
+          <li><strong>Clear Reward:</strong> +25 coins per cleared level.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>3. Level Pacing &amp; Procedural Generator Rules</h2>
+      <p>Deterministic Mulberry32 generator seeded by level number. Every level is built via interleaved top-down reverse peel and mathematically verified by a forward 7-slot tray solver (100% solvable without Undo or Side Saucer).</p>
+      <table>
+        <thead>
+          <tr><th>Levels</th><th>Tiles (×3)</th><th>Tile Types</th><th>Layers</th><th>Shapes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1 – 2</td><td>24 – 30</td><td>6 – 7</td><td>2 – 3</td><td>Pyramid, Twin Stacks</td></tr>
+          <tr><td>3 – 6</td><td>36 – 48</td><td>8 – 9</td><td>3 – 4</td><td>Diamond, Frame, Cross, Tiers</td></tr>
+          <tr><td>7+</td><td>54 – 78</td><td>10 – 12</td><td>4 – 5</td><td>All 6 cosy shapes rotating (never repeated back-to-back)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>4. 12-Tile Art &amp; Style Reference</h2>
+      <p>Ink &amp; Muffin sunlit storybook gouache look: <code>Fredoka</code> + <code>Lilita One</code>, 2× retina raster PNGs (<code>128×128</code> icons on <code>128×140</code> cream parchment tile bases; <code>740×170</code> 7-slot honey-wood tray; <code>864×1152</code> sunlit linen table mat). No hand-coded SVG art.</p>
+      <div class="swatches">
+        <span class="swatch"><span class="dot" style="background:#f6ead2"></span>Parchment #f6ead2</span>
+        <span class="swatch"><span class="dot" style="background:#fffaf3"></span>Cream Card #fffaf3</span>
+        <span class="swatch"><span class="dot" style="background:#c4925c"></span>Honey Wood #c4925c</span>
+        <span class="swatch"><span class="dot" style="background:#5c3b1e"></span>Ink Brown #5c3b1e</span>
+        <span class="swatch"><span class="dot" style="background:#8fb56d"></span>Sage Plate #8fb56d</span>
+        <span class="swatch"><span class="dot" style="background:#f2c14d"></span>Sunlit Gold #f2c14d</span>
+      </div>
+      <div class="tile-ref-grid">
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-muffin.png" alt="Pink Muffin" /></div><div class="tile-ref-name">1. Pink Muffin</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-teacup.png" alt="Blue Teacup" /></div><div class="tile-ref-name">2. Blue Teacup</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-strawberry.png" alt="Strawberry" /></div><div class="tile-ref-name">3. Strawberry</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-honeypot.png" alt="Honey Pot" /></div><div class="tile-ref-name">4. Honey Pot</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-clover.png" alt="Clover Sprig" /></div><div class="tile-ref-name">5. Clover Sprig</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-lavender.png" alt="Lavender" /></div><div class="tile-ref-name">6. Lavender</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-croissant.png" alt="Croissant" /></div><div class="tile-ref-name">7. Croissant</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-mushroom.png" alt="Mushroom" /></div><div class="tile-ref-name">8. Mushroom</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-jamjar.png" alt="Berry Jam" /></div><div class="tile-ref-name">9. Berry Jam</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-lemontart.png" alt="Lemon Tart" /></div><div class="tile-ref-name">10. Lemon Tart</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-teapot.png" alt="Sage Teapot" /></div><div class="tile-ref-name">11. Sage Teapot</div></div>
+        <div class="tile-ref-item"><div class="tile-preview"><img class="b" src="../assets/tile-base.png" alt="" /><img class="i" src="../assets/tile-daisy.png" alt="Daisy" /></div><div class="tile-ref-name">12. Daisy</div></div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>5. Decisions Log</h2>
+        <ul>
+          <li><strong>17 Dec 2026 — Name:</strong> Confirmed <em>Tea Table Tumble</em> (replaces working title <em>Three for Tea</em>).</li>
+          <li><strong>17 Dec 2026 — Theme:</strong> Bakehouse &amp; Garden 12-tile set approved for half-second colour &amp; silhouette readability.</li>
+          <li><strong>17 Dec 2026 — #11 Teapot:</strong> Redrawn with pale sage-green ceramic glaze for stronger contrast on cream parchment tiles.</li>
+          <li><strong>17 Dec 2026 — Avatar Spot:</strong> Reserved top-right table coaster now; character art/reactions deferred to post-v1.</li>
+          <li><strong>17 Dec 2026 — Planning Isolation:</strong> Planning page lives at <code>/planning/</code> with zero link from the game UI.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>6. Future Roadmap (Extras, Cosmetics &amp; Avatar)</h2>
+        <ul>
+          <li><strong>Consumables:</strong> Table Shuffle, Extra Undo / Side Saucer bundles, instant Hearts refill.</li>
+          <li><strong>Table &amp; Tray Cosmetics:</strong> Gingham picnic mat, rainy window desk, walnut tray, pressed-flower porcelain tile frames.</li>
+          <li><strong>Seasonal Tile Packs:</strong> 12-icon swaps (Autumn Harvest, Winter Cocoa, Cosy Bookshop).</li>
+          <li><strong>Match Flourishes:</strong> Falling petals, warm steam puffs, flour sparkles.</li>
+          <li><strong>On-Board Avatar:</strong> Hedgehog baker, apron mouse, sleepy cat reacting to tray tension (nibbling crumbs → nervous at 5–6/7 → cheering on clear) + seasonal outfits.</li>
+          <li><strong>Daily Table Mode:</strong> Only after core v1 playtesting &amp; pacing are proven.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

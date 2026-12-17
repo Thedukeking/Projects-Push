@@ -21,15 +21,20 @@ body {
 .top .name { color: #ffe6bd; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.3px; text-shadow: 0 0 16px rgba(255, 196, 110, 0.4); }
 .game { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
 .hud { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 0.92rem; color: #ccc; }
-.level { font-weight: 700; color: #ffd9a0; }
-.oil { display: flex; gap: 6px; align-items: center; }
-.drop { width: 14px; height: 14px; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); background: #ffc46e; box-shadow: 0 0 8px rgba(255, 196, 110, 0.7); transition: background 0.3s, box-shadow 0.3s; }
-.drop.used { background: #2b2838; box-shadow: inset 0 0 0 1.5px #4a4460; }
+.level { font-weight: 700; color: #ffd9a0; flex: 1; }
+.tools { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; background: #171724; border: 1px solid #2a2840; }
+.pouch { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #221d2c; color: #ffe6bd; font-weight: 700; white-space: nowrap; }
+.pouch-icon { width: 28px; height: 28px; display: block; }
+.pouch.empty { color: #ff9d8a; }
+.trowel { font: inherit; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 5px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid #3a3650; background: #2c2c42; color: #eee; cursor: pointer; white-space: nowrap; }
+.trowel svg { width: 24px; height: 24px; display: block; }
+.trowel[aria-pressed="true"] { background: linear-gradient(180deg, #ffcf7f, #f2a94e); color: #2a1a06; border-color: #ffe6bd; box-shadow: 0 0 0 3px rgba(255, 207, 127, 0.25), 0 0 18px rgba(255, 190, 100, 0.55); }
+.trowel:disabled { opacity: 0.45; cursor: default; }
 .board { position: relative; width: 100%; display: flex; justify-content: center; }
-canvas { display: block; touch-action: manipulation; border-radius: 18px; }
-.panel { width: min(100%, 340px); margin: 0 auto; background: rgba(23, 23, 36, 0.94); border: 1px solid rgba(232, 169, 79, 0.45); border-radius: 20px; padding: 18px 16px 16px; text-align: center; box-shadow: 0 0 40px rgba(255, 196, 110, 0.18); }
+canvas { display: block; touch-action: manipulation; border-radius: 18px; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.board.armed canvas { cursor: pointer; }
+.panel { width: min(100%, 340px); margin: 12px auto 0; background: rgba(23, 23, 36, 0.94); border: 1px solid rgba(232, 169, 79, 0.45); border-radius: 20px; padding: 18px 16px 16px; text-align: center; box-shadow: 0 0 40px rgba(255, 196, 110, 0.18); }
 .panel[hidden], .actions[hidden], .msg[hidden] { display: none; }
-.panel { margin-top: 12px; }
 .panel-title { font-size: 1.25rem; font-weight: 700; color: #ffe6bd; margin-bottom: 6px; }
 .stars { font-size: 1.8rem; letter-spacing: 6px; margin-bottom: 4px; min-height: 0.5rem; }
 .stars .on { color: #ffd27a; text-shadow: 0 0 14px rgba(255, 196, 110, 0.85); }

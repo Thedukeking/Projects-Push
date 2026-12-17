@@ -23,12 +23,27 @@
     </section>
 
     <section>
-      <h2>Lamp Oil and Stars</h2>
+      <h2>Mirror Pouch and Stars</h2>
       <ul>
-        <li>The player places mirrors, then presses to light the lamp. Each lighting uses one drop of lamp oil.</li>
-        <li>About 3 drops per level. <span class="tag">Proposal</span></li>
-        <li>Running out of oil fails the level; it must be retried.</li>
-        <li>Stars come from tries used: 3 on the first try, 2 on the second, 1 on the third. <span class="tag">Proposal</span></li>
+        <li>Each level has a pouch: the mirrors the solution needs plus spare mirrors.</li>
+        <li>Spares: 3 for levels 1 to 15, 2 from level 16. <span class="tag">Proposal</span></li>
+        <li>Placing a mirror takes one from the pouch. Removing a mirror does not give it back.</li>
+        <li>Lighting the lamp is free and unlimited. The beam shows when lit and stays until the board changes.</li>
+        <li>Fails when the pouch is empty and the lit board does not win, or the pouch is empty and no mirrors remain on the board. Retry resets the pouch and board.</li>
+        <li>Stars from spare mirrors used (mirrors taken beyond the solution count): 3 for none, 2 for one, 1 otherwise.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Controls</h2>
+      <ul>
+        <li>Tap an empty square to place a mirror (/).</li>
+        <li>Tap a mirror to turn it (/ and \). Turning is free and never removes it.</li>
+        <li>Trowel: tap to arm, then tap a mirror to remove it with a sparkle puff. Switches off after one removal; tap again to cancel.</li>
+        <li>Long-press a mirror (about 450 ms) to remove it, without turning it.</li>
+        <li>The trowel sits next to the pouch display, above the board.</li>
+        <li>Fixed board pieces cannot be tapped.</li>
+        <li>Mirrors are the only placeable item. Twists are fixed board pieces.</li>
       </ul>
     </section>
 
@@ -39,7 +54,7 @@
         <li>A life is lost only when a level fails.</li>
         <li>Lives refill over time, up to a maximum. Numbers to be tuned. <span class="tag">Proposal</span></li>
         <li>Solved levels and stars are never lost.</li>
-        <li>Currency for extras, such as hints or extra oil, may come later. Not in version 1.</li>
+        <li>Currency for extras, such as hints or extra mirrors, may come later. Not in version 1.</li>
       </ul>
     </section>
 
@@ -48,6 +63,7 @@
       <ul>
         <li>Levels are generated from a seed; the same seed always gives the same level.</li>
         <li>The solver checks every generated level is solvable with exactly one answer, and grades its difficulty.</li>
+        <li>Beam crossings and other clever paths appear regularly.</li>
         <li>Endless mode serves levels in solver grade order, with a gentle ramp that breathes.</li>
         <li>Each twist is introduced by one easy level and stays in the mix afterwards.</li>
       </ul>

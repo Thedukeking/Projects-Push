@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0c0c14">
+<title>Rules - Glow Garden Planning</title>
+<link rel="stylesheet" href="/glowgarden/planning/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div id="gg-tabs"></div>
+    <h1>Rules</h1>
+    <p class="lead">Lasting design rules for Glow Garden.</p>
+
+    <section>
+      <h2>Beams and Failure</h2>
+      <ul>
+        <li><strong>Deterministic beams:</strong> the same mirror layout always sends the beam the same way.</li>
+        <li><strong>Fair failure:</strong> a wrong try shows exactly where the beam went, so the player can see what to change.</li>
+        <li><strong>One answer:</strong> every level has exactly one solution.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Lamp Oil and Stars</h2>
+      <ul>
+        <li>The player places mirrors, then presses to light the lamp. Each lighting uses one drop of lamp oil.</li>
+        <li>About 3 drops per level. <span class="tag">Proposal</span></li>
+        <li>Running out of oil fails the level; it must be retried.</li>
+        <li>Stars come from tries used: 3 on the first try, 2 on the second, 1 on the third. <span class="tag">Proposal</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Lives</h2>
+      <ul>
+        <li>Starting or retrying a level is free.</li>
+        <li>A life is lost only when a level fails.</li>
+        <li>Lives refill over time, up to a maximum. Numbers to be tuned. <span class="tag">Proposal</span></li>
+        <li>Solved levels and stars are never lost.</li>
+        <li>Currency for extras, such as hints or extra oil, may come later. Not in version 1.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Levels and Twists</h2>
+      <ul>
+        <li>Levels are generated from a seed; the same seed always gives the same level.</li>
+        <li>The solver checks every generated level is solvable with exactly one answer, and grades its difficulty.</li>
+        <li>Endless mode serves levels in solver grade order, with a gentle ramp that breathes.</li>
+        <li>Each twist is introduced by one easy level and stays in the mix afterwards.</li>
+      </ul>
+      <h3>Twist Ladder <span class="tag">Proposal</span></h3>
+      <ul>
+        <li><strong>Start:</strong> mirrors, walls, lanterns.</li>
+        <li><strong>About level 10:</strong> glass panes.</li>
+        <li><strong>About level 20:</strong> splitters.</li>
+        <li><strong>About level 35:</strong> two coloured lamps; each lantern lights only with its matching colour.</li>
+        <li><strong>About level 50:</strong> more coloured lamps, and colour filters.</li>
+        <li><strong>Later still:</strong> colour mixing, possibly (for example red and blue meeting lights a purple lantern).</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Art and Style</h2>
+      <ul>
+        <li><strong>Style direction:</strong> cute and cosy. A cute, cosy night garden with a soft, warm glow.</li>
+        <li>Beams are soft, warm glow ribbons, not lasers. Fireflies optional.</li>
+        <li>Small fixed art set: no more than about 15 image assets. <span class="tag">Proposal</span></li>
+        <li>Art is made at the exact size it is used, and planned for how the game uses it.</li>
+        <li>About 3 retries per image at most.</li>
+        <li>New art is reviewed before it goes into a build.</li>
+        <li>Beams, glows and interface drawn in code, not images.</li>
+      </ul>
+    </section>
+  </div>
+  <script src="/glowgarden/planning/tabs.js"></script>
+</body>
+</html>

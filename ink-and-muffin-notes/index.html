@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ink and Muffin - Notes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: #0c0c14;
+    color: #f0f0f5;
+    min-height: 100dvh;
+    padding: 20px 16px 48px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  .kdp {
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 3px;
+    margin: 12px 0 28px;
+    color: #ccc;
+    text-align: center;
+  }
+  h1 { font-size: 1.35rem; font-weight: 600; margin-bottom: 6px; }
+  .sub { color: #999; font-size: 0.9rem; margin-bottom: 20px; }
+  section { background: #161622; border-radius: 12px; padding: 16px 18px 8px; margin-bottom: 16px; }
+  h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+  p { color: #ccc; font-size: 0.95rem; line-height: 1.5; margin-bottom: 12px; }
+  ul { padding-left: 1.2rem; margin-bottom: 14px; }
+  li { color: #ccc; font-size: 0.95rem; line-height: 1.45; margin-bottom: 8px; }
+  strong { font-weight: 600; color: #f0f0f5; }
+  .back { margin-top: 24px; text-align: center; }
+  .back a {
+    display: inline-block;
+    background: #2c2c42;
+    color: #eee;
+    text-decoration: none;
+    text-align: center;
+    padding: 12px 28px;
+    border-radius: 9px;
+    font-size: 1rem;
+    font-weight: 500;
+    min-width: 180px;
+  }
+  .back a:active { background: #3a3a55; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="kdp">KDP</div>
+    <h1>Ink and Muffin - Notes</h1>
+    <p class="sub">Retrospective on the test project, 6 to 17 December 2026.</p>
+
+    <section>
+      <h2>What It Was</h2>
+      <p>A test of what we could build together. It started on 6 Dec 2026 as a daily puzzle book, became a sliding puzzle the same day, and on 7 Dec became a cosy merge game starring Ink the cat and Muffin the dog.</p>
+      <ul>
+        <li><strong>Game:</strong> zones and rooms to furnish, generators and item chains, and paws as energy.</li>
+        <li><strong>Planning site:</strong> Process, Guidelines, Room Unlocks, Recipes, Archive, Style and Check tabs.</li>
+        <li><strong>Live game:</strong> reached v56. Zone 1 was built and later reworked.</li>
+        <li><strong>Region 2:</strong> Greenhouse, Workshop, Bookshop and Cafe, 12 rooms, fully designed on the planning pages but not built.</li>
+        <li><strong>Frozen</strong> on 17 Dec 2026 as a finished test project.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What Worked</h2>
+      <ul>
+        <li><strong>Guidelines-first design:</strong> pacing simulations modelled on a casual player, not optimal play. The Zone 1 rework cut casual time from 76 to 29.2 minutes and paw run-outs from 60% to 0. Region 2 rooms came out at 6.0 to 8.8 minutes casual.</li>
+        <li><strong>Check process:</strong> every level, zone and build was checked against the plan and guidelines. Small changes were batched.</li>
+        <li><strong>Art reviews:</strong> new art was reviewed before it went into the game.</li>
+        <li><strong>Ship pipeline:</strong> patch, cloud agent, pull request, checks, merge, then a live check. Reliable.</li>
+        <li><strong>Logic rules:</strong> callbacks stay optional and never block progress, and no zone's main chain depends on another zone.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What Didn't</h2>
+      <ul>
+        <li><strong>Layered art:</strong> AI art is strong for single images and weak for consistent, layered, cuttable assets. Mirrored edge padding, clipped pieces, style drift and repeated redraws. A room that takes about 7 minutes to play cost roughly an hour or more of art work, plus review rounds.</li>
+        <li><strong>The genre:</strong> merge games are content-hungry and dominated by big studios with art teams, live events and large advertising budgets. A realistic app store chance was near zero.</li>
+        <li><strong>Usage:</strong> climbed with image generation, retries and the growing project context.</li>
+        <li><strong>Process overhead:</strong> grew heavy for a hobby project.</li>
+        <li><strong>Unconfirmed proposals</strong> occasionally slipped into builds.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What It Cost</h2>
+      <ul>
+        <li>Effort per room stayed high and did not fall as the project went on, because each room needs its own art, bare version, wall stages and cut pieces.</li>
+        <li>Usage rose steadily through the project, driven mostly by art.</li>
+        <li>Much of the value carries over, so the effort was not wasted.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Practical Lessons</h2>
+      <ul>
+        <li><strong>Art:</strong> make art at the exact size it will be used at, and plan each asset for how it will actually be used. On Ink &amp; Muffin, scenes padded with mirrored edges and pieces cut from finished pictures caused repeated redraws. Cap retries at about 3 per image.</li>
+        <li><strong>Working together:</strong> review before anything enters a build, batch small changes, and show only the thing that changed.</li>
+        <li><strong>Honest updates:</strong> progress updates describe only what has actually happened.</li>
+        <li><strong>Technical:</strong> version the service worker and check the live site after every release. Accepting save resets during testing kept things simple.</li>
+        <li><strong>Starting point:</strong> define a target before building. Ink &amp; Muffin grew feature by feature, which made it a great exploration but let the scope creep.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Rules For The Next Project</h2>
+      <ul>
+        <li>Favour content generated by systems: puzzle, word, logic, daily or procedural games, or niche tools like the Magic: The Gathering apps, with a small fixed art set.</li>
+        <li>Set the scope cap and success criteria up front.</li>
+        <li>Prototype the hardest pipeline first.</li>
+        <li>Check the market or audience early.</li>
+        <li>Keep process proportional to ambition.</li>
+        <li>Watch effort and usage per unit of content.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What Carries Over</h2>
+      <ul>
+        <li>The design method: guidelines first, then plans checked against real data.</li>
+        <li>Pacing simulations for a casual player.</li>
+        <li>The ship pipeline.</li>
+        <li>Review discipline: nothing new goes in before it is reviewed.</li>
+      </ul>
+    </section>
+
+    <div class="back"><a href="/">Back To Home</a></div>
+  </div>
+</body>
+</html>

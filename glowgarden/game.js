@@ -1,16 +1,18 @@
-/* Glow Garden: rough playable test with the mirror pouch. Shapes only, no art. */
+/* Glow Garden: rough playable test with the mirror tray and spare jar. Shapes only, no art. */
 (function () {
   "use strict";
   var C = window.GGCore;
-  var KEY = "glowgarden.test.v2";
+  var KEY = "glowgarden.test.v3";
   var LONG_PRESS = 450;
   var qs = new URLSearchParams(location.search);
   var DEBUG = qs.has("debug");
 
   var el = {
     level: document.getElementById("level"),
-    pouch: document.getElementById("pouch"),
-    pouchText: document.getElementById("pouch-text"),
+    best: document.getElementById("best"),
+    tray: document.getElementById("tray"),
+    jar: document.getElementById("jar"),
+    jarCount: document.getElementById("jar-count"),
     trowel: document.getElementById("trowel"),
     board: document.getElementById("board"),
     canvas: document.getElementById("canvas"),
@@ -32,11 +34,13 @@
   function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
   var save = loadSave();
 
-  var S = { level: 1, lv: null, mir: null, pouch: 0, taken: 0, armed: false, phase: "placing", beam: null, beamProg: 0, beamAlpha: 0, lit: false, cs: 40, timer: 0, raf: 0, puffs: [] };
+  // slots: one per needed mirror. "full" = mirror waiting in the tray, "placed" = on the board, "cracked" = lost.
+  var S = { level: 1, lv: null, mir: null, slots: [], jar: 0, opened: 0, armed: false, phase: "placing", beam: null, beamProg: 0, beamAlpha: 0, lit: false, cs: 40, timer: 0, raf: 0, puffs: [], popSlot: -1 };
 
-  // ---------- pouch ----------
-  function sparesUsed() { return Math.max(0, S.taken - S.lv.budget); }
-  function starsFor() { var u = sparesUsed(); return u === 0 ? 3 : u === 1 ? 2 : 1; }
+  function num(v, fallback) { v = Number(v); return isFinite(v) ? v : fallback; }
+  function needed() { return Math.max(0, num(S.lv && S.lv.budget, 0)); }
+  function countSlots(kind) { var c = 0; for (var i = 0; i < S.slots.length; i++) if (S.slots[i] === kind) c++; return c; }
+  function starsFor() { return S.opened === 0 ? 3 : S.opened === 1 ? 2 : 1; }
   function onBoard() { var u = 0; for (var i = 0; i < S.mir.length; i++) if (S.mir[i]) u++; return u; }
 
   function startLevel(L) {
@@ -44,12 +48,14 @@
     S.level = L;
     S.lv = C.generate(L);
     S.mir = new Int8Array(S.lv.size * S.lv.size);
-    S.pouch = S.lv.budget + S.lv.spares; S.taken = 0; S.armed = false;
-    S.phase = "placing"; S.beam = null; S.beamProg = 0; S.beamAlpha = 0; S.lit = false; S.puffs = [];
+    S.slots = [];
+    for (var i = 0; i < needed(); i++) S.slots.push("full");
+    S.jar = Math.max(0, num(S.lv.spares, 0)); S.opened = 0; S.armed = false;
+    S.phase = "placing"; S.beam = null; S.beamProg = 0; S.beamAlpha = 0; S.lit = false; S.puffs = []; S.popSlot = -1;
     el.panel.hidden = true;
     document.querySelector(".actions").hidden = false;
     el.msg.hidden = false;
-    msg(L <= 3 ? "Tap squares to place mirrors, then light the lamp." : "");
+    msg(L <= 3 ? "Tap squares to place mirrors from the tray, then light the lamp." : "");
     layout(); hud(); draw();
   }
 
@@ -57,21 +63,33 @@
 
   function hud() {
     el.level.textContent = "Level " + S.level;
-    el.pouchText.textContent = S.pouch + " left";
-    el.pouch.classList.toggle("empty", S.pouch === 0);
-    el.pouch.setAttribute("aria-label", "Mirror pouch: " + S.pouch + " left");
+    var b = num(save.best[S.level], 0), bh = "";
+    if (b > 0) for (var k = 1; k <= 3; k++) bh += k <= b ? "★" : "☆";
+    el.best.textContent = bh;
+
+    var h = "";
+    for (var i = 0; i < S.slots.length; i++) h += '<span class="slot ' + S.slots[i] + (i === S.popSlot ? " pop" : "") + '" data-slot="' + i + '"></span>';
+    el.tray.innerHTML = h;
+    S.popSlot = -1;
+    var inTray = countSlots("full"), cracked = countSlots("cracked");
+    el.tray.setAttribute("aria-label", "Mirror tray: " + inTray + " to place" + (cracked ? ", " + cracked + " cracked" : ""));
+
+    el.jarCount.textContent = String(Math.max(0, num(S.jar, 0)));
+    el.jar.classList.toggle("empty", S.jar <= 0);
+    el.jar.setAttribute("aria-label", "Spare jar: " + Math.max(0, num(S.jar, 0)) + " spares");
+
     el.trowel.setAttribute("aria-pressed", S.armed ? "true" : "false");
     el.board.classList.toggle("armed", S.armed);
     var busy = S.phase === "animating" || S.phase === "won" || S.phase === "failed";
     el.light.disabled = busy;
     el.trowel.disabled = busy;
+    el.jar.disabled = busy;
     if (DEBUG) {
       el.debug.hidden = false;
-      var p = C.params(S.level);
       el.debug.textContent = "seed glowgarden:" + S.level + ":" + S.lv.attempt + "  size " + S.lv.size + "x" + S.lv.size +
-        "\nsolution mirrors " + S.lv.budget + "  spares " + S.lv.spares + "  lanterns " + S.lv.lanternCount +
-        "\nsolutions " + (S.lv.unique ? "1 (unique)" : "2+") + "  crossings " + S.lv.crossings + "  solver nodes " + S.lv.nodes +
-        "\ntaken " + S.taken + "  spares used " + sparesUsed() + "  on board " + onBoard() + "  hedges target " + p.blocks;
+        "\nneeded " + needed() + "  spares " + S.lv.spares + "  lanterns " + S.lv.lanternCount +
+        "\nsolutions " + (S.lv.unique ? "1 (unique)" : "2+") + "  crossings " + S.lv.crossings +
+        "\nslots " + S.slots.join(",") + "  jar " + S.jar + "  opened " + S.opened + "  on board " + onBoard();
     }
   }
 
@@ -235,7 +253,7 @@
   }
 
 
-  // ---------- puffs ----------
+    // ---------- puffs ----------
   function drawPuffs() {
     if (!S.puffs.length) return;
     var cs = S.cs, now = performance.now(), alive = [];
@@ -277,16 +295,13 @@
     boardChanged();
     S.mir[c] = 0;
     S.armed = false;
+    var placed = S.slots.indexOf("placed");
+    if (placed >= 0) S.slots[placed] = "cracked";
     puff(c);
-    msg("Mirror removed. It does not go back in the pouch.");
-    checkStranded();
+    msg("Mirror lost. Its tray slot is cracked.");
     hud(); draw();
-  }
-
-  function checkStranded() {
-    // Pouch empty and no mirrors left on the board that could be turned into a win: nothing left to do.
-    if (S.pouch > 0 || S.phase !== "placing") return;
-    if (onBoard() === 0) { fail("The pouch is empty."); return; }
+    if (countSlots("cracked") > 0 && S.jar <= 0) fail("A tray slot is cracked and the spare jar is empty.");
+    else if (countSlots("cracked") > 0) msg("Mirror lost. Tap the spare jar to replace it.");
   }
 
   function tap(c) {
@@ -304,13 +319,37 @@
       S.mir[c] = S.mir[c] === 1 ? 2 : 1;
       msg("");
     } else {
-      if (S.pouch <= 0) { msg("The pouch is empty. Turn mirrors, or remove one and light the lamp."); draw(); return; }
+      var full = S.slots.indexOf("full");
+      if (full < 0) {
+        if (countSlots("cracked") > 0 && S.jar > 0) msg("The tray is empty. Tap the spare jar to fill the cracked slot.");
+        else msg("The tray is empty. All " + needed() + " mirrors are on the board.");
+        draw();
+        return;
+      }
       boardChanged();
       S.mir[c] = 1;
-      S.pouch--; S.taken++;
+      S.slots[full] = "placed";
       msg("");
     }
     hud(); draw();
+  }
+
+  el.jar.addEventListener("click", function () {
+    if (S.phase !== "placing" && S.phase !== "lit") return;
+    var cracked = S.slots.indexOf("cracked");
+    if (S.jar <= 0) { hintJar("The spare jar is empty."); return; }
+    if (cracked < 0) { hintJar("Spares are for replacing removed mirrors."); return; }
+    S.slots[cracked] = "full";
+    S.jar--; S.opened++;
+    S.popSlot = cracked;
+    msg("A spare mirror pops into the tray.");
+    hud();
+  });
+  function hintJar(t) {
+    msg(t);
+    el.jar.classList.remove("shake");
+    void el.jar.offsetWidth;
+    el.jar.classList.add("shake");
   }
 
   // ---------- pointer: tap, and long-press to remove ----------
@@ -382,17 +421,16 @@
     S.lit = true;
     if (b.won) {
       S.phase = "won";
-      var stars = starsFor(), used = sparesUsed();
+      var stars = starsFor(), used = S.opened;
       if (!save.best[S.level] || save.best[S.level] < stars) save.best[S.level] = stars;
       save.level = Math.max(save.level, S.level + 1);
       writeSave();
       hud(); draw();
       S.timer = setTimeout(function () {
-        showPanel("The garden glows!", stars, used === 0 ? "No spare mirrors used." : used + (used === 1 ? " spare mirror" : " spare mirrors") + " used.", "Next level", function () { startLevel(S.level + 1); });
+        showPanel("The garden glows!", stars, used === 0 ? "No spares opened." : used + (used === 1 ? " spare" : " spares") + " opened.", "Next level", function () { startLevel(S.level + 1); });
       }, 450);
       return;
     }
-    if (S.pouch === 0) { fail(missing + (missing === 1 ? " lantern" : " lanterns") + " stayed dark."); return; }
     S.phase = "lit";
     msg(missing + (missing === 1 ? " lantern" : " lanterns") + " still dark.");
     hud(); draw();
@@ -403,8 +441,8 @@
     S.armed = false;
     hud(); draw();
     S.timer = setTimeout(function () {
-      showPanel("Out of mirrors", -1, why + " Try this garden again.", "Retry", function () { startLevel(S.level); });
-    }, S.lit ? 900 : 300);
+      showPanel("No mirrors left", -1, why + " Try this garden again.", "Retry", function () { startLevel(S.level); });
+    }, 650);
   }
 
   function showPanel(title, stars, text, btn, onClick) {

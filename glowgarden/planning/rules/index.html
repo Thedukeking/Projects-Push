@@ -23,25 +23,27 @@
     </section>
 
     <section>
-      <h2>Mirror Pouch and Stars</h2>
+      <h2>Mirror Tray, Spare Jar and Stars</h2>
       <ul>
-        <li>Each level has a pouch: the mirrors the solution needs plus spare mirrors.</li>
-        <li>Spares: 3 for levels 1 to 15, 2 from level 16. <span class="tag">Proposal</span></li>
-        <li>Placing a mirror takes one from the pouch. Removing a mirror does not give it back.</li>
+        <li><strong>Board limit:</strong> the board holds at most the level's needed mirror count, so the puzzle stays as tight as the solver checked.</li>
+        <li><strong>Tray:</strong> a row of slots under the board, one per needed mirror. A slot shows a mirror when available and is empty while that mirror is on the board.</li>
+        <li><strong>Spare jar:</strong> always visible beside the tray, closed by default. Holds 3 spares for levels 1 to 15, 2 from level 16. <span class="tag">Proposal</span></li>
+        <li>A removed mirror is lost; its tray slot becomes cracked and unusable.</li>
+        <li>Tapping the jar when a slot is cracked pops a spare into that slot. With no cracked slot it hints that spares replace removed mirrors. An empty jar looks empty.</li>
         <li>Lighting the lamp is free and unlimited. The beam shows when lit and stays until the board changes.</li>
-        <li>Fails when the pouch is empty and the lit board does not win, or the pouch is empty and no mirrors remain on the board. Retry resets the pouch and board.</li>
-        <li>Stars from spare mirrors used (mirrors taken beyond the solution count): 3 for none, 2 for one, 1 otherwise.</li>
+        <li>Fails straight away when a slot is cracked and the jar is empty, since fewer than the needed mirrors can ever be on the board. Retry resets the board, tray and jar.</li>
+        <li>Stars from spares opened: 3 for none, 2 for one, 1 for two or more.</li>
       </ul>
     </section>
 
     <section>
       <h2>Controls</h2>
       <ul>
-        <li>Tap an empty square to place a mirror (/).</li>
+        <li>Tap an empty square to place a mirror (/) from the tray. With an empty tray it shows a gentle hint.</li>
         <li>Tap a mirror to turn it (/ and \). Turning is free and never removes it.</li>
         <li>Trowel: tap to arm, then tap a mirror to remove it with a sparkle puff. Switches off after one removal; tap again to cancel.</li>
         <li>Long-press a mirror (about 450 ms) to remove it, without turning it.</li>
-        <li>The trowel sits next to the pouch display, above the board.</li>
+        <li>The trowel sits with the tray and jar, under the board.</li>
         <li>Fixed board pieces cannot be tapped.</li>
         <li>Mirrors are the only placeable item. Twists are fixed board pieces.</li>
       </ul>

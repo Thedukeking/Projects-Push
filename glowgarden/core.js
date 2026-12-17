@@ -48,7 +48,7 @@
       lanterns = Math.min(mirrors + 1, size <= 7 ? 5 : 7, 2 + Math.floor(L / 5));
       blocks = Math.min(size + 1, 1 + Math.floor(L / 4));
     }
-    // Spare mirrors in the pouch (proposal): 3 early, 2 later.
+    // Spare mirrors in the jar (proposal): 3 early, 2 later.
     var spares = L <= 15 ? 3 : 2;
     return { level: L, size: size, mirrors: mirrors, lanterns: lanterns, blocks: blocks, spares: spares };
   }

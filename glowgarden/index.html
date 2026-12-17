@@ -18,28 +18,29 @@
   <main class="game">
     <div class="hud">
       <div class="level" id="level">Level 1</div>
-      <div class="tools">
-        <div class="pouch" id="pouch" aria-label="Mirror pouch">
-          <svg class="pouch-icon" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M12 4h8l-1.5 4h-5z" fill="#c9934a"/>
-            <path d="M11 8h10c4 3 6 7 6 11 0 6-5 10-11 10S5 25 5 19c0-4 2-8 6-11z" fill="#8a5a3b"/>
-            <path d="M11 8h10c1 1 1.8 2 2.4 3H8.6C9.2 10 10 9 11 8z" fill="#a86f47"/>
-            <path d="M9 11.5c2 1 12 1 14 0" stroke="#ffd9a0" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-            <path d="M16 14.5l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1z" fill="#ffe6bd"/>
-          </svg>
-          <span id="pouch-text">3 left</span>
-        </div>
-        <button type="button" class="trowel" id="trowel" aria-pressed="false" aria-label="Trowel: remove a mirror">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M19 4l9 9-3 3-9-9z" fill="#b5794a"/>
-            <path d="M17 10l5 5-8.5 8.5c-2 2-5.5 2.5-8 1.5 3-1 3.5-3 4-5z" fill="#c9d2ea" stroke="#8e99bd" stroke-width="1"/>
-          </svg>
-          <span>Trowel</span>
-        </button>
-      </div>
+      <div class="best" id="best" aria-label="Best stars"></div>
     </div>
     <div class="board" id="board">
       <canvas id="canvas" aria-label="Puzzle board"></canvas>
+    </div>
+    <div class="rack" id="rack">
+      <div class="tray" id="tray" aria-label="Mirror tray"></div>
+      <button type="button" class="jar" id="jar" aria-label="Spare jar">
+        <svg viewBox="0 0 40 44" aria-hidden="true">
+          <rect x="11" y="2" width="18" height="6" rx="2.5" fill="#c9934a"/>
+          <path d="M9 9h22c3 3 4 6 4 11v14c0 5-4 8-8 8H13c-4 0-8-3-8-8V20c0-5 1-8 4-11z" fill="rgba(190, 205, 255, 0.14)" stroke="#9aa3d6" stroke-width="1.6"/>
+          <path class="jar-fill" d="M7 24c5-2 8 2 13 0s8-2 13 0v10c0 5-4 8-8 8H13c-4 0-8-3-8-8z" fill="#ffc46e" opacity="0.85"/>
+          <path d="M10 13c0 6 0 16 0 22" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="jar-count" id="jar-count">3</span>
+      </button>
+      <button type="button" class="trowel" id="trowel" aria-pressed="false" aria-label="Trowel: remove a mirror">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M19 4l9 9-3 3-9-9z" fill="#b5794a"/>
+          <path d="M17 10l5 5-8.5 8.5c-2 2-5.5 2.5-8 1.5 3-1 3.5-3 4-5z" fill="#c9d2ea" stroke="#8e99bd" stroke-width="1"/>
+        </svg>
+        <span>Trowel</span>
+      </button>
     </div>
     <p class="msg" id="msg"></p>
     <div class="panel" id="panel" hidden>
@@ -53,7 +54,7 @@
     </div>
     <details class="how">
       <summary>How to play</summary>
-      <p>Tap an empty square to place a mirror from your pouch. Tap a mirror to turn it; turning is free. To remove a mirror, tap the trowel, then tap the mirror, or press and hold the mirror. Removing does not give the mirror back. Light the lamp as often as you like; lighting is free. The beam lights every lantern it passes, and stays visible until you change the board. Light every lantern to win. If the pouch runs out and the lit board is not solved, the level fails; tap Retry to start it again. Stars come from spare mirrors left over: 3 for no spares used, 2 for one spare used, 1 otherwise.</p>
+      <p>The tray under the board holds the mirrors this garden needs. Tap an empty square to place a mirror from the tray. Tap a mirror to turn it; turning is free. The board never holds more mirrors than the tray started with. To remove a mirror, tap the trowel, then tap the mirror, or press and hold the mirror. A removed mirror is lost, and its tray slot cracks. If a slot is cracked, tap the spare jar to pop a spare into it. Light the lamp as often as you like; lighting is free. The beam lights every lantern it passes, and stays visible until you change the board. Light every lantern to win. If a slot is cracked and the spare jar is empty, the level can no longer be won and fails; tap Retry to start it again. Stars come from spares opened: 3 for none, 2 for one, 1 for two or more.</p>
     </details>
     <pre class="debug" id="debug" hidden></pre>
     <p class="note">Rough playable test. No art yet.</p>

@@ -1,16 +1,17 @@
-/* Glow Garden: rough playable test. Shapes only, no art. */
+/* Glow Garden: rough playable test with the mirror pouch. Shapes only, no art. */
 (function () {
   "use strict";
   var C = window.GGCore;
-  var KEY = "glowgarden.test.v1";
-  var OIL = 3;
+  var KEY = "glowgarden.test.v2";
+  var LONG_PRESS = 450;
   var qs = new URLSearchParams(location.search);
   var DEBUG = qs.has("debug");
 
   var el = {
     level: document.getElementById("level"),
-    oil: document.getElementById("oil"),
-    mirrors: document.getElementById("mirrors"),
+    pouch: document.getElementById("pouch"),
+    pouchText: document.getElementById("pouch-text"),
+    trowel: document.getElementById("trowel"),
     board: document.getElementById("board"),
     canvas: document.getElementById("canvas"),
     panel: document.getElementById("panel"),
@@ -20,7 +21,6 @@
     panelBtn: document.getElementById("panel-btn"),
     msg: document.getElementById("msg"),
     light: document.getElementById("light"),
-    clear: document.getElementById("clear"),
     debug: document.getElementById("debug")
   };
   var ctx = el.canvas.getContext("2d");
@@ -32,20 +32,24 @@
   function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
   var save = loadSave();
 
-  var S = { level: 1, lv: null, mir: null, oil: OIL, tries: 0, phase: "placing", beam: null, beamProg: 0, beamAlpha: 0, cs: 40, timer: 0, raf: 0 };
+  var S = { level: 1, lv: null, mir: null, pouch: 0, taken: 0, armed: false, phase: "placing", beam: null, beamProg: 0, beamAlpha: 0, lit: false, cs: 40, timer: 0, raf: 0, puffs: [] };
 
-  function used() { var u = 0; for (var i = 0; i < S.mir.length; i++) if (S.mir[i]) u++; return u; }
+  // ---------- pouch ----------
+  function sparesUsed() { return Math.max(0, S.taken - S.lv.budget); }
+  function starsFor() { var u = sparesUsed(); return u === 0 ? 3 : u === 1 ? 2 : 1; }
+  function onBoard() { var u = 0; for (var i = 0; i < S.mir.length; i++) if (S.mir[i]) u++; return u; }
 
   function startLevel(L) {
     cancelAnimationFrame(S.raf); clearTimeout(S.timer);
     S.level = L;
     S.lv = C.generate(L);
     S.mir = new Int8Array(S.lv.size * S.lv.size);
-    S.oil = OIL; S.tries = 0; S.phase = "placing"; S.beam = null; S.beamProg = 0; S.beamAlpha = 0;
+    S.pouch = S.lv.budget + S.lv.spares; S.taken = 0; S.armed = false;
+    S.phase = "placing"; S.beam = null; S.beamProg = 0; S.beamAlpha = 0; S.lit = false; S.puffs = [];
     el.panel.hidden = true;
     document.querySelector(".actions").hidden = false;
     el.msg.hidden = false;
-    msg(L <= 2 ? "Tap squares to place mirrors, then light the lamp." : "");
+    msg(L <= 3 ? "Tap squares to place mirrors, then light the lamp." : "");
     layout(); hud(); draw();
   }
 
@@ -53,19 +57,21 @@
 
   function hud() {
     el.level.textContent = "Level " + S.level;
-    var h = "";
-    for (var i = 0; i < OIL; i++) h += '<span class="drop' + (i < S.oil ? "" : " used") + '"></span>';
-    el.oil.innerHTML = h;
-    el.mirrors.textContent = "Mirrors " + used() + "/" + S.lv.budget;
+    el.pouchText.textContent = S.pouch + " left";
+    el.pouch.classList.toggle("empty", S.pouch === 0);
+    el.pouch.setAttribute("aria-label", "Mirror pouch: " + S.pouch + " left");
+    el.trowel.setAttribute("aria-pressed", S.armed ? "true" : "false");
+    el.board.classList.toggle("armed", S.armed);
     var busy = S.phase === "animating" || S.phase === "won" || S.phase === "failed";
     el.light.disabled = busy;
-    el.clear.disabled = busy;
+    el.trowel.disabled = busy;
     if (DEBUG) {
       el.debug.hidden = false;
       var p = C.params(S.level);
       el.debug.textContent = "seed glowgarden:" + S.level + ":" + S.lv.attempt + "  size " + S.lv.size + "x" + S.lv.size +
-        "\nmirrors " + S.lv.budget + " (designed " + p.mirrors + ")  lanterns " + S.lv.lanternCount +
-        "\nsolutions " + (S.lv.unique ? "1 (unique)" : "2+") + "  solver nodes " + S.lv.nodes;
+        "\nsolution mirrors " + S.lv.budget + "  spares " + S.lv.spares + "  lanterns " + S.lv.lanternCount +
+        "\nsolutions " + (S.lv.unique ? "1 (unique)" : "2+") + "  crossings " + S.lv.crossings + "  solver nodes " + S.lv.nodes +
+        "\ntaken " + S.taken + "  spares used " + sparesUsed() + "  on board " + onBoard() + "  hedges target " + p.blocks;
     }
   }
 
@@ -228,7 +234,124 @@
     ctx.restore();
   }
 
-  // ---------- input ----------
+
+  // ---------- puffs ----------
+  function drawPuffs() {
+    if (!S.puffs.length) return;
+    var cs = S.cs, now = performance.now(), alive = [];
+    S.puffs.forEach(function (p) {
+      var t = (now - p.t0) / 520;
+      if (t >= 1) return;
+      alive.push(p);
+      var cx = (p.c % S.lv.size + 0.5) * cs, cy = (((p.c / S.lv.size) | 0) + 0.5) * cs;
+      ctx.save();
+      glow(cx, cy, cs * (0.35 + 0.45 * t), "255, 226, 170", 0.55 * (1 - t));
+      for (var i = 0; i < 7; i++) {
+        var a = (i / 7) * Math.PI * 2 + p.spin, r = cs * (0.12 + 0.42 * t);
+        var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = cs * 0.07 * (1 - t) + 1;
+        ctx.fillStyle = "rgba(255, 240, 205, " + (0.95 * (1 - t)) + ")";
+        ctx.beginPath();
+        ctx.moveTo(x, y - s * 1.6); ctx.lineTo(x + s * 0.5, y); ctx.lineTo(x, y + s * 1.6); ctx.lineTo(x - s * 0.5, y);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    });
+    S.puffs = alive;
+    if (alive.length) S.raf = requestAnimationFrame(function () { draw(); });
+  }
+  var baseDraw = draw;
+  draw = function () { baseDraw(); drawPuffs(); };
+
+  // ---------- board changes ----------
+  function boardChanged() {
+    // Any change hides the beam until the lamp is lit again.
+    cancelAnimationFrame(S.raf);
+    S.beam = null; S.beamAlpha = 0; S.lit = false;
+    if (S.phase === "lit") S.phase = "placing";
+  }
+
+  function puff(c) { S.puffs.push({ c: c, t0: performance.now(), spin: Math.random() * 6 }); }
+
+  function removeMirror(c) {
+    if (!S.mir[c]) return;
+    boardChanged();
+    S.mir[c] = 0;
+    S.armed = false;
+    puff(c);
+    msg("Mirror removed. It does not go back in the pouch.");
+    checkStranded();
+    hud(); draw();
+  }
+
+  function checkStranded() {
+    // Pouch empty and no mirrors left on the board that could be turned into a win: nothing left to do.
+    if (S.pouch > 0 || S.phase !== "placing") return;
+    if (onBoard() === 0) { fail("The pouch is empty."); return; }
+  }
+
+  function tap(c) {
+    if (c < 0 || (S.phase !== "placing" && S.phase !== "lit")) return;
+    if (S.lv.cells[c] !== C.EMPTY) return; // fixed pieces can't be tapped
+    if (S.armed) {
+      if (S.mir[c]) { removeMirror(c); return; }
+      S.armed = false;
+      msg("Tap a mirror with the trowel to remove it.");
+      hud(); draw();
+      return;
+    }
+    if (S.mir[c]) {
+      boardChanged();
+      S.mir[c] = S.mir[c] === 1 ? 2 : 1;
+      msg("");
+    } else {
+      if (S.pouch <= 0) { msg("The pouch is empty. Turn mirrors, or remove one and light the lamp."); draw(); return; }
+      boardChanged();
+      S.mir[c] = 1;
+      S.pouch--; S.taken++;
+      msg("");
+    }
+    hud(); draw();
+  }
+
+  // ---------- pointer: tap, and long-press to remove ----------
+  var press = { id: null, c: -1, x: 0, y: 0, timer: 0, long: false };
+  function endPress() { clearTimeout(press.timer); press.id = null; }
+
+  el.canvas.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    press.id = e.pointerId; press.c = cellAt(e.clientX, e.clientY); press.x = e.clientX; press.y = e.clientY; press.long = false;
+    clearTimeout(press.timer);
+    var c = press.c;
+    if (c >= 0 && S.mir[c] && !S.armed && (S.phase === "placing" || S.phase === "lit")) {
+      press.timer = setTimeout(function () {
+        press.long = true;
+        if (navigator.vibrate) { try { navigator.vibrate(20); } catch (x) { /* ignore */ } }
+        removeMirror(c);
+      }, LONG_PRESS);
+    }
+  });
+  el.canvas.addEventListener("pointermove", function (e) {
+    if (press.id !== e.pointerId) return;
+    if (Math.abs(e.clientX - press.x) > 10 || Math.abs(e.clientY - press.y) > 10) clearTimeout(press.timer);
+  });
+  el.canvas.addEventListener("pointerup", function (e) {
+    if (press.id !== e.pointerId) return;
+    clearTimeout(press.timer);
+    var wasLong = press.long, c = press.c;
+    endPress();
+    if (wasLong) return; // the long press already removed the mirror
+    if (cellAt(e.clientX, e.clientY) === c) tap(c);
+  });
+  el.canvas.addEventListener("pointercancel", endPress);
+  el.canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  el.trowel.addEventListener("click", function () {
+    if (S.phase !== "placing" && S.phase !== "lit") return;
+    S.armed = !S.armed;
+    msg(S.armed ? "Trowel ready: tap a mirror to remove it." : "");
+    hud();
+  });
+
   function cellAt(clientX, clientY) {
     var r = el.canvas.getBoundingClientRect();
     var x = Math.floor((clientX - r.left) / S.cs), y = Math.floor((clientY - r.top) / S.cs);
@@ -236,83 +359,52 @@
     return y * S.lv.size + x;
   }
 
-  function hideBeam() { clearTimeout(S.timer); S.beam = null; S.beamAlpha = 0; S.phase = "placing"; }
-
-  function tap(c) {
-    if (c < 0) return;
-    if (S.phase === "showing") hideBeam();
-    if (S.phase !== "placing") return;
-    if (S.lv.cells[c] !== C.EMPTY) return;
-    var m = S.mir[c];
-    if (m === 0) {
-      if (used() >= S.lv.budget) { msg("All " + S.lv.budget + " mirrors are placed. Tap one to turn or remove it."); draw(); return; }
-      S.mir[c] = 1;
-    } else S.mir[c] = m === 1 ? 2 : 0;
-    msg("");
-    hud(); draw();
-  }
-
-  el.canvas.addEventListener("click", function (e) { tap(cellAt(e.clientX, e.clientY)); });
-
-  el.clear.addEventListener("click", function () {
-    if (S.phase === "showing") hideBeam();
-    if (S.phase !== "placing") return;
-    S.mir.fill(0); msg(""); hud(); draw();
-  });
-
   el.light.addEventListener("click", function () {
-    if (S.phase === "showing") hideBeam();
-    if (S.phase !== "placing" || S.oil <= 0) return;
-    S.oil--; S.tries++;
+    if (S.phase !== "placing" && S.phase !== "lit") return;
+    S.armed = false;
     S.beam = C.trace(S.lv, S.mir);
     S.beamProg = 0; S.beamAlpha = 1; S.phase = "animating";
     msg(""); hud();
-    var total = S.beam.length, dur = Math.max(700, total * 110), t0 = performance.now();
+    var total = S.beam.length, dur = Math.max(600, total * 90), t0 = performance.now();
     function frame(now) {
       var t = Math.min(1, (now - t0) / dur);
       S.beamProg = total * t;
-      draw();
+      baseDraw();
       if (t < 1) { S.raf = requestAnimationFrame(frame); return; }
-      finishTry();
+      finishLight();
     }
+    cancelAnimationFrame(S.raf);
     S.raf = requestAnimationFrame(frame);
   });
 
-  function finishTry() {
+  function finishLight() {
     var b = S.beam, missing = S.lv.lanternCount - b.lit.length;
+    S.lit = true;
     if (b.won) {
       S.phase = "won";
-      var stars = Math.max(1, 4 - S.tries);
+      var stars = starsFor(), used = sparesUsed();
       if (!save.best[S.level] || save.best[S.level] < stars) save.best[S.level] = stars;
       save.level = Math.max(save.level, S.level + 1);
       writeSave();
       hud(); draw();
       S.timer = setTimeout(function () {
-        showPanel("The garden glows!", stars, S.tries === 1 ? "Solved on the first try." : "Solved on try " + S.tries + ".", "Next level", function () { startLevel(S.level + 1); });
+        showPanel("The garden glows!", stars, used === 0 ? "No spare mirrors used." : used + (used === 1 ? " spare mirror" : " spare mirrors") + " used.", "Next level", function () { startLevel(S.level + 1); });
       }, 450);
       return;
     }
-    if (S.oil <= 0) {
-      S.phase = "failed";
-      hud(); draw();
-      S.timer = setTimeout(function () {
-        showPanel("Out of oil", -1, missing + (missing === 1 ? " lantern" : " lanterns") + " stayed dark. Try this garden again.", "Retry", function () { startLevel(S.level); });
-      }, 900);
-      return;
-    }
-    S.phase = "showing";
-    msg(missing + (missing === 1 ? " lantern" : " lanterns") + " still dark. " + S.oil + (S.oil === 1 ? " drop" : " drops") + " of oil left.");
+    if (S.pouch === 0) { fail(missing + (missing === 1 ? " lantern" : " lanterns") + " stayed dark."); return; }
+    S.phase = "lit";
+    msg(missing + (missing === 1 ? " lantern" : " lanterns") + " still dark.");
+    hud(); draw();
+  }
+
+  function fail(why) {
+    S.phase = "failed";
+    S.armed = false;
     hud(); draw();
     S.timer = setTimeout(function () {
-      var t0 = performance.now();
-      function fade(now) {
-        if (S.phase !== "showing") return;
-        S.beamAlpha = Math.max(0, 1 - (now - t0) / 450);
-        draw();
-        if (S.beamAlpha > 0) S.raf = requestAnimationFrame(fade); else { S.beam = null; S.phase = "placing"; draw(); }
-      }
-      S.raf = requestAnimationFrame(fade);
-    }, 2600);
+      showPanel("Out of mirrors", -1, why + " Try this garden again.", "Retry", function () { startLevel(S.level); });
+    }, S.lit ? 900 : 300);
   }
 
   function showPanel(title, stars, text, btn, onClick) {

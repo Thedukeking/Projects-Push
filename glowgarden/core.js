@@ -34,14 +34,42 @@
     };
   }
 
-  // Difficulty ramp by level.
+  // Difficulty ramp by level. Levels 1-10 climb one small step at a time.
+  var EARLY = {
+    1: [5, 1, 1, 0], 2: [5, 2, 2, 0], 3: [5, 2, 2, 1], 4: [6, 2, 2, 1], 5: [6, 3, 2, 1],
+    6: [6, 3, 3, 2], 7: [6, 3, 3, 2], 8: [6, 4, 3, 2], 9: [6, 4, 4, 2], 10: [6, 4, 4, 3]
+  };
   function params(level) {
-    var L = Math.max(1, level | 0);
-    var size = L <= 2 ? 5 : L <= 9 ? 6 : L <= 49 ? 7 : 8;
-    var mirrors = L === 1 ? 1 : L <= 3 ? 2 : L <= 8 ? 3 : L <= 15 ? 4 : L <= 34 ? 5 : L <= 79 ? 6 : 7;
-    var lanterns = L === 1 ? 1 : Math.min(mirrors + 1, size <= 7 ? 5 : 7, 2 + Math.floor(L / 5));
-    var blocks = L < 3 ? 0 : Math.min(size + 1, 1 + Math.floor(L / 4));
-    return { level: L, size: size, mirrors: mirrors, lanterns: lanterns, blocks: blocks };
+    var L = Math.max(1, level | 0), size, mirrors, lanterns, blocks;
+    if (EARLY[L]) { size = EARLY[L][0]; mirrors = EARLY[L][1]; lanterns = EARLY[L][2]; blocks = EARLY[L][3]; }
+    else {
+      size = L <= 49 ? 7 : 8;
+      mirrors = L <= 15 ? 4 : L <= 34 ? 5 : L <= 79 ? 6 : 7;
+      lanterns = Math.min(mirrors + 1, size <= 7 ? 5 : 7, 2 + Math.floor(L / 5));
+      blocks = Math.min(size + 1, 1 + Math.floor(L / 4));
+    }
+    // Spare mirrors in the pouch (proposal): 3 early, 2 later.
+    var spares = L <= 15 ? 3 : 2;
+    return { level: L, size: size, mirrors: mirrors, lanterns: lanterns, blocks: blocks, spares: spares };
+  }
+
+  // Count places where the solution beam crosses a square it has already passed, going the other way.
+  function crossings(lv, solution) {
+    var n = lv.size, mir = new Int8Array(n * n);
+    solution.forEach(function (m) { mir[m[0]] = m[1]; });
+    var seen = {}, states = {}, cross = 0, x = lv.lamp.x, y = lv.lamp.y, d = lv.lamp.d;
+    for (;;) {
+      var nx = x + DX[d], ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= n || ny >= n) break;
+      var c = ny * n + nx, k = lv.cells[c];
+      if (k === BLOCK || k === LAMP || states[c * 4 + d]) break;
+      states[c * 4 + d] = 1;
+      if (c in seen) { if (seen[c] % 2 !== d % 2) cross++; } else seen[c] = d;
+      x = nx; y = ny;
+      var m = mir[c];
+      if (m) d = m === 1 ? SLASH[d] : BACK[d];
+    }
+    return cross;
   }
 
   // Follow the beam through the board with the given mirrors (Int8Array: 0 none, 1 "/", 2 "\").
@@ -215,7 +243,7 @@
 
   // Build the level for a given number. Same number, same level, on every device.
   function generate(level) {
-    var p = params(level), best = null, bestScore = -1;
+    var p = params(level), best = null, bestScore = -1, crossFallback = null;
     for (var a = 0; a < MAX_ATTEMPTS; a++) {
       var lv = buildAttempt(level, a);
       if (!lv) continue;
@@ -225,11 +253,24 @@
       lv.unique = s.count === 1;
       lv.solution = s.solution;
       lv.nodes = s.nodes;
-      if (s.min === p.mirrors && lv.unique) return lv;
+      lv.crossings = crossings(lv, s.solution);
+      lv.spares = p.spares;
+      if (s.min === p.mirrors && lv.unique) {
+        if (lv.crossings > 0 || !wantCross(level, a)) return lv;
+        if (!crossFallback) crossFallback = lv;
+        continue;
+      }
       var score = s.min * 2 + (lv.unique ? 1 : 0);
       if (score > bestScore) { best = lv; bestScore = score; }
     }
-    return best;
+    return crossFallback || best;
+  }
+
+  // From level 6 on, look for a solution with a crossing for the first stretch of attempts.
+  function wantCross(level, attempt) {
+    if (attempt >= 110) return false;
+    if (level >= 6 && level <= 10) return true; // teach crossings early
+    return level > 10 && hash("cross:" + level) % 100 < 55;
   }
 
   function solutionArray(lv) {
@@ -240,6 +281,6 @@
 
   return {
     EMPTY: EMPTY, BLOCK: BLOCK, LAMP: LAMP, LANTERN: LANTERN, DX: DX, DY: DY,
-    params: params, generate: generate, trace: trace, solve: solve, minSolve: minSolve, solutionArray: solutionArray
+    params: params, generate: generate, crossings: crossings, trace: trace, solve: solve, minSolve: minSolve, solutionArray: solutionArray
   };
 });

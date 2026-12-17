@@ -97,6 +97,16 @@
     line-height: 1.35;
   }
   .sheet th { color: #ccc; font-size: 0.78rem; font-weight: 600; }
+  .sheet td .extras { display: block; color: #aaa; font-size: 0.75rem; margin-top: 2px; }
+  .region {
+    background: #1f1f30;
+    border-left: 4px solid #c9a227;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin: 28px 0 18px;
+  }
+  .region h2 { font-size: 1.25rem; }
+  .region p { color: #ccc; font-size: 0.9rem; margin-top: 4px; }
   .banner {
     color: #ccc;
     font-size: 0.85rem;
@@ -178,7 +188,18 @@
     }
 
     const charts = {};
+    let shownRegion = null;
     plan.levels.forEach((level, index) => {
+      const region = regionOf(level.area);
+      const info = (plan.regions || []).find((item) => item.region === region);
+      if (info && region !== shownRegion) {
+        shownRegion = region;
+        const band = el("div", "region");
+        band.appendChild(el("h2", "", info.title));
+        band.appendChild(el("p", "", info.zones));
+        if (info.note) band.appendChild(el("p", "", info.note));
+        root.appendChild(band);
+      }
       const section = el("section", "level");
       const left = document.createElement("div");
       const title = el("h2", "", levelTitle(level));
@@ -208,8 +229,10 @@
             if (!gens.includes(label)) gens.push(label);
           });
           const row = document.createElement("tr");
-          [piece.name, piece.needs.map(needText).join(", "), gens.join(", ")].forEach((text) => {
-            row.appendChild(el("td", "", text));
+          [piece.name, piece.needs.map(needText).join(", "), gens.join(", ")].forEach((text, i) => {
+            const cell = el("td", "", text);
+            if (i === 0 && piece.extras) cell.appendChild(el("span", "extras", "Extras: " + piece.extras.join(", ")));
+            row.appendChild(cell);
           });
           table.appendChild(row);
         });

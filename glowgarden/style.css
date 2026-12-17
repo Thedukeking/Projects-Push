@@ -22,14 +22,28 @@ body {
 .game { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
 .hud { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 0.92rem; color: #ccc; }
 .level { font-weight: 700; color: #ffd9a0; flex: 1; }
-.tools { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; background: #171724; border: 1px solid #2a2840; }
-.pouch { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #221d2c; color: #ffe6bd; font-weight: 700; white-space: nowrap; }
-.pouch-icon { width: 28px; height: 28px; display: block; }
-.pouch.empty { color: #ff9d8a; }
-.trowel { font: inherit; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 5px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid #3a3650; background: #2c2c42; color: #eee; cursor: pointer; white-space: nowrap; }
+.hud { min-height: 28px; }
+.best { color: #ffd27a; font-size: 0.95rem; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255, 196, 110, 0.6); }
+.rack { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 8px; border-radius: 20px; background: #171724; border: 1px solid #2a2840; }
+.tray { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center; padding: 4px 6px; border-radius: 14px; background: #221d2c; min-height: 48px; }
+.slot { position: relative; width: 40px; height: 40px; border-radius: 11px; background: #15131f; box-shadow: inset 0 0 0 1.5px #34304a; display: flex; align-items: center; justify-content: center; }
+.slot.full::before { content: ""; width: 26px; height: 4px; border-radius: 3px; background: #cfd6ff; box-shadow: 0 0 8px rgba(170, 185, 255, 0.7); transform: rotate(-45deg); }
+.slot.cracked { background: #1d1722; box-shadow: inset 0 0 0 1.5px #6b4a52; }
+.slot.cracked::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(115deg, transparent 44%, #d98b8b 44%, #d98b8b 54%, transparent 54%), linear-gradient(200deg, transparent 58%, #b86f78 58%, #b86f78 64%, transparent 64%); opacity: 0.9; }
+.slot.pop::before { animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes pop { 0% { transform: rotate(-45deg) scale(0); opacity: 0; } 60% { transform: rotate(-45deg) scale(1.35); opacity: 1; } 100% { transform: rotate(-45deg) scale(1); } }
+.jar { position: relative; width: 48px; height: 52px; border: 0; border-radius: 14px; background: #221d2c; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+.jar svg { width: 40px; height: 44px; display: block; }
+.jar-count { position: absolute; right: 1px; bottom: 1px; min-width: 18px; height: 18px; border-radius: 999px; background: #ffcf7f; color: #2a1a06; font-size: 0.75rem; font-weight: 700; line-height: 18px; text-align: center; padding: 0 4px; }
+.jar.empty svg { opacity: 0.45; }
+.jar.empty .jar-fill { display: none; }
+.jar.empty .jar-count { background: #3a3650; color: #aaa; }
+.jar.shake { animation: shake 0.35s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-4deg); } 75% { transform: translateX(3px) rotate(4deg); } }
+.jar:disabled, .trowel:disabled { opacity: 0.45; cursor: default; }
+.trowel { font: inherit; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 5px 12px 5px 8px; border-radius: 14px; border: 1px solid #3a3650; background: #2c2c42; color: #eee; cursor: pointer; white-space: nowrap; }
 .trowel svg { width: 24px; height: 24px; display: block; }
 .trowel[aria-pressed="true"] { background: linear-gradient(180deg, #ffcf7f, #f2a94e); color: #2a1a06; border-color: #ffe6bd; box-shadow: 0 0 0 3px rgba(255, 207, 127, 0.25), 0 0 18px rgba(255, 190, 100, 0.55); }
-.trowel:disabled { opacity: 0.45; cursor: default; }
 .board { position: relative; width: 100%; display: flex; justify-content: center; }
 canvas { display: block; touch-action: manipulation; border-radius: 18px; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .board.armed canvas { cursor: pointer; }

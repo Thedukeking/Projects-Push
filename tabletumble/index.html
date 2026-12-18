@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Table Tumble — 3×4 Prototype</title>
+<link rel="icon" href="./assets/tile-muffin.png" type="image/png" />
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <a class="nav-link" href="/">← Home</a>
+      <div class="title-block">
+        <div class="title-plaque">Table Tumble</div>
+        <div class="proto-pill">3×4 Prototype</div>
+      </div>
+      <div class="level-select-wrap">
+        <select class="level-select" id="levelSelect" aria-label="Choose level"></select>
+      </div>
+    </header>
+
+    <main class="board-frame" id="boardFrame">
+      <div class="board-meta">
+        <span id="tilesLeftPill" class="tiles-left-pill">24 tiles left</span>
+      </div>
+      <div class="stack-stage" id="stackStage"></div>
+    </main>
+
+    <section class="rack-section" id="rackSection" aria-label="3 by 4 tumbling rack">
+      <div class="chute-row" id="chuteRow"></div>
+      <div class="rack" id="rack">
+        <div class="rack-cols" id="rackCols"></div>
+        <div class="rack-tiles" id="rackTiles"></div>
+        <div class="rack-toast" id="tumbleToast" aria-live="polite"></div>
+      </div>
+      <div class="rack-hint" id="rackHint" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="actions">
+      <button class="btn btn-cream" id="btnUndo" type="button">↩ Undo</button>
+      <button class="btn btn-sage" id="btnRestart" type="button">↻ Restart</button>
+    </section>
+  </div>
+
+  <div class="fx-layer" id="fxLayer"></div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Fail Modal -->
+  <div class="modal-backdrop hidden" id="modalFail" role="dialog" aria-modal="true" aria-labelledby="failTitle">
+    <div class="modal-card">
+      <div class="modal-title" id="failTitle">Rack Full!</div>
+      <p class="modal-body">All 12 rack slots are full and nothing can tumble. Undo your last drop, or try the level again.</p>
+      <div class="modal-actions">
+        <button class="btn btn-sage modal-btn" id="btnFailUndo" type="button">↩ Undo</button>
+        <button class="btn btn-cream modal-btn" id="btnFailRetry" type="button">Try Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div class="modal-backdrop hidden" id="modalWin" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal-card">
+      <div class="modal-title" id="winTitle">Table Cleared!</div>
+      <p class="modal-body" id="winBody">Lovely tidying!</p>
+      <div class="win-stats" id="winStats"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sage modal-btn" id="btnNextLevel" type="button">Next Level →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>

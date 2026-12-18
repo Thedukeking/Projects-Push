@@ -1,6 +1,8 @@
-/* Table Tumble — 3×4 Rack Prototype.
-   Layered tile pile feeds a 3-wide × 4-tall wooden rack. Horizontal or vertical
-   runs of 3 identical tiles clear; tiles above tumble down and can chain. */
+/* Table Tumble — Tray + 3×3 Prototype.
+   Tapped tiles fill a 1×3 Loading Tray left to right. A matching trio clears in the
+   tray; otherwise the trio drops into the 3×3 rack below (one tile per column).
+   Horizontal rows or vertical runs of 3 identical tiles clear; tiles above tumble
+   down and can chain. A tile left overflowing above a full column fails the level. */
 (function (root) {
   "use strict";
 
@@ -8,7 +10,7 @@
     "muffin", "teacup", "strawberry", "honeypot", "clover", "lavender",
     "croissant", "mushroom", "jamjar", "lemontart", "teapot", "daisy"
   ];
-  const COLS = 3, ROWS = 4;
+  const COLS = 3, ROWS = 3, MAXR = 4; // ROWS = rack height; row 3 is temporary overflow
 
   // Level 1: 24 tiles / 5 types / 3 layers. 2–4: 30–42 / 6–8 / 3–4. 5–10: 48–66 / 8–11 / 4–5.
   const LEVELS = {
@@ -149,17 +151,17 @@
 
   /* ================= Rack rules (pure) ================= */
   function cloneRack(r) { return r.map((c) => c.slice()); }
-  function rackCount(r) { return r[0].length + r[1].length + r[2].length; }
 
-  // Find all tiles that belong to a horizontal row of 3 or a vertical run of 3.
+  // Find all tiles that belong to a horizontal row of 3 (rows 0..3) or a vertical run of 3
+  // ((0,1,2) or (1,2,3), so a matching tile in overflow row 3 can still save its column).
   function findMatches(r) {
     const hit = [new Set(), new Set(), new Set()];
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < MAXR; row++) {
       const a = r[0][row], b = r[1][row], c = r[2][row];
       if (a && a === b && b === c) { hit[0].add(row); hit[1].add(row); hit[2].add(row); }
     }
     for (let c = 0; c < COLS; c++) {
-      for (let s = 0; s + 2 < ROWS; s++) {
+      for (let s = 0; s + 2 < MAXR; s++) {
         const a = r[c][s];
         if (a && a === r[c][s + 1] && a === r[c][s + 2]) { hit[c].add(s); hit[c].add(s + 1); hit[c].add(s + 2); }
       }
@@ -167,8 +169,6 @@
     return hit;
   }
 
-  // Resolve all clears + gravity cascades. Returns list of steps:
-  // { clear: [[rows col0],[col1],[col2]], after: rack snapshot after gravity }
   function resolveRack(rack) {
     let r = cloneRack(rack);
     const steps = [];
@@ -183,77 +183,14 @@
     return { rack: r, steps };
   }
 
-  function dropInto(rack, col, type) {
+  // Drop a full non-matching tray trio into the columns (tray[c] -> col c), then resolve.
+  function dropTrayIntoRack(rack, trio) {
     const r = cloneRack(rack);
-    r[col].push(type);
+    for (let c = 0; c < COLS; c++) r[c].push(trio[c]);
     return resolveRack(r);
   }
 
-  /* ================= Solvability search (rack rules) ================= */
-  // DFS over (tile, column) choices with memo on failure; proves a winning line exists.
-  function solveRack(tiles, nodeBudget) {
-    const n = tiles.length;
-    const blockers = tiles.map(() => []); // tiles directly above
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      if (tiles[j].layer > tiles[i].layer && Math.abs(tiles[j].gx - tiles[i].gx) < 2 && Math.abs(tiles[j].gy - tiles[i].gy) < 2) blockers[i].push(j);
-    }
-    const removed = new Array(n).fill(false);
-    const failed = new Set();
-    let nodes = 0, budgetHit = false;
-    const key = (rack) => removed.map((x) => (x ? 1 : 0)).join("") + "|" + rack.map((c) => c.join(",")).join("/");
-
-    function free() {
-      const out = [];
-      for (let i = 0; i < n; i++) {
-        if (removed[i]) continue;
-        let cov = false;
-        for (const b of blockers[i]) if (!removed[b]) { cov = true; break; }
-        if (!cov) out.push(i);
-      }
-      return out;
-    }
-
-    function dfs(rack, left) {
-      if (left === 0) return rackCount(rack) === 0;
-      if (++nodes > nodeBudget) { budgetHit = true; return false; }
-      const k = key(rack);
-      if (failed.has(k)) return false;
-      const fr = free();
-      const moves = [];
-      const seenTypes = new Set();
-      for (const i of fr) {
-        // symmetric free tiles of same type: try one
-        const tk = tiles[i].type + "@" + tiles[i].layer;
-        if (seenTypes.has(tk)) continue;
-        seenTypes.add(tk);
-        for (let c = 0; c < COLS; c++) {
-          if (rack[c].length >= ROWS) continue;
-          const res = dropInto(rack, c, tiles[i].type);
-          const after = res.rack;
-          const cnt = rackCount(after);
-          if (cnt >= COLS * ROWS && left - 1 > 0) continue; // full rack = fail
-          let score = res.steps.length * 100 - cnt * 3;
-          // reward setups: tile landing next to same type
-          const col = after[c];
-          if (col.length >= 2 && col[col.length - 2] === tiles[i].type) score += 12;
-          moves.push({ i, c, after, score });
-        }
-      }
-      moves.sort((a, b) => b.score - a.score);
-      for (const m of moves) {
-        removed[m.i] = true;
-        const ok = dfs(m.after, left - 1);
-        removed[m.i] = false;
-        if (ok) { solution.push([m.i, m.c]); return true; }
-        if (budgetHit) return false;
-      }
-      failed.add(k);
-      return false;
-    }
-    const solution = [];
-    const ok = dfs([[], [], []], n);
-    return { ok, nodes, budgetHit, solution: solution.reverse() };
-  }
+  function isOverflow(rack) { return rack.some((c) => c.length > ROWS); }
 
   function levelSpec(level) {
     const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
@@ -261,20 +198,20 @@
   }
 
   // Pre-generated deterministic levels (same generator + rack solvability search, run offline
-  // so the page never stalls). Each is proven solvable under the 3x4 rack rules.
-  const BAKED = {"1":{"shape":"pyramid","typeCount":5,"layerCount":3,"layersUsed":3,"salt":0,"tiles":[[4,4,2,"lavender"],[6,4,2,"mushroom"],[2,4,2,"mushroom"],[4,6,2,"mushroom"],[3,3,1,"lavender"],[5,3,1,"lemontart"],[5,5,1,"mushroom"],[3,5,1,"lemontart"],[5,7,1,"croissant"],[1,5,1,"croissant"],[1,3,1,"clover"],[3,1,1,"clover"],[4,4,0,"clover"],[2,4,0,"lavender"],[4,2,0,"lavender"],[6,4,0,"lavender"],[4,6,0,"mushroom"],[6,6,0,"mushroom"],[2,2,0,"clover"],[6,2,0,"clover"],[2,6,0,"lavender"],[8,4,0,"croissant"],[0,4,0,"lemontart"],[4,0,0,"clover"]],"solution":[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[7,0],[6,1],[8,1],[9,1],[21,1],[16,1],[17,1],[10,1],[11,1],[12,1],[13,1],[14,2],[22,0],[15,0],[20,0],[18,0],[19,0],[23,0]]},"2":{"shape":"diamond","typeCount":6,"layerCount":3,"layersUsed":3,"salt":0,"tiles":[[4,4,2,"jamjar"],[6,4,2,"croissant"],[2,4,2,"strawberry"],[4,2,2,"croissant"],[4,6,2,"strawberry"],[5,3,1,"jamjar"],[3,3,1,"strawberry"],[3,5,1,"honeypot"],[5,5,1,"jamjar"],[1,5,1,"jamjar"],[5,1,1,"strawberry"],[5,7,1,"croissant"],[7,3,1,"croissant"],[7,5,1,"jamjar"],[3,1,1,"jamjar"],[4,4,0,"daisy"],[4,6,0,"teacup"],[6,4,0,"croissant"],[4,2,0,"honeypot"],[2,4,0,"daisy"],[6,2,0,"teacup"],[2,2,0,"strawberry"],[6,6,0,"strawberry"],[2,6,0,"teacup"],[0,4,0,"teacup"],[4,0,0,"honeypot"],[8,4,0,"daisy"],[4,8,0,"croissant"],[0,6,0,"teacup"],[2,8,0,"teacup"]],"solution":[[0,0],[1,0],[3,0],[12,0],[5,0],[13,0],[2,0],[4,0],[6,0],[7,0],[8,0],[9,0],[14,0],[10,0],[21,0],[11,0],[15,1],[19,1],[26,1],[18,1],[25,2],[16,1],[20,1],[17,1],[22,0],[23,1],[24,2],[28,2],[27,2],[29,2]]},"3":{"shape":"tiers","typeCount":7,"layerCount":3,"layersUsed":3,"salt":6,"tiles":[[4,4,2,"lavender"],[2,4,2,"lemontart"],[4,6,2,"lavender"],[4,2,2,"jamjar"],[6,4,2,"jamjar"],[2,6,2,"lavender"],[3,3,1,"jamjar"],[3,5,1,"jamjar"],[5,3,1,"lemontart"],[5,5,1,"jamjar"],[7,3,1,"teacup"],[1,5,1,"mushroom"],[3,7,1,"lemontart"],[1,3,1,"mushroom"],[5,7,1,"mushroom"],[7,5,1,"lemontart"],[3,1,1,"mushroom"],[5,1,1,"mushroom"],[4,4,0,"muffin"],[2,4,0,"mushroom"],[4,2,0,"daisy"],[4,6,0,"daisy"],[6,4,0,"muffin"],[6,2,0,"lemontart"],[2,6,0,"jamjar"],[6,6,0,"daisy"],[2,2,0,"lemontart"],[4,0,0,"teacup"],[4,8,0,"daisy"],[0,4,0,"teacup"],[0,6,0,"daisy"],[2,0,0,"muffin"],[2,8,0,"daisy"],[8,4,0,"muffin"],[6,8,0,"muffin"],[0,2,0,"muffin"]],"solution":[[0,0],[2,0],[5,0],[1,0],[12,0],[3,0],[4,0],[6,1],[7,1],[9,1],[8,1],[15,2],[10,0],[11,1],[13,1],[14,1],[16,1],[17,1],[19,1],[18,1],[22,1],[31,1],[20,1],[21,1],[25,1],[23,1],[26,2],[24,0],[28,1],[30,1],[27,1],[32,1],[33,2],[34,2],[29,2],[35,2]]},"4":{"shape":"frame","typeCount":8,"layerCount":4,"layersUsed":4,"salt":4,"tiles":[[3,3,3,"teapot"],[5,5,3,"daisy"],[5,3,3,"daisy"],[3,5,3,"daisy"],[4,4,2,"honeypot"],[6,4,2,"teapot"],[4,6,2,"clover"],[4,2,2,"honeypot"],[2,4,2,"lavender"],[2,2,2,"croissant"],[2,6,2,"clover"],[6,6,2,"teapot"],[5,5,1,"croissant"],[3,5,1,"lavender"],[3,3,1,"daisy"],[5,3,1,"daisy"],[3,1,1,"honeypot"],[1,3,1,"honeypot"],[7,3,1,"honeypot"],[7,5,1,"honeypot"],[3,7,1,"clover"],[5,7,1,"croissant"],[1,5,1,"daisy"],[5,1,1,"lemontart"],[7,1,1,"croissant"],[4,4,0,"clover"],[6,4,0,"lavender"],[4,2,0,"teacup"],[4,6,0,"lemontart"],[2,4,0,"lavender"],[6,2,0,"teacup"],[6,6,0,"croissant"],[2,2,0,"clover"],[2,6,0,"lemontart"],[0,4,0,"lemontart"],[4,8,0,"croissant"],[8,4,0,"lavender"],[0,6,0,"clover"],[4,0,0,"teacup"],[0,2,0,"lemontart"],[8,2,0,"lavender"],[2,8,0,"lemontart"]],"solution":[[0,0],[1,0],[2,0],[3,0],[5,0],[11,0],[4,0],[7,0],[18,0],[6,0],[10,0],[20,0],[8,0],[13,0],[9,0],[12,0],[14,1],[15,1],[22,1],[16,1],[17,1],[19,1],[21,1],[24,1],[31,1],[23,1],[28,1],[33,1],[25,1],[32,1],[37,1],[26,1],[29,2],[35,0],[36,0],[40,0],[27,0],[30,0],[38,0],[34,0],[39,0],[41,0]]},"5":{"shape":"cross","typeCount":8,"layerCount":4,"layersUsed":4,"salt":2,"tiles":[[5,5,3,"teacup"],[3,5,3,"mushroom"],[3,3,3,"teacup"],[5,3,3,"jamjar"],[1,3,3,"jamjar"],[1,5,3,"daisy"],[4,4,2,"daisy"],[2,4,2,"mushroom"],[6,4,2,"lavender"],[4,2,2,"mushroom"],[4,6,2,"teacup"],[6,2,2,"jamjar"],[2,2,2,"teacup"],[2,6,2,"lavender"],[6,6,2,"daisy"],[4,0,2,"teacup"],[5,5,1,"mushroom"],[3,3,1,"lavender"],[3,5,1,"daisy"],[5,3,1,"teacup"],[1,3,1,"jamjar"],[5,7,1,"mushroom"],[7,3,1,"muffin"],[3,7,1,"muffin"],[3,1,1,"jamjar"],[5,1,1,"muffin"],[1,5,1,"croissant"],[7,5,1,"mushroom"],[4,4,0,"honeypot"],[4,2,0,"lavender"],[2,4,0,"honeypot"],[4,6,0,"honeypot"],[6,4,0,"muffin"],[6,6,0,"jamjar"],[2,6,0,"lavender"],[6,2,0,"croissant"],[2,2,0,"honeypot"],[8,4,0,"daisy"],[4,8,0,"honeypot"],[2,0,0,"daisy"],[0,6,0,"muffin"],[4,0,0,"lavender"],[0,4,0,"honeypot"],[8,2,0,"muffin"],[8,6,0,"croissant"],[6,8,0,"croissant"],[6,0,0,"croissant"],[0,2,0,"croissant"]],"solution":[[0,0],[2,0],[15,0],[1,0],[3,0],[4,0],[11,0],[9,0],[5,0],[6,0],[7,1],[8,1],[13,1],[10,2],[12,2],[17,1],[19,2],[14,1],[16,2],[18,0],[21,0],[27,0],[20,0],[24,0],[33,0],[39,1],[22,0],[37,1],[23,0],[25,0],[26,0],[35,0],[44,0],[28,0],[30,0],[31,0],[29,0],[34,0],[41,0],[32,0],[40,0],[43,0],[36,0],[38,0],[42,0],[45,0],[46,0],[47,0]]},"6":{"shape":"twinstacks","typeCount":9,"layerCount":4,"layersUsed":4,"salt":7,"tiles":[[3,3,3,"mushroom"],[5,3,3,"daisy"],[3,5,3,"mushroom"],[5,5,3,"honeypot"],[1,3,3,"honeypot"],[5,1,3,"daisy"],[2,4,2,"jamjar"],[4,6,2,"lavender"],[6,4,2,"daisy"],[6,2,2,"lavender"],[2,6,2,"honeypot"],[6,6,2,"lavender"],[2,2,2,"mushroom"],[8,4,2,"jamjar"],[0,4,2,"lavender"],[2,0,2,"jamjar"],[5,3,1,"muffin"],[3,5,1,"lavender"],[3,3,1,"daisy"],[5,5,1,"daisy"],[1,5,1,"lemontart"],[5,1,1,"mushroom"],[1,3,1,"teapot"],[7,3,1,"mushroom"],[3,1,1,"lemontart"],[3,7,1,"lemontart"],[5,7,1,"daisy"],[7,5,1,"teapot"],[1,1,1,"lavender"],[1,7,1,"muffin"],[7,1,1,"mushroom"],[4,2,0,"honeypot"],[6,4,0,"muffin"],[2,4,0,"jamjar"],[6,2,0,"muffin"],[6,6,0,"teacup"],[2,6,0,"lemontart"],[2,2,0,"jamjar"],[4,8,0,"lemontart"],[8,4,0,"muffin"],[0,4,0,"jamjar"],[4,0,0,"honeypot"],[2,8,0,"teapot"],[8,2,0,"lemontart"],[6,8,0,"honeypot"],[6,0,0,"muffin"],[2,0,0,"teacup"],[0,2,0,"teapot"],[8,6,0,"teapot"],[0,6,0,"teacup"],[0,8,0,"teapot"]],"solution":[[0,0],[2,0],[1,0],[5,0],[3,1],[4,1],[10,1],[6,1],[13,1],[15,1],[7,1],[9,1],[11,1],[8,1],[19,1],[26,1],[12,1],[21,2],[18,0],[23,0],[30,0],[14,0],[17,0],[28,0],[16,0],[29,0],[34,0],[20,0],[24,0],[25,0],[22,0],[27,0],[42,0],[31,0],[41,0],[44,0],[32,0],[39,0],[45,0],[33,0],[37,0],[40,0],[35,0],[46,0],[49,0],[36,0],[38,0],[43,0],[47,0],[48,0],[50,0]]},"7":{"shape":"pyramid","typeCount":9,"layerCount":5,"layersUsed":5,"salt":5,"tiles":[[4,4,4,"mushroom"],[6,4,4,"teacup"],[2,4,4,"teacup"],[4,2,4,"teacup"],[5,5,3,"daisy"],[3,5,3,"mushroom"],[3,3,3,"teapot"],[5,3,3,"mushroom"],[4,4,2,"jamjar"],[6,4,2,"lavender"],[2,4,2,"mushroom"],[4,6,2,"lavender"],[4,2,2,"daisy"],[2,2,2,"daisy"],[2,6,2,"teapot"],[6,6,2,"strawberry"],[6,2,2,"teapot"],[5,5,1,"jamjar"],[3,5,1,"jamjar"],[3,3,1,"teacup"],[5,3,1,"honeypot"],[1,3,1,"honeypot"],[5,1,1,"lavender"],[7,5,1,"jamjar"],[3,7,1,"strawberry"],[3,1,1,"honeypot"],[7,3,1,"strawberry"],[5,7,1,"daisy"],[1,5,1,"strawberry"],[1,7,1,"mushroom"],[7,1,1,"mushroom"],[4,4,0,"lemontart"],[4,6,0,"lemontart"],[2,4,0,"teapot"],[6,4,0,"lemontart"],[4,2,0,"lemontart"],[6,6,0,"teacup"],[2,2,0,"lemontart"],[6,2,0,"honeypot"],[2,6,0,"jamjar"],[4,0,0,"jamjar"],[8,4,0,"lemontart"],[4,8,0,"honeypot"],[0,4,0,"daisy"],[6,0,0,"strawberry"],[0,2,0,"lavender"],[2,0,0,"lavender"],[8,2,0,"daisy"],[2,8,0,"strawberry"],[6,8,0,"lavender"],[0,6,0,"teacup"],[8,6,0,"teapot"],[8,0,0,"teapot"],[0,8,0,"honeypot"]],"solution":[[0,0],[1,0],[2,0],[3,0],[5,0],[7,0],[4,0],[6,0],[14,0],[16,0],[12,0],[13,0],[8,0],[9,0],[11,0],[22,0],[10,0],[29,0],[30,0],[18,0],[15,0],[24,0],[17,1],[23,2],[26,0],[19,0],[20,0],[21,0],[25,1],[38,1],[53,1],[27,1],[47,1],[28,2],[43,1],[44,2],[48,2],[31,1],[32,1],[34,1],[33,1],[51,1],[52,1],[35,1],[37,1],[41,1],[39,1],[40,2],[42,0],[36,0],[50,0],[45,0],[46,0],[49,0]]},"8":{"shape":"diamond","typeCount":10,"layerCount":5,"layersUsed":5,"salt":4,"tiles":[[4,4,4,"croissant"],[4,2,4,"teapot"],[6,4,4,"jamjar"],[4,6,4,"croissant"],[2,4,4,"teapot"],[3,5,3,"jamjar"],[3,3,3,"jamjar"],[5,5,3,"teapot"],[5,3,3,"daisy"],[4,1,3,"teapot"],[7,4,3,"honeypot"],[1,4,3,"teapot"],[4,7,3,"croissant"],[4,4,2,"daisy"],[4,6,2,"mushroom"],[2,4,2,"honeypot"],[4,2,2,"daisy"],[6,4,2,"lemontart"],[6,2,2,"strawberry"],[2,2,2,"teapot"],[6,6,2,"honeypot"],[2,6,2,"mushroom"],[5,3,1,"lemontart"],[3,3,1,"jamjar"],[5,5,1,"clover"],[3,5,1,"jamjar"],[5,1,1,"lemontart"],[1,3,1,"strawberry"],[5,7,1,"jamjar"],[3,7,1,"clover"],[7,3,1,"clover"],[7,5,1,"lavender"],[3,1,1,"mushroom"],[1,5,1,"mushroom"],[7,7,1,"strawberry"],[1,1,1,"mushroom"],[1,7,1,"mushroom"],[7,1,1,"croissant"],[4,4,0,"daisy"],[4,2,0,"lavender"],[4,6,0,"croissant"],[6,4,0,"lavender"],[2,4,0,"clover"],[6,6,0,"lemontart"],[6,2,0,"strawberry"],[2,6,0,"daisy"],[2,2,0,"strawberry"],[0,4,0,"honeypot"],[4,0,0,"clover"],[4,8,0,"daisy"],[8,4,0,"lavender"],[0,2,0,"clover"],[2,0,0,"lavender"],[8,2,0,"honeypot"],[0,6,0,"strawberry"],[6,0,0,"croissant"],[2,8,0,"lavender"],[8,6,0,"lemontart"],[6,8,0,"honeypot"],[8,0,0,"lemontart"]],"solution":[[0,0],[3,0],[12,0],[1,0],[4,0],[9,0],[2,0],[5,0],[6,0],[7,0],[11,0],[19,0],[8,0],[13,0],[16,0],[10,0],[15,0],[20,0],[14,0],[21,0],[32,0],[17,0],[18,0],[27,0],[34,0],[22,0],[26,0],[23,0],[25,0],[28,0],[24,0],[29,0],[30,0],[31,0],[39,0],[41,0],[33,0],[35,0],[36,0],[37,0],[40,0],[55,0],[38,0],[45,0],[49,0],[42,0],[48,0],[51,0],[43,0],[57,0],[59,0],[44,0],[46,0],[54,0],[47,0],[53,0],[58,0],[50,0],[52,0],[56,0]]},"9":{"shape":"tiers","typeCount":10,"layerCount":5,"layersUsed":5,"salt":6,"tiles":[[4,4,4,"croissant"],[6,4,4,"lemontart"],[4,2,4,"mushroom"],[4,6,4,"lemontart"],[2,4,4,"lemontart"],[3,3,3,"croissant"],[5,3,3,"strawberry"],[5,5,3,"muffin"],[3,5,3,"croissant"],[3,7,3,"croissant"],[1,5,3,"croissant"],[3,1,3,"croissant"],[7,3,3,"mushroom"],[5,1,3,"mushroom"],[4,4,2,"daisy"],[6,4,2,"clover"],[4,6,2,"honeypot"],[4,2,2,"strawberry"],[2,4,2,"muffin"],[6,2,2,"strawberry"],[6,6,2,"honeypot"],[2,6,2,"honeypot"],[2,2,2,"daisy"],[0,4,2,"teapot"],[4,8,2,"muffin"],[8,4,2,"honeypot"],[4,0,2,"clover"],[3,5,1,"teapot"],[5,3,1,"daisy"],[5,5,1,"teapot"],[3,3,1,"strawberry"],[1,3,1,"teapot"],[7,5,1,"mushroom"],[1,5,1,"honeypot"],[5,7,1,"teapot"],[3,7,1,"clover"],[7,3,1,"honeypot"],[3,1,1,"clover"],[5,1,1,"daisy"],[1,7,1,"teapot"],[7,1,1,"clover"],[1,1,1,"daisy"],[7,7,1,"daisy"],[4,4,0,"jamjar"],[6,4,0,"lemontart"],[4,6,0,"mushroom"],[4,2,0,"jamjar"],[2,4,0,"strawberry"],[2,6,0,"strawberry"],[6,6,0,"lemontart"],[2,2,0,"jamjar"],[6,2,0,"muffin"],[0,4,0,"muffin"],[4,0,0,"lemontart"],[8,4,0,"mushroom"],[4,8,0,"mushroom"],[2,0,0,"clover"],[0,2,0,"jamjar"],[8,2,0,"mushroom"],[6,0,0,"mushroom"],[0,6,0,"muffin"],[8,6,0,"jamjar"],[6,8,0,"jamjar"]],"solution":[[0,0],[1,0],[3,0],[4,0],[8,0],[9,0],[2,0],[12,0],[13,0],[5,0],[10,0],[11,0],[6,0],[17,0],[19,0],[7,0],[18,0],[24,0],[14,0],[22,0],[41,0],[15,0],[26,0],[37,0],[16,0],[20,0],[21,0],[23,0],[27,0],[29,0],[25,0],[33,0],[36,0],[28,0],[38,0],[42,0],[30,0],[31,0],[34,0],[39,0],[47,0],[32,0],[54,0],[35,1],[40,1],[56,1],[43,1],[46,1],[50,1],[44,1],[49,1],[53,1],[51,1],[52,1],[45,1],[55,1],[57,2],[61,2],[58,2],[59,2],[48,0],[60,1],[62,2]]},"10":{"shape":"frame","typeCount":11,"layerCount":5,"layersUsed":5,"salt":8,"tiles":[[4,4,4,"jamjar"],[2,2,4,"jamjar"],[2,6,4,"strawberry"],[6,6,4,"strawberry"],[6,2,4,"jamjar"],[3,3,3,"croissant"],[5,3,3,"strawberry"],[3,5,3,"lavender"],[5,5,3,"strawberry"],[4,4,2,"teacup"],[2,4,2,"croissant"],[4,2,2,"lemontart"],[4,6,2,"lemontart"],[6,4,2,"lavender"],[6,6,2,"croissant"],[2,2,2,"teacup"],[6,2,2,"lavender"],[2,6,2,"teacup"],[0,0,2,"strawberry"],[2,0,2,"lemontart"],[4,0,2,"strawberry"],[6,0,2,"teapot"],[5,5,1,"muffin"],[5,3,1,"daisy"],[3,5,1,"clover"],[3,3,1,"croissant"],[5,1,1,"teapot"],[3,1,1,"daisy"],[1,3,1,"clover"],[7,3,1,"mushroom"],[3,7,1,"teacup"],[7,5,1,"teapot"],[1,5,1,"muffin"],[5,7,1,"muffin"],[7,1,1,"clover"],[1,7,1,"lavender"],[1,1,1,"teacup"],[7,7,1,"muffin"],[4,4,0,"mushroom"],[6,4,0,"daisy"],[4,2,0,"mushroom"],[2,4,0,"daisy"],[4,6,0,"teapot"],[6,6,0,"mushroom"],[6,2,0,"lemontart"],[2,6,0,"mushroom"],[2,2,0,"mushroom"],[8,4,0,"jamjar"],[4,0,0,"clover"],[4,8,0,"muffin"],[8,6,0,"teapot"],[6,0,0,"croissant"],[0,4,0,"daisy"],[0,2,0,"lavender"],[2,0,0,"lavender"],[6,8,0,"croissant"],[8,2,0,"clover"],[0,6,0,"clover"],[2,8,0,"jamjar"],[8,0,0,"jamjar"],[0,0,0,"lemontart"],[0,8,0,"lemontart"],[8,8,0,"daisy"],[8,0,2,"teapot"],[0,2,2,"teacup"],[8,2,2,"muffin"]],"solution":[[0,0],[1,0],[4,0],[2,0],[3,0],[6,0],[5,0],[7,0],[16,0],[8,0],[9,1],[15,1],[17,1],[10,1],[14,2],[18,0],[11,1],[12,1],[19,1],[13,1],[35,2],[20,0],[21,0],[26,0],[31,0],[22,0],[32,0],[33,0],[23,0],[27,0],[24,0],[25,1],[30,1],[64,1],[36,1],[28,1],[48,1],[57,1],[37,1],[49,1],[65,1],[55,1],[29,1],[38,2],[40,2],[43,2],[39,2],[41,2],[52,2],[42,2],[50,2],[63,2],[34,1],[44,2],[60,2],[61,2],[47,2],[58,2],[45,2],[56,2],[62,0],[53,0],[46,0],[51,1],[54,0],[59,2]]}};
+  // so the page never stalls). Each is proven solvable under the Loading Tray + 3x3 rack rules.
+  const BAKED = {"1":{"shape":"pyramid","typeCount":5,"layerCount":3,"layersUsed":3,"salt":0,"tiles":[[4,4,2,"lavender"],[6,4,2,"mushroom"],[2,4,2,"mushroom"],[4,6,2,"mushroom"],[3,3,1,"lavender"],[5,3,1,"lemontart"],[5,5,1,"mushroom"],[3,5,1,"lemontart"],[5,7,1,"croissant"],[1,5,1,"croissant"],[1,3,1,"clover"],[3,1,1,"clover"],[4,4,0,"clover"],[2,4,0,"lavender"],[4,2,0,"lavender"],[6,4,0,"lavender"],[4,6,0,"mushroom"],[6,6,0,"mushroom"],[2,2,0,"clover"],[6,2,0,"clover"],[2,6,0,"lavender"],[8,4,0,"croissant"],[0,4,0,"lemontart"],[4,0,0,"clover"]],"solution":[0,1,2,3,5,8,6,7,9,10,11,19,16,22,21,4,13,12,14,15,18,17,20,23],"traySolved":true},"2":{"shape":"diamond","typeCount":6,"layerCount":3,"layersUsed":3,"salt":0,"tiles":[[4,4,2,"jamjar"],[6,4,2,"croissant"],[2,4,2,"strawberry"],[4,2,2,"croissant"],[4,6,2,"strawberry"],[5,3,1,"jamjar"],[3,3,1,"strawberry"],[3,5,1,"honeypot"],[5,5,1,"jamjar"],[1,5,1,"jamjar"],[5,1,1,"strawberry"],[5,7,1,"croissant"],[7,3,1,"croissant"],[7,5,1,"jamjar"],[3,1,1,"jamjar"],[4,4,0,"daisy"],[4,6,0,"teacup"],[6,4,0,"croissant"],[4,2,0,"honeypot"],[2,4,0,"daisy"],[6,2,0,"teacup"],[2,2,0,"strawberry"],[6,6,0,"strawberry"],[2,6,0,"teacup"],[0,4,0,"teacup"],[4,0,0,"honeypot"],[8,4,0,"daisy"],[4,8,0,"croissant"],[0,6,0,"teacup"],[2,8,0,"teacup"]],"solution":[0,1,2,3,12,4,5,8,9,6,11,10,7,13,14,15,19,26,16,20,23,18,17,27,24,28,29,25,21,22],"traySolved":true},"3":{"shape":"tiers","typeCount":7,"layerCount":3,"layersUsed":3,"salt":6,"tiles":[[4,4,2,"lavender"],[2,4,2,"lemontart"],[4,6,2,"lavender"],[4,2,2,"jamjar"],[6,4,2,"jamjar"],[2,6,2,"lavender"],[3,3,1,"jamjar"],[3,5,1,"jamjar"],[5,3,1,"lemontart"],[5,5,1,"jamjar"],[7,3,1,"teacup"],[1,5,1,"mushroom"],[3,7,1,"lemontart"],[1,3,1,"mushroom"],[5,7,1,"mushroom"],[7,5,1,"lemontart"],[3,1,1,"mushroom"],[5,1,1,"mushroom"],[4,4,0,"muffin"],[2,4,0,"mushroom"],[4,2,0,"daisy"],[4,6,0,"daisy"],[6,4,0,"muffin"],[6,2,0,"lemontart"],[2,6,0,"jamjar"],[6,6,0,"daisy"],[2,2,0,"lemontart"],[4,0,0,"teacup"],[4,8,0,"daisy"],[0,4,0,"teacup"],[0,6,0,"daisy"],[2,0,0,"muffin"],[2,8,0,"daisy"],[8,4,0,"muffin"],[6,8,0,"muffin"],[0,2,0,"muffin"]],"solution":[0,2,5,1,12,3,4,6,7,8,15,9,10,11,24,13,14,16,18,22,31,21,25,28,29,17,23,20,30,32,27,19,26,33,34,35],"traySolved":true},"4":{"shape":"frame","typeCount":8,"layerCount":4,"layersUsed":4,"salt":4,"tiles":[[3,3,3,"teapot"],[5,5,3,"daisy"],[5,3,3,"daisy"],[3,5,3,"daisy"],[4,4,2,"honeypot"],[6,4,2,"teapot"],[4,6,2,"clover"],[4,2,2,"honeypot"],[2,4,2,"lavender"],[2,2,2,"croissant"],[2,6,2,"clover"],[6,6,2,"teapot"],[5,5,1,"croissant"],[3,5,1,"lavender"],[3,3,1,"daisy"],[5,3,1,"daisy"],[3,1,1,"honeypot"],[1,3,1,"honeypot"],[7,3,1,"honeypot"],[7,5,1,"honeypot"],[3,7,1,"clover"],[5,7,1,"croissant"],[1,5,1,"daisy"],[5,1,1,"lemontart"],[7,1,1,"croissant"],[4,4,0,"clover"],[6,4,0,"lavender"],[4,2,0,"teacup"],[4,6,0,"lemontart"],[2,4,0,"lavender"],[6,2,0,"teacup"],[6,6,0,"croissant"],[2,2,0,"clover"],[2,6,0,"lemontart"],[0,4,0,"lemontart"],[4,8,0,"croissant"],[8,4,0,"lavender"],[0,6,0,"clover"],[4,0,0,"teacup"],[0,2,0,"lemontart"],[8,2,0,"lavender"],[2,8,0,"lemontart"]],"solution":[0,1,2,5,3,4,6,10,20,11,7,8,15,18,13,9,12,21,23,28,41,24,16,40,30,14,17,25,22,19,26,29,36,32,31,35,33,34,39,37,27,38],"traySolved":true},"5":{"shape":"cross","typeCount":8,"layerCount":4,"layersUsed":4,"salt":2,"tiles":[[5,5,3,"teacup"],[3,5,3,"mushroom"],[3,3,3,"teacup"],[5,3,3,"jamjar"],[1,3,3,"jamjar"],[1,5,3,"daisy"],[4,4,2,"daisy"],[2,4,2,"mushroom"],[6,4,2,"lavender"],[4,2,2,"mushroom"],[4,6,2,"teacup"],[6,2,2,"jamjar"],[2,2,2,"teacup"],[2,6,2,"lavender"],[6,6,2,"daisy"],[4,0,2,"teacup"],[5,5,1,"mushroom"],[3,3,1,"lavender"],[3,5,1,"daisy"],[5,3,1,"teacup"],[1,3,1,"jamjar"],[5,7,1,"mushroom"],[7,3,1,"muffin"],[3,7,1,"muffin"],[3,1,1,"jamjar"],[5,1,1,"muffin"],[1,5,1,"croissant"],[7,5,1,"mushroom"],[4,4,0,"honeypot"],[4,2,0,"lavender"],[2,4,0,"honeypot"],[4,6,0,"honeypot"],[6,4,0,"muffin"],[6,6,0,"jamjar"],[2,6,0,"lavender"],[6,2,0,"croissant"],[2,2,0,"honeypot"],[8,4,0,"daisy"],[4,8,0,"honeypot"],[2,0,0,"daisy"],[0,6,0,"muffin"],[4,0,0,"lavender"],[0,4,0,"honeypot"],[8,2,0,"muffin"],[8,6,0,"croissant"],[6,8,0,"croissant"],[6,0,0,"croissant"],[0,2,0,"croissant"]],"solution":[0,2,15,1,3,4,5,6,14,7,9,8,27,10,13,11,12,17,16,19,21,18,20,22,23,25,32,26,35,44,28,30,31,34,24,36,29,33,38,41,45,42,37,46,40,39,47,43],"traySolved":true},"6":{"shape":"twinstacks","typeCount":9,"layerCount":4,"layersUsed":4,"salt":7,"tiles":[[3,3,3,"mushroom"],[5,3,3,"daisy"],[3,5,3,"mushroom"],[5,5,3,"honeypot"],[1,3,3,"honeypot"],[5,1,3,"daisy"],[2,4,2,"jamjar"],[4,6,2,"lavender"],[6,4,2,"daisy"],[6,2,2,"lavender"],[2,6,2,"honeypot"],[6,6,2,"lavender"],[2,2,2,"mushroom"],[8,4,2,"jamjar"],[0,4,2,"lavender"],[2,0,2,"jamjar"],[5,3,1,"muffin"],[3,5,1,"lavender"],[3,3,1,"daisy"],[5,5,1,"daisy"],[1,5,1,"lemontart"],[5,1,1,"mushroom"],[1,3,1,"teapot"],[7,3,1,"mushroom"],[3,1,1,"lemontart"],[3,7,1,"lemontart"],[5,7,1,"daisy"],[7,5,1,"teapot"],[1,1,1,"lavender"],[1,7,1,"muffin"],[7,1,1,"mushroom"],[4,2,0,"honeypot"],[6,4,0,"muffin"],[2,4,0,"jamjar"],[6,2,0,"muffin"],[6,6,0,"teacup"],[2,6,0,"lemontart"],[2,2,0,"jamjar"],[4,8,0,"lemontart"],[8,4,0,"muffin"],[0,4,0,"jamjar"],[4,0,0,"honeypot"],[2,8,0,"teapot"],[8,2,0,"lemontart"],[6,8,0,"honeypot"],[6,0,0,"muffin"],[2,0,0,"teacup"],[0,2,0,"teapot"],[8,6,0,"teapot"],[0,6,0,"teacup"],[0,8,0,"teapot"]],"solution":[0,2,1,3,4,10,5,6,7,8,13,9,11,14,17,12,21,23,18,15,28,16,29,19,20,24,25,22,27,42,31,41,26,32,39,30,33,37,40,35,46,49,36,47,34,38,48,44,43,50,45],"traySolved":true},"7":{"shape":"pyramid","typeCount":9,"layerCount":5,"layersUsed":5,"salt":5,"tiles":[[4,4,4,"mushroom"],[6,4,4,"teacup"],[2,4,4,"teacup"],[4,2,4,"teacup"],[5,5,3,"daisy"],[3,5,3,"mushroom"],[3,3,3,"teapot"],[5,3,3,"mushroom"],[4,4,2,"jamjar"],[6,4,2,"lavender"],[2,4,2,"mushroom"],[4,6,2,"lavender"],[4,2,2,"daisy"],[2,2,2,"daisy"],[2,6,2,"teapot"],[6,6,2,"strawberry"],[6,2,2,"teapot"],[5,5,1,"jamjar"],[3,5,1,"jamjar"],[3,3,1,"teacup"],[5,3,1,"honeypot"],[1,3,1,"honeypot"],[5,1,1,"lavender"],[7,5,1,"jamjar"],[3,7,1,"strawberry"],[3,1,1,"honeypot"],[7,3,1,"strawberry"],[5,7,1,"daisy"],[1,5,1,"strawberry"],[1,7,1,"mushroom"],[7,1,1,"mushroom"],[4,4,0,"lemontart"],[4,6,0,"lemontart"],[2,4,0,"teapot"],[6,4,0,"lemontart"],[4,2,0,"lemontart"],[6,6,0,"teacup"],[2,2,0,"lemontart"],[6,2,0,"honeypot"],[2,6,0,"jamjar"],[4,0,0,"jamjar"],[8,4,0,"lemontart"],[4,8,0,"honeypot"],[0,4,0,"daisy"],[6,0,0,"strawberry"],[0,2,0,"lavender"],[2,0,0,"lavender"],[8,2,0,"daisy"],[2,8,0,"strawberry"],[6,8,0,"lavender"],[0,6,0,"teacup"],[8,6,0,"teapot"],[8,0,0,"teapot"],[0,8,0,"honeypot"]],"solution":[0,1,2,5,3,4,7,9,11,6,14,16,10,29,30,15,24,26,8,17,18,12,13,27,19,22,49,20,21,25,23,45,46,28,44,48,31,32,34,33,51,52,35,37,41,38,42,53,39,36,43,40,50,47],"traySolved":true},"8":{"shape":"diamond","typeCount":10,"layerCount":5,"layersUsed":5,"salt":4,"tiles":[[4,4,4,"croissant"],[4,2,4,"teapot"],[6,4,4,"jamjar"],[4,6,4,"croissant"],[2,4,4,"teapot"],[3,5,3,"jamjar"],[3,3,3,"jamjar"],[5,5,3,"teapot"],[5,3,3,"daisy"],[4,1,3,"teapot"],[7,4,3,"honeypot"],[1,4,3,"teapot"],[4,7,3,"croissant"],[4,4,2,"daisy"],[4,6,2,"mushroom"],[2,4,2,"honeypot"],[4,2,2,"daisy"],[6,4,2,"lemontart"],[6,2,2,"strawberry"],[2,2,2,"teapot"],[6,6,2,"honeypot"],[2,6,2,"mushroom"],[5,3,1,"lemontart"],[3,3,1,"jamjar"],[5,5,1,"clover"],[3,5,1,"jamjar"],[5,1,1,"lemontart"],[1,3,1,"strawberry"],[5,7,1,"jamjar"],[3,7,1,"clover"],[7,3,1,"clover"],[7,5,1,"lavender"],[3,1,1,"mushroom"],[1,5,1,"mushroom"],[7,7,1,"strawberry"],[1,1,1,"mushroom"],[1,7,1,"mushroom"],[7,1,1,"croissant"],[4,4,0,"daisy"],[4,2,0,"lavender"],[4,6,0,"croissant"],[6,4,0,"lavender"],[2,4,0,"clover"],[6,6,0,"lemontart"],[6,2,0,"strawberry"],[2,6,0,"daisy"],[2,2,0,"strawberry"],[0,4,0,"honeypot"],[4,0,0,"clover"],[4,8,0,"daisy"],[8,4,0,"lavender"],[0,2,0,"clover"],[2,0,0,"lavender"],[8,2,0,"honeypot"],[0,6,0,"strawberry"],[6,0,0,"croissant"],[2,8,0,"lavender"],[8,6,0,"lemontart"],[6,8,0,"honeypot"],[8,0,0,"lemontart"]],"solution":[0,3,12,1,4,9,2,5,6,7,11,19,8,13,16,10,15,20,14,21,32,17,18,22,23,25,28,24,29,30,26,27,31,33,35,36,34,46,54,37,40,55,38,45,49,39,41,50,42,48,51,43,44,47,57,59,53,52,56,58],"traySolved":true},"9":{"shape":"tiers","typeCount":10,"layerCount":5,"layersUsed":5,"salt":6,"tiles":[[4,4,4,"croissant"],[6,4,4,"lemontart"],[4,2,4,"mushroom"],[4,6,4,"lemontart"],[2,4,4,"lemontart"],[3,3,3,"croissant"],[5,3,3,"strawberry"],[5,5,3,"muffin"],[3,5,3,"croissant"],[3,7,3,"croissant"],[1,5,3,"croissant"],[3,1,3,"croissant"],[7,3,3,"mushroom"],[5,1,3,"mushroom"],[4,4,2,"daisy"],[6,4,2,"clover"],[4,6,2,"honeypot"],[4,2,2,"strawberry"],[2,4,2,"muffin"],[6,2,2,"strawberry"],[6,6,2,"honeypot"],[2,6,2,"honeypot"],[2,2,2,"daisy"],[0,4,2,"teapot"],[4,8,2,"muffin"],[8,4,2,"honeypot"],[4,0,2,"clover"],[3,5,1,"teapot"],[5,3,1,"daisy"],[5,5,1,"teapot"],[3,3,1,"strawberry"],[1,3,1,"teapot"],[7,5,1,"mushroom"],[1,5,1,"honeypot"],[5,7,1,"teapot"],[3,7,1,"clover"],[7,3,1,"honeypot"],[3,1,1,"clover"],[5,1,1,"daisy"],[1,7,1,"teapot"],[7,1,1,"clover"],[1,1,1,"daisy"],[7,7,1,"daisy"],[4,4,0,"jamjar"],[6,4,0,"lemontart"],[4,6,0,"mushroom"],[4,2,0,"jamjar"],[2,4,0,"strawberry"],[2,6,0,"strawberry"],[6,6,0,"lemontart"],[2,2,0,"jamjar"],[6,2,0,"muffin"],[0,4,0,"muffin"],[4,0,0,"lemontart"],[8,4,0,"mushroom"],[4,8,0,"mushroom"],[2,0,0,"clover"],[0,2,0,"jamjar"],[8,2,0,"mushroom"],[6,0,0,"mushroom"],[0,6,0,"muffin"],[8,6,0,"jamjar"],[6,8,0,"jamjar"]],"solution":[0,1,2,6,3,12,7,4,13,5,8,9,14,10,11,15,17,19,16,20,21,22,28,41,23,29,39,25,18,24,26,35,37,27,31,34,30,38,42,32,45,55,43,46,50,49,40,56,53,33,36,44,47,48,51,52,60,54,58,59,57,61,62],"traySolved":true},"10":{"shape":"frame","typeCount":11,"layerCount":5,"layersUsed":5,"salt":8,"tiles":[[4,4,4,"jamjar"],[2,2,4,"jamjar"],[2,6,4,"strawberry"],[6,6,4,"strawberry"],[6,2,4,"jamjar"],[3,3,3,"croissant"],[5,3,3,"strawberry"],[3,5,3,"lavender"],[5,5,3,"strawberry"],[4,4,2,"teacup"],[2,4,2,"croissant"],[4,2,2,"lemontart"],[4,6,2,"lemontart"],[6,4,2,"lavender"],[6,6,2,"croissant"],[2,2,2,"teacup"],[6,2,2,"lavender"],[2,6,2,"teacup"],[0,0,2,"strawberry"],[2,0,2,"lemontart"],[4,0,2,"strawberry"],[6,0,2,"teapot"],[5,5,1,"muffin"],[5,3,1,"daisy"],[3,5,1,"clover"],[3,3,1,"croissant"],[5,1,1,"teapot"],[3,1,1,"daisy"],[1,3,1,"clover"],[7,3,1,"mushroom"],[3,7,1,"teacup"],[7,5,1,"teapot"],[1,5,1,"muffin"],[5,7,1,"muffin"],[7,1,1,"clover"],[1,7,1,"lavender"],[1,1,1,"teacup"],[7,7,1,"muffin"],[4,4,0,"mushroom"],[6,4,0,"daisy"],[4,2,0,"mushroom"],[2,4,0,"daisy"],[4,6,0,"teapot"],[6,6,0,"mushroom"],[6,2,0,"lemontart"],[2,6,0,"mushroom"],[2,2,0,"mushroom"],[8,4,0,"jamjar"],[4,0,0,"clover"],[4,8,0,"muffin"],[8,6,0,"teapot"],[6,0,0,"croissant"],[0,4,0,"daisy"],[0,2,0,"lavender"],[2,0,0,"lavender"],[6,8,0,"croissant"],[8,2,0,"clover"],[0,6,0,"clover"],[2,8,0,"jamjar"],[8,0,0,"jamjar"],[0,0,0,"lemontart"],[0,8,0,"lemontart"],[8,8,0,"daisy"],[8,0,2,"teapot"],[0,2,2,"teacup"],[8,2,2,"muffin"]],"solution":[0,1,4,2,3,6,5,7,8,9,15,17,10,14,18,11,12,19,13,16,35,21,31,63,22,32,33,25,23,20,30,64,36,24,28,57,27,41,52,37,49,65,26,42,50,29,38,40,34,48,56,43,45,46,44,60,61,47,58,59,53,39,54,51,62,55],"traySolved":true}};
 
   function generateLevel(level) {
     const spec = levelSpec(level);
     const B = BAKED[spec.level];
     const tiles = B.tiles.map((t, i) => ({ uid: i, gx: t[0], gy: t[1], layer: t[2], type: t[3], removed: false, covered: false }));
-    return { level: spec.level, shape: B.shape, typeCount: B.typeCount, layerCount: B.layerCount, layersUsed: B.layersUsed, tiles, solvable: true, solution: B.solution.map((m) => m.slice()) };
+    return { level: spec.level, shape: B.shape, typeCount: B.typeCount, layerCount: B.layerCount, layersUsed: B.layersUsed, tiles, solvable: true, solution: B.solution.slice() };
   }
   function cloneLevel(L) {
     return Object.assign({}, L, { tiles: L.tiles.map((t) => Object.assign({}, t, { removed: false, covered: false })) });
   }
 
-  const api = { ALL_TYPES, LEVELS, MAX_LEVEL, levelSpec, generateLevel, computeCovered, resolveRack, dropInto, findMatches, solveRack, COLS, ROWS };
+  const api = { ALL_TYPES, LEVELS, MAX_LEVEL, levelSpec, generateLevel, computeCovered, resolveRack, dropTrayIntoRack, findMatches, isOverflow, COLS, ROWS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window === "undefined" || typeof document === "undefined") return;
   root.TableTumbleCore = api;
@@ -282,7 +219,8 @@
   /* ==================== BROWSER GAME RUNTIME ==================== */
   const $ = (id) => document.getElementById(id);
   const elBoard = $("boardFrame"), elStage = $("stackStage"), elTilesLeft = $("tilesLeftPill");
-  const elRack = $("rack"), elRackCols = $("rackCols"), elRackTiles = $("rackTiles"), elChuteRow = $("chuteRow");
+  const elRack = $("rack"), elRackCols = $("rackCols"), elRackTiles = $("rackTiles");
+  const elTray = $("loadTray"), elTraySlots = $("traySlots"), elTrayTiles = $("trayTiles");
   const elToastTumble = $("tumbleToast"), elHint = $("rackHint"), elFx = $("fxLayer");
   const elUndo = $("btnUndo"), elRestart = $("btnRestart"), elSelect = $("levelSelect");
   const modalFail = $("modalFail"), modalWin = $("modalWin");
@@ -292,8 +230,8 @@
   const S = {
     level: 1,
     board: null,
-    rack: [[], [], []],   // each cell: { id, type }
-    active: 1,
+    tray: [],             // 0..3 cells { id, type }, left to right
+    rack: [[], [], []],   // each column bottom->top, cells { id, type }; length 4 = overflow
     phase: "playing",     // playing | busy | failed | won
     undo: [],
     moves: 0,
@@ -319,29 +257,30 @@
     }
     return {
       drop() { tone(330, 0.09, 0.07, 0, "triangle"); },
+      thud() { tone(220, 0.12, 0.08, 0, "triangle"); tone(180, 0.12, 0.06, 0.03, "triangle"); },
       clear(k) { const base = 520 + (k || 0) * 90; tone(base, 0.14, 0.08, 0); tone(base * 1.25, 0.16, 0.07, 0.06); tone(base * 1.5, 0.2, 0.06, 0.12); },
-      nope() { tone(200, 0.12, 0.06, 0, "triangle"); },
       win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 0.08, i * 0.11)); },
       fail() { tone(300, 0.2, 0.07, 0, "triangle"); tone(230, 0.3, 0.07, 0.16, "triangle"); }
     };
   })();
 
-  /* ---------- Rack DOM ---------- */
-  const colEls = [], chuteEls = [], slotEls = [[], [], []];
+  function tileImgs(el, type) {
+    const base = document.createElement("img"); base.className = "t-base"; base.src = "./assets/tile-base.png"; base.alt = "";
+    const ico = document.createElement("img"); ico.className = "t-icon"; ico.src = "./assets/tile-" + type + ".png"; ico.alt = type;
+    el.appendChild(base); el.appendChild(ico);
+  }
+
+  /* ---------- Rack + tray DOM ---------- */
+  const colEls = [], slotEls = [[], [], []], traySlotEls = [];
   function buildRackDom() {
-    elRackCols.innerHTML = ""; elChuteRow.innerHTML = "";
+    elRackCols.innerHTML = ""; elTraySlots.innerHTML = "";
     for (let c = 0; c < COLS; c++) {
-      const chute = document.createElement("button");
-      chute.type = "button"; chute.className = "chute"; chute.dataset.col = String(c);
-      chute.setAttribute("aria-label", "Aim at column " + (c + 1));
-      const arrow = document.createElement("span"); arrow.className = "arrow";
-      chute.appendChild(arrow);
-      chute.addEventListener("click", () => setActive(c));
-      elChuteRow.appendChild(chute); chuteEls.push(chute);
+      const ts = document.createElement("div");
+      ts.className = "tray-slot"; ts.dataset.slot = String(c); ts.dataset.num = String(c + 1);
+      elTraySlots.appendChild(ts); traySlotEls.push(ts);
 
       const col = document.createElement("div");
       col.className = "rack-col"; col.dataset.col = String(c);
-      col.setAttribute("role", "button");
       col.setAttribute("aria-label", "Column " + (c + 1));
       // Column is flex column-reverse, so DOM order is bottom-up: row 0 first => visually at the BOTTOM.
       for (let row = 0; row < ROWS; row++) {
@@ -350,43 +289,54 @@
         col.appendChild(slot);
         slotEls[c][row] = slot;
       }
-      col.addEventListener("click", () => setActive(c));
       elRackCols.appendChild(col); colEls.push(col);
     }
   }
 
-  function setActive(c) {
-    if (S.phase === "won") return;
-    S.active = c;
-    renderActive();
-  }
-  function renderActive() {
-    colEls.forEach((el, c) => el.classList.toggle("active", c === S.active));
-    chuteEls.forEach((el, c) => el.classList.toggle("active", c === S.active));
-    colEls.forEach((el, c) => el.classList.toggle("full-warn", S.rack[c].length >= ROWS));
+  function renderDanger() {
+    colEls.forEach((el, c) => {
+      el.classList.toggle("danger", S.rack[c].length === ROWS);
+      el.classList.toggle("overflow", S.rack[c].length > ROWS);
+    });
+    traySlotEls.forEach((el, i) => el.classList.toggle("next", i === S.tray.length && S.tray.length < COLS));
   }
 
-  function slotRect(c, row) { return slotEls[c][row].getBoundingClientRect(); }
+  function slotRect(c, row) { return slotEls[c][Math.min(row, ROWS - 1)].getBoundingClientRect(); }
+  function traySlotRect(i) { return traySlotEls[i].getBoundingClientRect(); }
 
   const rackEls = new Map(); // id -> element
-  function makeRackTileEl(cell) {
+  const trayEls = new Map();
+  function makeTileEl(cell, cls) {
     const el = document.createElement("div");
-    el.className = "rack-tile"; el.dataset.id = String(cell.id); el.dataset.type = cell.type;
-    const base = document.createElement("img"); base.className = "t-base"; base.src = "./assets/tile-base.png"; base.alt = "";
-    const ico = document.createElement("img"); ico.className = "t-icon"; ico.src = "./assets/tile-" + cell.type + ".png"; ico.alt = cell.type;
-    el.appendChild(base); el.appendChild(ico);
+    el.className = cls; el.dataset.id = String(cell.id); el.dataset.type = cell.type;
+    tileImgs(el, cell.type);
     return el;
   }
-  function placeEl(el, c, row) {
-    const sr = slotRect(c, row), rr = elRack.getBoundingClientRect();
+  function placeRackEl(el, c, row) {
+    const rr = elRack.getBoundingClientRect();
+    const sr = slotRect(c, row);
     const inset = Math.round(sr.width * 0.06);
+    let top = sr.top - rr.top + inset * 0.6;
+    if (row >= ROWS) {
+      // Overflow row 3: sits just above the top of the rack, over the chevron band.
+      // Sit in the band between the Loading Tray and the rack, resting on the rack top edge.
+      const band = $("dropChevrons").getBoundingClientRect();
+      const h = sr.height - inset * 1.4;
+      top = band.bottom - rr.top - h + 2;
+      el.style.transformOrigin = "50% 100%";
+    }
     el.style.left = (sr.left - rr.left + inset) + "px";
-    el.style.top = (sr.top - rr.top + inset * 0.6) + "px";
+    el.style.top = top + "px";
     el.style.width = (sr.width - inset * 2) + "px";
     el.style.height = (sr.height - inset * 1.4) + "px";
     el.dataset.col = String(c); el.dataset.row = String(row);
+    el.classList.toggle("overflow-tile", row >= ROWS);
+    if (row >= ROWS) {
+      const band = $("dropChevrons").getBoundingClientRect();
+      const scale = Math.min(1, (band.height + 2) / (sr.height - inset * 1.4));
+      el.style.transform = "scale(" + scale.toFixed(3) + ")";
+    } else el.style.transform = "";
   }
-  // Sync rack tile DOM to S.rack positions (creates missing, moves existing, removes gone).
   function syncRackDom(opts) {
     opts = opts || {};
     const live = new Set();
@@ -395,25 +345,59 @@
       live.add(cell.id);
       let el = rackEls.get(cell.id);
       if (!el) {
-        el = makeRackTileEl(cell);
+        el = makeTileEl(cell, "rack-tile");
         elRackTiles.appendChild(el);
         rackEls.set(cell.id, el);
-        placeEl(el, c, row);
-        if (opts.dropId === cell.id) {
-          const sr = slotRect(c, row);
-          el.style.setProperty("--drop-from", Math.round(sr.top - elRack.getBoundingClientRect().top + sr.height) + "px");
-          el.classList.add("dropping");
+        if (opts.dropFrom && opts.dropFrom[cell.id]) {
+          // start at the tray slot position, then transition down into the rack
+          const from = opts.dropFrom[cell.id], rr = elRack.getBoundingClientRect();
+          const sr = slotRect(c, row), inset = Math.round(sr.width * 0.06);
+          el.style.transition = "none";
+          el.style.left = (from.left - rr.left + inset) + "px";
+          el.style.top = (from.top - rr.top + inset * 0.6) + "px";
+          el.style.width = (sr.width - inset * 2) + "px";
+          el.style.height = (sr.height - inset * 1.4) + "px";
+          void el.offsetWidth;
+          el.style.transition = "";
         }
+        placeRackEl(el, c, row);
       } else {
-        placeEl(el, c, row);
+        placeRackEl(el, c, row);
       }
     }
     for (const [id, el] of Array.from(rackEls.entries())) {
       if (!live.has(id)) { el.remove(); rackEls.delete(id); }
     }
   }
-  function clearRackDom() {
+  function placeTrayEl(el, i) {
+    const sr = traySlotRect(i), tr = elTray.getBoundingClientRect();
+    const inset = Math.round(sr.width * 0.06);
+    el.style.left = (sr.left - tr.left + inset) + "px";
+    el.style.top = (sr.top - tr.top + inset * 0.6) + "px";
+    el.style.width = (sr.width - inset * 2) + "px";
+    el.style.height = (sr.height - inset * 1.4) + "px";
+    el.dataset.slot = String(i);
+  }
+  function syncTrayDom() {
+    const live = new Set();
+    S.tray.forEach((cell, i) => {
+      live.add(cell.id);
+      let el = trayEls.get(cell.id);
+      if (!el) {
+        el = makeTileEl(cell, "tray-tile");
+        elTrayTiles.appendChild(el);
+        trayEls.set(cell.id, el);
+        placeTrayEl(el, i);
+        el.classList.add("landing");
+      } else placeTrayEl(el, i);
+    });
+    for (const [id, el] of Array.from(trayEls.entries())) {
+      if (!live.has(id)) { el.remove(); trayEls.delete(id); }
+    }
+  }
+  function clearAllDom() {
     elRackTiles.innerHTML = ""; rackEls.clear();
+    elTrayTiles.innerHTML = ""; trayEls.clear();
   }
 
   /* ---------- Board ---------- */
@@ -481,7 +465,7 @@
     elHint.textContent = msg;
     elHint.classList.add("show");
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => elHint.classList.remove("show"), 1500);
+    hintTimer = setTimeout(() => elHint.classList.remove("show"), 1700);
   }
   function showTumble(n) {
     elToastTumble.textContent = "Tumble ×" + n + "!";
@@ -503,17 +487,20 @@
   }
 
   /* ---------- Snapshots / Undo ---------- */
+  const copyCells = (arr) => arr.map((x) => ({ id: x.id, type: x.type }));
   function snapshot() {
     return {
       removed: S.board.tiles.map((t) => t.removed),
-      rack: S.rack.map((c) => c.map((x) => ({ id: x.id, type: x.type }))),
-      active: S.active, moves: S.moves, cascades: S.cascades
+      tray: copyCells(S.tray),
+      rack: S.rack.map(copyCells),
+      moves: S.moves, cascades: S.cascades
     };
   }
   function restore(snap) {
     S.board.tiles.forEach((t, i) => { t.removed = snap.removed[i]; });
-    S.rack = snap.rack.map((c) => c.map((x) => ({ id: x.id, type: x.type })));
-    S.active = snap.active; S.moves = snap.moves; S.cascades = snap.cascades;
+    S.tray = copyCells(snap.tray);
+    S.rack = snap.rack.map(copyCells);
+    S.moves = snap.moves; S.cascades = snap.cascades;
   }
   function updateButtons() {
     elUndo.disabled = S.undo.length === 0 || S.phase === "busy";
@@ -526,25 +513,24 @@
     S.phase = "playing";
     modalFail.classList.add("hidden");
     modalWin.classList.add("hidden");
-    clearRackDom();
-    renderBoard(); syncRackDom(); renderActive(); updateButtons();
+    elHint.classList.remove("show");
+    clearAllDom();
+    renderBoard(); syncRackDom(); syncTrayDom(); renderDanger(); updateButtons();
   }
 
-  /* ---------- Drop flow ---------- */
-  function flyTo(sourceEl, type, c, row) {
+  /* ---------- Tap flow ---------- */
+  function flyToTray(sourceEl, type, slot) {
     return new Promise((resolve) => {
       const a = sourceEl.getBoundingClientRect();
-      const b = slotRect(c, row);
+      const b = traySlotRect(slot);
       const f = document.createElement("div");
       f.className = "flying-tile";
       f.style.left = a.left + "px"; f.style.top = a.top + "px";
       f.style.width = a.width + "px"; f.style.height = a.height + "px";
-      const base = document.createElement("img"); base.className = "t-base"; base.src = "./assets/tile-base.png";
-      const ico = document.createElement("img"); ico.className = "t-icon"; ico.src = "./assets/tile-" + type + ".png";
-      f.appendChild(base); f.appendChild(ico);
+      tileImgs(f, type);
       elFx.appendChild(f);
       requestAnimationFrame(() => {
-        f.style.left = b.left + "px"; f.style.top = Math.max(b.top - b.height * 0.9, elRack.getBoundingClientRect().top - b.height) + "px";
+        f.style.left = b.left + "px"; f.style.top = b.top + "px";
         f.style.width = b.width + "px"; f.style.height = b.height + "px";
       });
       setTimeout(() => { f.remove(); resolve(); }, 165);
@@ -553,34 +539,53 @@
 
   async function onTapBoardTile(t, btnEl) {
     if (S.phase !== "playing" || t.removed || t.covered) return;
-    const c = S.active;
-    if (S.rack[c].length >= ROWS) {
-      // Full column guard: never fail on a mis-tap while another column has room.
-      const col = colEls[c];
-      col.classList.remove("shake"); void col.offsetWidth; col.classList.add("shake");
-      Sound.nope();
-      showHint("Column full — tap another column");
-      return;
-    }
     S.phase = "busy";
     updateButtons();
     S.undo.push(snapshot());
     S.moves++;
     t.removed = true;
-    const targetRow = S.rack[c].length;
+    const slot = S.tray.length;
     btnEl.classList.add("leaving");
-    await flyTo(btnEl, t.type, c, targetRow);
+    await flyToTray(btnEl, t.type, slot);
     const cell = { id: S.nextId++, type: t.type };
-    S.rack[c].push(cell);
+    S.tray.push(cell);
     Sound.drop();
     renderBoard();
-    syncRackDom({ dropId: cell.id });
-    renderActive();
-    await sleep(190);
-    await resolveCascadesAnimated();
+    syncTrayDom();
+    renderDanger();
+    await sleep(150);
+
+    if (S.tray.length === COLS) {
+      const trio = S.tray;
+      if (trio[0].type === trio[1].type && trio[1].type === trio[2].type) {
+        // Immediate tray match: clears right in the Loading Tray.
+        Sound.clear(0);
+        trio.forEach((x) => {
+          const el = trayEls.get(x.id);
+          if (el) { el.classList.add("clearing"); const r = el.getBoundingClientRect(); spawnSparkles(r.left + r.width / 2, r.top + r.height / 2); }
+        });
+        await sleep(270);
+        S.tray = [];
+        syncTrayDom();
+        await sleep(80);
+      } else {
+        // Brief beat so the player sees the full row, then all 3 drop into their columns.
+        await sleep(140);
+        const dropFrom = {};
+        trio.forEach((x) => { const el = trayEls.get(x.id); if (el) dropFrom[x.id] = el.getBoundingClientRect(); });
+        for (let c = 0; c < COLS; c++) S.rack[c].push(trio[c]);
+        S.tray = [];
+        elTrayTiles.innerHTML = ""; trayEls.clear();
+        Sound.thud();
+        syncRackDom({ dropFrom });
+        renderDanger();
+        await sleep(230);
+        await resolveCascadesAnimated();
+      }
+    }
     checkEndState();
     if (S.phase === "busy") S.phase = "playing";
-    renderActive();
+    renderDanger();
     updateButtons();
   }
 
@@ -605,6 +610,7 @@
       await sleep(270);
       S.rack = S.rack.map((col, c) => col.filter((_, row) => !hit[c].has(row)));
       syncRackDom(); // gravity: surviving tiles transition down
+      renderDanger();
       await sleep(230);
     }
   }
@@ -612,7 +618,7 @@
   function checkEndState() {
     const left = S.board.tiles.filter((t) => !t.removed).length;
     const inRack = S.rack.reduce((a, c) => a + c.length, 0);
-    if (left === 0 && inRack === 0) {
+    if (left === 0 && inRack === 0 && S.tray.length === 0) {
       S.phase = "won";
       Sound.win();
       $("winBody").textContent = "Lovely tidying! Every tile found its match.";
@@ -621,14 +627,14 @@
       setTimeout(() => modalWin.classList.remove("hidden"), 250);
       return;
     }
-    if (inRack >= COLS * ROWS) {
+    if (isOverflow(S.rack)) {
       S.phase = "failed";
       Sound.fail();
-      setTimeout(() => modalFail.classList.remove("hidden"), 250);
+      setTimeout(() => modalFail.classList.remove("hidden"), 300);
       return;
     }
-    if (left === 0 && inRack > 0) {
-      showHint("Tiles left in the rack — Undo or Restart");
+    if (left === 0 && (inRack > 0 || S.tray.length > 0)) {
+      showHint("Tiles left over — Undo or Restart");
     }
   }
 
@@ -636,15 +642,15 @@
   function startLevel(lvl) {
     S.level = Math.max(1, Math.min(MAX_LEVEL, lvl | 0));
     S.board = generateLevel(S.level);
+    S.tray = [];
     S.rack = [[], [], []];
-    S.active = 1;
     S.phase = "playing";
     S.undo = [];
     S.moves = 0; S.cascades = 0;
     modalFail.classList.add("hidden"); modalWin.classList.add("hidden");
     elSelect.value = String(S.level);
-    clearRackDom();
-    renderBoard(); syncRackDom(); renderActive(); updateButtons();
+    clearAllDom();
+    renderBoard(); syncRackDom(); syncTrayDom(); renderDanger(); updateButtons();
     try { history.replaceState(null, "", "?level=" + S.level); } catch (_) {}
   }
 
@@ -667,7 +673,7 @@
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (S.board) { renderBoard(); syncRackDom(); } }, 80);
+    resizeTimer = setTimeout(() => { if (S.board) { renderBoard(); syncRackDom(); syncTrayDom(); } }, 80);
   });
 
   const qLevel = parseInt(new URLSearchParams(location.search).get("level") || "1", 10);
@@ -678,15 +684,18 @@
     state: S,
     startLevel,
     core: api,
-    setActive,
     isIdle: () => S.phase !== "busy",
-    // Directly arrange a rack (array of columns, bottom->top types) and optionally override free-tile types.
-    debugSetRack(cols) {
-      clearRackDom();
+    // Directly arrange rack (columns bottom->top types) and loading tray (left->right types).
+    debugSet(cols, tray) {
+      clearAllDom();
       S.rack = cols.map((col) => col.map((type) => ({ id: S.nextId++, type })));
-      syncRackDom(); renderActive();
+      S.tray = (tray || []).map((type) => ({ id: S.nextId++, type }));
+      S.phase = "playing";
+      modalFail.classList.add("hidden");
+      syncRackDom(); syncTrayDom(); renderDanger();
     },
     solution: () => (S.board.solution || []).slice(),
-    rackTypes: () => S.rack.map((c) => c.map((x) => x.type))
+    rackTypes: () => S.rack.map((c) => c.map((x) => x.type)),
+    trayTypes: () => S.tray.map((x) => x.type)
   };
 })(typeof window !== "undefined" ? window : globalThis);

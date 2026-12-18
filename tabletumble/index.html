@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Table Tumble — 3×4 Prototype</title>
+<title>Table Tumble — Tray + 3×3 Prototype</title>
 <link rel="icon" href="./assets/tile-muffin.png" type="image/png" />
 <link rel="stylesheet" href="./style.css" />
 </head>
@@ -13,7 +13,7 @@
       <a class="nav-link" href="/">← Home</a>
       <div class="title-block">
         <div class="title-plaque">Table Tumble</div>
-        <div class="proto-pill">3×4 Prototype</div>
+        <div class="proto-pill">Tray + 3×3 Prototype</div>
       </div>
       <div class="level-select-wrap">
         <select class="level-select" id="levelSelect" aria-label="Choose level"></select>
@@ -27,8 +27,12 @@
       <div class="stack-stage" id="stackStage"></div>
     </main>
 
-    <section class="rack-section" id="rackSection" aria-label="3 by 4 tumbling rack">
-      <div class="chute-row" id="chuteRow"></div>
+    <section class="rack-section" id="rackSection" aria-label="Loading Tray and 3 by 3 tumbling rack">
+      <div class="load-tray" id="loadTray" aria-label="Loading Tray">
+        <div class="tray-slots" id="traySlots"></div>
+        <div class="tray-tiles" id="trayTiles"></div>
+      </div>
+      <div class="drop-chevrons" id="dropChevrons" aria-hidden="true"><span>▾</span><span>▾</span><span>▾</span></div>
       <div class="rack" id="rack">
         <div class="rack-cols" id="rackCols"></div>
         <div class="rack-tiles" id="rackTiles"></div>
@@ -49,8 +53,8 @@
   <!-- Fail Modal -->
   <div class="modal-backdrop hidden" id="modalFail" role="dialog" aria-modal="true" aria-labelledby="failTitle">
     <div class="modal-card">
-      <div class="modal-title" id="failTitle">Rack Full!</div>
-      <p class="modal-body">All 12 rack slots are full and nothing can tumble. Undo your last drop, or try the level again.</p>
+      <div class="modal-title" id="failTitle">Rack Overflow!</div>
+      <p class="modal-body">A tile is stuck overflowing above the 3×3 rack and nothing can tumble. Undo your last tap, or try the level again.</p>
       <div class="modal-actions">
         <button class="btn btn-sage modal-btn" id="btnFailUndo" type="button">↩ Undo</button>
         <button class="btn btn-cream modal-btn" id="btnFailRetry" type="button">Try Again</button>

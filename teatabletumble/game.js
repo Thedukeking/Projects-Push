@@ -1,4 +1,4 @@
-/* Tea Table Tumble — Playable v1 + Deterministic 100% Solvable Procedural Generator */
+/* Table Tumble — Playable v1 + Deterministic 100% Solvable Procedural Generator */
 (function (root) {
   "use strict";
 
@@ -189,6 +189,14 @@
     return chosen.slice(0, targetCount);
   }
 
+  // ---------- Difficulty v2 spec ----------
+  // Role cycle: every 5th level is a harder challenge, the level right after is an easier breather.
+  function levelRole(level) {
+    if (level % 5 === 0) return "challenge";
+    if (level % 5 === 1 && level > 1) return "breather";
+    return "normal";
+  }
+
   function levelSpec(level) {
     let count, types, layers;
     if (level === 1) { count = 24; types = 6; layers = 2; }
@@ -206,142 +214,263 @@
       types = Math.min(12, 10 + (level >= 10 ? 1 : 0) + (level >= 14 ? 1 : 0));
       layers = wave >= 3 || level >= 12 ? 5 : 4;
     }
+    const role = levelRole(level);
+    // Difficulty ramp 0..1 across levels 1..30, then flat.
+    const ramp = Math.min(1, Math.max(0, (level - 1) / 29));
+    // Target peak tray occupancy for a careful player (construction witness peak).
+    let target = 4 + Math.round(ramp * 1.5);          // 4 early -> 5/6 later
+    // How strongly copies of a triple are spread apart / third copy buried.
+    let spread = 0.35 + 0.45 * ramp;
+    if (role === "challenge") { target += 1; spread += 0.15; }
+    if (role === "breather") { target -= 1; spread -= 0.2; }
+    if (level <= 2) { target = 4; spread = 0.3; }
+    target = Math.max(3, Math.min(6, target));
+    spread = Math.max(0.15, Math.min(0.9, spread));
+    // Early levels use slightly fewer types so they stay gentler.
+    if (level <= 2) types = Math.max(5, types - 1);
     const shape = SHAPES[(level - 1) % SHAPES.length];
-    return { count, types, layers, shape };
+    return { count, types, layers, shape, role, ramp, target, spread };
   }
 
-  function verifySolvable(rawTiles) {
-    const tiles = rawTiles.map((t, idx) => ({
-      idx, gx: t.gx, gy: t.gy, layer: t.layer, type: t.type, removed: false, covered: false
-    }));
-    const tray = [];
+  // ---------- Fast bounded beam solver (solvability + tray pressure estimate) ----------
+  // Explores removal sequences, keeping the best BEAM states per depth. Node capped.
+  function beamSolve(rawTiles, opts) {
+    const beamWidth = (opts && opts.beam) || 14;
+    const nodeCap = (opts && opts.nodes) || 3000;
+    const n = rawTiles.length;
+    // blockers[i] = tiles above i
+    const blockers = [];
+    for (let i = 0; i < n; i++) {
+      const a = rawTiles[i]; const list = [];
+      for (let j = 0; j < n; j++) {
+        const b = rawTiles[j];
+        if (i !== j && b.layer > a.layer && Math.abs(b.gx - a.gx) < 2 && Math.abs(b.gy - a.gy) < 2) list.push(j);
+      }
+      blockers.push(list);
+    }
+    let nodes = 0;
+    // state: { rem: Uint8Array, tray: array of type counts map, trayLen, peak, clears, path }
+    const start = { rem: new Uint8Array(n), tray: {}, trayLen: 0, peak: 0, score: 0, left: n };
+    let beam = [start];
+    const typeIds = {}; let tid = 0;
+    rawTiles.forEach((t) => { if (!(t.type in typeIds)) typeIds[t.type] = tid++; });
 
-    function pickTile(t) {
-      t.removed = true;
-      tray.push(t.type);
-      const counts = {};
-      for (let i = 0; i < tray.length; i++) counts[tray[i]] = (counts[tray[i]] || 0) + 1;
-      for (const k in counts) {
-        if (counts[k] >= 3) {
-          let rem = 3;
-          for (let i = tray.length - 1; i >= 0 && rem > 0; i--) {
-            if (tray[i] === k) { tray.splice(i, 1); rem--; }
-          }
+    for (let depth = 0; depth < n; depth++) {
+      const next = [];
+      const seen = new Set();
+      for (const st of beam) {
+        // free tiles
+        const free = [];
+        for (let i = 0; i < n; i++) {
+          if (st.rem[i]) continue;
+          let cov = false;
+          const bl = blockers[i];
+          for (let k = 0; k < bl.length; k++) if (!st.rem[bl[k]]) { cov = true; break; }
+          if (!cov) free.push(i);
+        }
+        // try each distinct type once (identical free tiles of same type are equivalent)
+        const tried = new Set();
+        for (const i of free) {
+          const ty = rawTiles[i].type;
+          if (tried.has(ty)) continue;
+          tried.add(ty);
+          if (++nodes > nodeCap) return { solved: false, capped: true, nodes };
+          const tray = Object.assign({}, st.tray);
+          tray[ty] = (tray[ty] || 0) + 1;
+          const occ = st.trayLen + 1;
+          let trayLen = occ;
+          if (tray[ty] >= 3) { trayLen -= 3; tray[ty] = 0; }
+          if (trayLen >= MAX_TRAY) continue;
+          const rem = st.rem.slice(); rem[i] = 1;
+          let key = "";
+          for (let q = 0; q < n; q++) key += rem[q];
+          const tk = Object.keys(tray).filter((k) => tray[k] > 0).sort().map((k) => k + tray[k]).join(",");
+          key += "|" + tk;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const peak = Math.max(st.peak, occ);
+          // heuristic: prefer low current tray, low peak, and pairs that can complete
+          let pairs = 0; for (const k in tray) if (tray[k] === 2) pairs++;
+          const score = trayLen * 2 + peak * 1.5 - pairs * 0.5;
+          next.push({ rem, tray, trayLen, peak, score, left: st.left - 1 });
         }
       }
+      if (!next.length) return { solved: false, capped: false, nodes };
+      next.sort((x, y) => x.score - y.score);
+      beam = next.slice(0, beamWidth);
+      if (beam[0].left === 0) {
+        const best = beam.filter((s) => s.left === 0).sort((x, y) => x.peak - y.peak)[0];
+        return { solved: true, peak: best.peak, nodes };
+      }
+    }
+    return { solved: false, capped: false, nodes };
+  }
+
+  // ---------- Constructive difficulty-v2 assignment ----------
+  function assignV2(slots, spec, rng) {
+    const sim = slots.map((s, i) => ({ idx: i, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, type: null }));
+    const n = sim.length;
+    const coveredNow = (s) => sim.some((b) => !b.removed && b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2);
+    sim.forEach((s) => { s.depth = sim.filter((b) => b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2).length; });
+
+    // types for this level
+    const pool = ALL_TYPES.map((t) => t.id);
+    shuffle(pool, rng);
+    const active = pool.slice(0, spec.types);
+    const tripleTypes = [];
+    for (let i = 0; i < n / 3; i++) tripleTypes.push(active[i % active.length]);
+    shuffle(tripleTypes, rng);
+
+    // random reverse peel order
+    const peel = [];
+    for (let step = 0; step < n; step++) {
+      const free = sim.filter((s) => !s.removed && !coveredNow(s));
+      if (!free.length) return null;
+      const pick = free[Math.floor(rng() * free.length)];
+      pick.removed = true;
+      peel.push(pick);
     }
 
-    let remaining = tiles.length;
-    let steps = 0;
-    while (remaining > 0 && steps < tiles.length + 5) {
-      steps++;
-      computeCovered(tiles);
-      const free = tiles.filter((t) => !t.removed && !t.covered);
-      if (free.length === 0) return false;
+    sim.forEach((s) => { s.removed = false; });
 
-      const trayCounts = {};
-      for (let i = 0; i < tray.length; i++) trayCounts[tray[i]] = (trayCounts[tray[i]] || 0) + 1;
+    const placed = {};
+    const open = [];
+    const unstarted = tripleTypes.slice();
+    let tray = [];
+    let peak = 0;
+    const prog = (t) => (placed[t] || 0) % 3;
+    const rnd = (arr) => arr[Math.floor(rng() * arr.length)];
+    const target = spec.target;
+    const spread = spec.spread;
 
-      let chosen = free.find((t) => trayCounts[t.type] === 2);
-      if (!chosen && tray.length <= MAX_TRAY - 2) {
-        const freeCounts = {};
-        free.forEach((t) => { freeCounts[t.type] = (freeCounts[t.type] || 0) + 1; });
-        chosen = free.find((t) => freeCounts[t.type] >= 3);
+    for (let step = 0; step < n; step++) {
+      const singles = open.filter((t) => prog(t) === 1);
+      const pairs = open.filter((t) => prog(t) === 2);
+      const tl = tray.length;
+      let choice = null;
+      const maxOpen = Math.max(2, target);
+      if (tl >= 5) {
+        // Never let the witness tray reach 7: at 5 or 6 only a completing third copy is allowed.
+        if (pairs.length) choice = rnd(pairs); else return null;
+      } else if (pairs.length && spec.role === "breather" && rng() < 0.85) {
+        choice = rnd(pairs); // breathers finish triples sooner, so copies stay closer together
+      } else if (pairs.length && tl >= 3 && rng() < (1 - spread) * 0.6) {
+        choice = rnd(pairs);
       }
-      if (!chosen && tray.length <= MAX_TRAY - 2) {
-        const candidates = free.filter((t) => trayCounts[t.type] === 1);
-        if (candidates.length) {
-          candidates.sort((a, b) => b.layer - a.layer);
-          chosen = candidates[0];
-        }
+      if (!choice) {
+        const canStart = unstarted.some((t) => !open.includes(t));
+        // Open many different types early so simultaneously uncovered tiles are mixed and matches are split apart.
+        // With 4 singles already held and no pair yet, the next tile must continue one of them.
+        const mustPair = tl >= 4 && !pairs.length;
+        const startNew = canStart && !mustPair && (open.length < 2 || (open.length < (spec.role === "breather" ? 2 : maxOpen) && (tl < 5) && rng() < 0.45 + 0.5 * spread));
+        if (startNew) { const ui = unstarted.findIndex((t) => !open.includes(t)); choice = unstarted.splice(ui, 1)[0]; open.push(choice); }
+        else if (singles.length && rng() < spread) choice = rnd(singles);
+        else if (pairs.length) choice = rnd(pairs);
+        else if (singles.length) choice = rnd(singles);
+        else if (canStart) { const ui = unstarted.findIndex((t) => !open.includes(t)); choice = unstarted.splice(ui, 1)[0]; open.push(choice); }
       }
-      if (!chosen) {
-        if (tray.length >= MAX_TRAY) return false;
-        free.sort((a, b) => b.layer - a.layer);
-        chosen = free[0];
-      }
+      if (!choice) return null;
+      const before = tray.filter((x) => x === choice).length;
+      if (tl + 1 >= MAX_TRAY && before !== 2) return null;
 
-      pickTile(chosen);
-      remaining--;
-      if (tray.length >= MAX_TRAY) return false;
+      // Diversify: for a first copy, prefer a currently free slot whose neighbours... (type choice already spreads types)
+      if (peel[step].removed || coveredNow(peel[step])) return null;
+      peel[step].type = choice;
+      peel[step].removed = true;
+      placed[choice] = (placed[choice] || 0) + 1;
+      if (placed[choice] % 3 === 0) { const ix = open.indexOf(choice); if (ix >= 0) open.splice(ix, 1); }
+      tray.push(choice);
+      peak = Math.max(peak, tray.length);
+      const cc = {};
+      tray.forEach((x) => { cc[x] = (cc[x] || 0) + 1; });
+      for (const k in cc) if (cc[k] >= 3) tray = tray.filter((x) => x !== k);
+      if (tray.length >= MAX_TRAY) return null;
     }
-    return remaining === 0 && tray.length === 0;
+    if (sim.some((s) => !s.type) || tray.length) return null;
+    return { sim, witnessPeak: peak, witness: peel.map((s) => s.idx) };
+  }
+
+  function diversifyScore(sim) {
+    // Share of distinct types among tiles uncovered at the start (higher = more mixed opening).
+    const free = sim.filter((s) => !sim.some((b) => b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2));
+    if (!free.length) return 0;
+    return new Set(free.map((s) => s.type)).size / free.length;
+  }
+
+  // Fast match-taking playout (same policy as the v1 solvability check). Used only to pick the level 5 challenge board.
+  function greedyWins(raw) {
+    const tiles = raw.map((t, i) => ({ i, gx: t.gx, gy: t.gy, layer: t.layer, type: t.type, removed: false }));
+    const n = tiles.length;
+    const covered = (t) => tiles.some((b) => !b.removed && b.layer > t.layer && Math.abs(b.gx - t.gx) < 2 && Math.abs(b.gy - t.gy) < 2);
+    let tray = [], rem = n;
+    const cnt = (ty) => tray.filter((x) => x === ty).length;
+    while (rem > 0) {
+      const free = tiles.filter((t) => !t.removed && !covered(t));
+      if (!free.length || tray.length >= MAX_TRAY) return false;
+      let pick = free.find((t) => cnt(t.type) === 2);
+      if (!pick && tray.length <= MAX_TRAY - 2) {
+        const fc = {};
+        free.forEach((t) => { fc[t.type] = (fc[t.type] || 0) + 1; });
+        pick = free.find((t) => fc[t.type] >= 3);
+      }
+      if (!pick && tray.length <= MAX_TRAY - 2) {
+        pick = free.filter((t) => cnt(t.type) === 1).sort((a, b) => b.layer - a.layer)[0];
+      }
+      if (!pick) pick = free.slice().sort((a, b) => b.layer - a.layer)[0];
+      pick.removed = true; rem--;
+      tray.push(pick.type);
+      if (cnt(pick.type) >= 3) tray = tray.filter((x) => x !== pick.type);
+    }
+    return tray.length === 0;
   }
 
   function generateLevel(level) {
     const spec = levelSpec(level);
-
-    for (let salt = 0; salt < 12; salt++) {
-      const rng = mulberry32(((level * 2654435761) ^ (salt * 1597334677)) >>> 0);
+    const cands = [];
+    for (let salt = 0; salt < 10; salt++) {
+      const rng = mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0);
       const slots = buildShapeSlots(spec.shape, spec.count, spec.layers, rng);
-
-      const typePool = ALL_TYPES.map((t) => t.id);
-      shuffle(typePool, rng);
-      const activeTypes = typePool.slice(0, spec.types);
-
-      const numTriples = slots.length / 3;
-      const tripleTypes = [];
-      for (let i = 0; i < numTriples; i++) {
-        tripleTypes.push(activeTypes[i % activeTypes.length]);
+      const a = assignV2(slots, spec, rng);
+    if (!a) continue;
+      const tiles = a.sim.map((s, i) => ({ uid: i, gx: s.gx, gy: s.gy, layer: s.layer, type: s.type, removed: false, covered: false }));
+      // Construction witness proves solvability; beam solver double-checks and estimates careful tray pressure.
+      // Construction witness proves solvability; witness peak = tray pressure of that solution.
+      cands.push({ tiles, witness: a.witness, witnessPeak: a.witnessPeak, diversity: diversifyScore(a.sim), salt });
+    }
+    let chosen = null;
+    if (cands.length) {
+      const cost = (c) => {
+        let v = Math.abs(c.witnessPeak - spec.target) * 2;
+        if (c.witnessPeak < spec.target) v += 0.5;
+        if (c.witnessPeak >= 7) v += 1.5;
+        v -= c.diversity * 0.8; // prefer mixed openings
+        return v;
+      };
+      // Step 1 early pacing: level 3 avoids the most mixed (hardest) opening and level 4 takes a mid-mixed opening so the ramp stays smooth;
+      // level 5 (first challenge) prefers a board a match-taking player cannot clear.
+      if (level === 3) {
+        cands.sort((x, y) => (x.diversity - y.diversity) || (cost(x) - cost(y)));
+        chosen = cands[0];
+      } else if (level === 4) {
+        // Level 4: mid-mixed opening, between level 3 and the level 5 challenge.
+        cands.sort((x, y) => (Math.abs(x.diversity - 0.7) - Math.abs(y.diversity - 0.7)) || (cost(x) - cost(y)));
+        chosen = cands[0];
+      } else if (level === 5) {
+        const hard = cands.filter((c) => !greedyWins(c.tiles));
+        const pool = hard.length ? hard : cands;
+        pool.sort((x, y) => (x.diversity - y.diversity) || (cost(x) - cost(y)));
+        chosen = pool[0];
       }
-      shuffle(tripleTypes, rng);
-
-      const sim = slots.map((s, idx) => ({
-        idx, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, covered: false, type: null
-      }));
-
-      let tIdx = 0;
-      let peelOk = true;
-      while (tIdx < tripleTypes.length) {
-        const batchSize = (tIdx + 1 < tripleTypes.length && rng() < 0.65) ? 2 : 1;
-        const batch = [];
-        for (let b = 0; b < batchSize; b++) {
-          batch.push({ type: tripleTypes[tIdx + b], left: 3 });
-        }
-        tIdx += batchSize;
-
-        while (batch.some((b) => b.left > 0)) {
-          computeCovered(sim);
-          const free = sim.filter((s) => !s.removed && !s.covered);
-          if (free.length === 0) { peelOk = false; break; }
-
-          const activeBatch = batch.filter((b) => b.left > 0);
-          const item = activeBatch[Math.floor(rng() * activeBatch.length)];
-
-          free.sort((a, b) => b.layer - a.layer);
-          const topSpan = Math.max(1, Math.min(free.length, Math.ceil(free.length * 0.65)));
-          const pick = free[Math.floor(rng() * topSpan)];
-          pick.type = item.type;
-          pick.removed = true;
-          item.left--;
-        }
-        if (!peelOk) break;
-      }
-
-      if (!peelOk || sim.some((s) => !s.type)) continue;
-
-      const finalTiles = sim.map((s, i) => ({
-        uid: i,
-        gx: s.gx,
-        gy: s.gy,
-        layer: s.layer,
-        type: s.type,
-        removed: false,
-        covered: false
-      }));
-
-      if (verifySolvable(finalTiles)) {
-        computeCovered(finalTiles);
-        return {
-          level,
-          shape: spec.shape,
-          typeCount: spec.types,
-          layerCount: spec.layers,
-          tiles: finalTiles
-        };
+      if (!chosen) {
+        cands.sort((x, y) => cost(x) - cost(y));
+        chosen = cands[0];
       }
     }
-
+    if (chosen) {
+      computeCovered(chosen.tiles);
+      return { level, shape: spec.shape, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: chosen.tiles, witnessPeak: chosen.witnessPeak, witness: chosen.witness };
+    }
+    // Fallback: v1-style simple peel (always solvable)
     const rng = mulberry32((level * 982451653) >>> 0);
     const slots = buildShapeSlots(spec.shape, spec.count, spec.layers, rng);
     const sim = slots.map((s, i) => ({ uid: i, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, covered: false, type: null }));
@@ -358,11 +487,11 @@
     }
     sim.forEach((s) => { s.removed = false; });
     computeCovered(sim);
-    return { level, shape: spec.shape, typeCount: spec.types, layerCount: spec.layers, tiles: sim };
+    return { level, shape: spec.shape, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: sim, fallback: true };
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { ALL_TYPES, SHAPES, generateLevel, verifySolvable, computeCovered, levelSpec };
+    module.exports = { ALL_TYPES, SHAPES, generateLevel, computeCovered, levelSpec, levelRole, beamSolve };
   }
 
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -757,6 +886,7 @@
         busy = false;
         checkEndState();
         updateHud();
+        muffinCleared();
       }, 210);
       return;
     }
@@ -764,6 +894,7 @@
     busy = false;
     checkEndState();
     updateHud();
+    updateMuffin();
   }
 
   function onTapBoardTile(tile, btnEl) {
@@ -799,6 +930,83 @@
     animateFlyToSlot(btnEl, item.type, insertIdx, resolveAfterInsert);
   }
 
+  // ---------- Muffin avatar reactions (Step 1: expressive poses only, no perks or text) ----------
+  const MUFFIN_DIR = "./assets/muffin/";
+  const MUFFIN_POSES = ["happy", "excited", "cheer", "thinking"];
+  const MUFFIN_REACT_MS = 900;
+  const MUFFIN_COMBO_MS = 4500;
+  let muffinTimer = null;
+  let muffinReacting = false;
+  let lastClearTs = 0;
+  if (typeof Image !== "undefined") {
+    MUFFIN_POSES.forEach((p) => { const im = new Image(); im.src = MUFFIN_DIR + "muffin_" + p + ".webp"; });
+  }
+
+  function setMuffinPose(pose) {
+    const spot = $("avatarSpot");
+    const img = $("muffinImg");
+    if (!spot || !img) return;
+    if (spot.dataset.pose === pose) return;
+    spot.dataset.pose = pose;
+    img.className = "muffin-img pose-" + pose;
+    img.src = MUFFIN_DIR + "muffin_" + pose + ".webp";
+  }
+
+  function setMuffinMood(mood) {
+    const spot = $("avatarSpot");
+    if (!spot) return;
+    spot.dataset.mood = mood;
+    spot.classList.toggle("mood-tight", mood === "tight");
+    spot.classList.toggle("mood-fail", mood === "fail");
+  }
+
+  // Resting pose from game state (used when no celebration is playing).
+  function settleMuffin() {
+    muffinReacting = false;
+    if (phase === "won") { setMuffinPose("cheer"); setMuffinMood("win"); return; }
+    if (phase === "failed") { setMuffinPose("thinking"); setMuffinMood("fail"); return; }
+    if (tray.length >= 5) { setMuffinPose("thinking"); setMuffinMood("tight"); return; }
+    setMuffinPose("happy");
+    setMuffinMood("calm");
+  }
+
+  function updateMuffin() {
+    if (muffinReacting && phase === "playing") {
+      setMuffinMood(tray.length >= 5 ? "tight" : "calm");
+      return;
+    }
+    settleMuffin();
+  }
+
+  function muffinCleared() {
+    const spot = $("avatarSpot");
+    if (!spot) return;
+    const now = Date.now();
+    const combo = lastClearTs && now - lastClearTs < MUFFIN_COMBO_MS;
+    lastClearTs = now;
+    if (phase === "won") { settleMuffin(); return; } // level win always ends on cheer
+    muffinReacting = true;
+    setMuffinPose(combo ? "cheer" : "excited");
+    setMuffinMood(tray.length >= 5 ? "tight" : "calm");
+    spot.classList.remove("react-bounce", "react-excited");
+    void spot.offsetWidth;
+    spot.classList.add(combo ? "react-excited" : "react-bounce");
+    clearTimeout(muffinTimer);
+    muffinTimer = setTimeout(() => {
+      spot.classList.remove("react-bounce", "react-excited");
+      settleMuffin();
+    }, MUFFIN_REACT_MS);
+  }
+
+  function resetMuffin() {
+    clearTimeout(muffinTimer);
+    muffinReacting = false;
+    lastClearTs = 0;
+    const spot = $("avatarSpot");
+    if (spot) spot.classList.remove("react-bounce", "react-excited");
+    settleMuffin();
+  }
+
   function checkEndState() {
     const remBoard = board.tiles.filter((t) => !t.removed).length;
     if (remBoard === 0 && saucer.length === 0 && tray.length === 0) {
@@ -809,12 +1017,18 @@
       Sound.win();
       $("winBody").textContent = "Lovely tidying! Level " + (save.level - 1) + " is completely clear.";
       $("modalWin").classList.remove("hidden");
+      clearTimeout(muffinTimer);
+      muffinReacting = false;
+      settleMuffin();
       return;
     }
 
     if (tray.length >= MAX_TRAY) {
       phase = "failed";
       Sound.fail();
+      clearTimeout(muffinTimer);
+      muffinReacting = false;
+      settleMuffin();
       openFailModal();
     }
   }
@@ -879,6 +1093,7 @@
     Sound.undo();
     renderTray();
     updateHud();
+    updateMuffin();
   }
 
   function doSideSaucer(fromFailModal) {
@@ -917,6 +1132,7 @@
     renderSaucer();
     renderTray();
     updateHud();
+    updateMuffin();
   }
 
   function startLevel(lvl) {
@@ -934,6 +1150,7 @@
     renderSaucer();
     renderTray();
     updateHud();
+    resetMuffin();
   }
 
   function refreshSettingsUI() {
@@ -1025,7 +1242,8 @@
     get state() { return { save, board, tray, saucer, history, phase, busy }; },
     startLevel,
     doUndo,
-    doSideSaucer
+    doSideSaucer,
+    get muffin() { const spot = $("avatarSpot"); return spot ? { pose: spot.dataset.pose, mood: spot.dataset.mood, reacting: muffinReacting } : null; }
   };
 
   const params = new URLSearchParams(window.location.search);

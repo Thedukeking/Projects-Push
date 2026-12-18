@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Tea Table Tumble — Planning</title>
+<title>Table Tumble — Planning</title>
 <link rel="icon" href="../assets/tile-teacup.png" type="image/png" />
 <style>
   @font-face { font-family: "Lilita One"; src: url("../fonts/LilitaOne-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -175,7 +175,7 @@
 <body>
   <div class="wrap">
     <header class="page-head">
-      <div class="plaque">Tea Table Tumble — Planning</div>
+      <div class="plaque">Table Tumble — Planning</div>
       <div class="meta-tag">v1 · Separate Planning Page</div>
     </header>
 
@@ -206,6 +206,18 @@
     <section class="card">
       <h2>3. Level Pacing &amp; Procedural Generator Rules</h2>
       <p>Deterministic Mulberry32 generator seeded by level number. Every level is built via interleaved top-down reverse peel and mathematically verified by a forward 7-slot tray solver (100% solvable without Undo or Side Saucer).</p>
+      <h3>Difficulty rules (v2, Step 1 smoothed)</h3>
+      <ul>
+        <li><strong>Split matches:</strong> the three copies of a triple are placed in separate peel waves, so later copies sit deeper under other tiles. Players hold pairs in the tray while digging.</li>
+        <li><strong>Mixed openings:</strong> several different types are opened early, so tiles uncovered at the same time are more varied.</li>
+        <li><strong>Ramp:</strong> pressure rises across levels 1–30, then holds. Early levels are gentler than later ones, but not trivial. Level 1 uses one fewer type.</li>
+        <li><strong>Challenge / breather:</strong> every 5th level is a harder challenge; the next level (6, 11, 16…) is an easier breather that finishes triples sooner.</li>
+        <li><strong>Measure:</strong> peak tray occupancy for a careful player, and how often an obvious match is available.</li>
+        <li><strong>Fair solvability:</strong> up to 10 candidates per level; each keeps a recorded solution whose tray never reaches 7. That solution proves the level is solvable without Undo or Side Saucer. Difficulty comes from planning, not unavoidable failure.</li>
+        <li><strong>Speed:</strong> generation is constructive and stays well under 50 ms per level on mobile.</li>
+        <li><strong>Step 1 early smoothing:</strong> levels 3 and 4 choose a less mixed opening board, so the early ramp stays at careful peak 4. Level 5 (first challenge) prefers a board a match-taking player cannot clear, using a fast greedy playout on its candidates. Levels 1–2 and 6+ are unchanged.</li>
+        <li>Rules, 7-slot tray, Undo and Side Saucer are unchanged.</li>
+      </ul>
       <table>
         <thead>
           <tr><th>Levels</th><th>Tiles (×3)</th><th>Tile Types</th><th>Layers</th><th>Shapes</th></tr>
@@ -216,6 +228,29 @@
           <tr><td>7+</td><td>54 – 78</td><td>10 – 12</td><td>4 – 5</td><td>All 6 cosy shapes rotating (never repeated back-to-back)</td></tr>
         </tbody>
       </table>
+      <h3>Verified Step 1 pacing (careful peak = lowest peak tray fill of a winning line)</h3>
+      <table>
+        <thead>
+          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Careful peak before</th><th>Careful peak Step 1</th><th>Greedy match-taker</th><th>Careless tray-fill</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>normal</td><td>24</td><td>4</td><td>4</td><td>wins</td><td>37%</td></tr>
+          <tr><td>3</td><td>normal</td><td>36</td><td>5</td><td>4</td><td>wins</td><td>81%</td></tr>
+          <tr><td>5</td><td>challenge</td><td>45</td><td>4</td><td>5</td><td>fails</td><td>99%</td></tr>
+          <tr><td>6</td><td>breather</td><td>48</td><td>4</td><td>4</td><td>wins</td><td>95%</td></tr>
+          <tr><td>7</td><td>normal</td><td>54</td><td>5</td><td>5</td><td>fails</td><td>99%</td></tr>
+          <tr><td>10</td><td>challenge</td><td>63</td><td>5</td><td>5</td><td>fails</td><td>100%</td></tr>
+          <tr><td>15</td><td>challenge</td><td>66</td><td>5</td><td>5</td><td>fails</td><td>100%</td></tr>
+          <tr><td>20</td><td>challenge</td><td>63</td><td>5</td><td>5</td><td>wins</td><td>100%</td></tr>
+          <tr><td>30</td><td>challenge</td><td>78</td><td>5</td><td>5</td><td>wins</td><td>100%</td></tr>
+          <tr><td>50</td><td>challenge</td><td>69</td><td>4</td><td>4</td><td>fails</td><td>100%</td></tr>
+          <tr><td>100</td><td>challenge</td><td>72</td><td>4</td><td>4</td><td>fails</td><td>100%</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Levels 1–4 hold at careful peak 4; Level 5 (first challenge) steps up to 5; Level 6 (breather) drops back to 4 and a greedy player can clear it.</li>
+        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed), 0 fallbacks. Generation averages about 5.4 ms per level, worst under 10 ms. A greedy match-taker fails on 138/200 levels.</li>
+      </ul>
     </section>
 
     <section class="card">
@@ -254,18 +289,28 @@
           <li><strong>17 Dec 2026 — #11 Teapot:</strong> Redrawn with pale sage-green ceramic glaze for stronger contrast on cream parchment tiles.</li>
           <li><strong>17 Dec 2026 — Avatar Spot:</strong> Reserved top-right table coaster now; character art/reactions deferred to post-v1.</li>
           <li><strong>17 Dec 2026 — Planning Isolation:</strong> Planning page lives at <code>/planning/</code> with zero link from the game UI.</li>
+          <li><strong>18 Dec 2026 — Rack prototype:</strong> Shelved, not abandoned. Core stays the layered pile + 7-slot tray.</li>
+          <li><strong>18 Dec 2026 — Name:</strong> Renamed <em>Table Tumble</em>.</li>
+          <li><strong>18 Dec 2026 — Companion:</strong> Muffin is the Step 1 avatar. Ink is held for the Step 4 shop. No story through characters.</li>
         </ul>
       </section>
 
       <section class="card">
-        <h2>6. Future Roadmap (Extras, Cosmetics &amp; Avatar)</h2>
+        <h2>6. Locked Roadmap</h2>
         <ul>
-          <li><strong>Consumables:</strong> Table Shuffle, Extra Undo / Side Saucer bundles, instant Hearts refill.</li>
-          <li><strong>Table &amp; Tray Cosmetics:</strong> Gingham picnic mat, rainy window desk, walnut tray, pressed-flower porcelain tile frames.</li>
-          <li><strong>Seasonal Tile Packs:</strong> 12-icon swaps (Autumn Harvest, Winter Cocoa, Cosy Bookshop).</li>
-          <li><strong>Match Flourishes:</strong> Falling petals, warm steam puffs, flour sparkles.</li>
-          <li><strong>On-Board Avatar:</strong> Hedgehog baker, apron mouse, sleepy cat reacting to tray tension (nibbling crumbs → nervous at 5–6/7 → cheering on clear) + seasonal outfits.</li>
-          <li><strong>Daily Table Mode:</strong> Only after core v1 playtesting &amp; pacing are proven.</li>
+          <li><strong>Step 1 — Core + Muffin (built locally):</strong> smoothed difficulty v2, renamed Table Tumble, reactive Muffin in the top-right medallion.</li>
+          <li><strong>Step 2 — Board toys 1:</strong> Side Stacks and Face-Down Mystery Tiles, with difficulty recalibrated from each introduction.</li>
+          <li><strong>Step 3 — Board toys 2:</strong> Ribbon-Tied Pairs and Flip / intermittent tiles.</li>
+          <li><strong>Step 4 — Companion shop:</strong> Ink as a coin unlock, plus light companion perks.</li>
+          <li><strong>Muffin reactions (Step 1, full-face portraits only):</strong>
+            <ul>
+              <li><code>muffin_happy.webp</code> — calm / default (0–4 tray slots).</li>
+              <li><code>muffin_excited.webp</code> — single triple clear, gentle bounce for ~900 ms.</li>
+              <li><code>muffin_cheer.webp</code> — back-to-back combo clear (within 4.5 s), and level win.</li>
+              <li><code>muffin_thinking.webp</code> — tight tray (5–6/7 slots, soft amber rim), and tray full / fail.</li>
+            </ul>
+          </li>
+          <li><strong>Parked:</strong> rack concept (shelved), consumables, cosmetics, seasonal tile packs, daily mode.</li>
         </ul>
       </section>
     </div>

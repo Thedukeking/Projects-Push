@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Tea Table Tumble</title>
+<title>Table Tumble</title>
 <link rel="icon" href="./assets/tile-teacup.png" type="image/png" />
 <link rel="stylesheet" href="./style.css" />
 </head>
@@ -11,7 +11,7 @@
   <div class="shell">
     <header class="header">
       <a class="nav-link" href="/">← Home</a>
-      <div class="title-plaque">Tea Table Tumble</div>
+      <div class="title-plaque">Table Tumble</div>
       <button class="gear-btn" id="btnSettings" type="button" aria-label="Settings" title="Settings">⚙</button>
       <div class="hud-row">
         <div class="pill pill-level" id="hudLevel">Level 1</div>
@@ -23,9 +23,8 @@
     </header>
 
     <main class="board-frame" id="boardFrame">
-      <div class="avatar-spot" id="avatarSpot" aria-label="Reserved avatar spot">
-        <div class="av-badge">✦</div>
-        <div class="av-label">Avatar<br />spot</div>
+      <div class="avatar-spot" id="avatarSpot" aria-label="Muffin" data-pose="happy" data-mood="calm">
+        <div class="muffin-disc"><img id="muffinImg" class="muffin-img pose-happy" src="./assets/muffin/muffin_happy.webp" alt="Muffin" draggable="false" /></div>
       </div>
 
       <div class="board-meta">

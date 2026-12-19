@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Table Tumble — Planning</title>
+<title>Ink &amp; Muffin: Tile Tidy — Planning</title>
 <link rel="icon" href="../assets/tile-teacup.png" type="image/png" />
 <style>
   @font-face { font-family: "Lilita One"; src: url("../fonts/LilitaOne-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -175,7 +175,7 @@
 <body>
   <div class="wrap">
     <header class="page-head">
-      <div class="plaque">Table Tumble — Planning</div>
+      <div class="plaque">Ink &amp; Muffin: Tile Tidy — Planning</div>
       <div class="meta-tag">Visual &amp; Layout Polish v2 · Separate Planning Page</div>
     </header>
 
@@ -314,7 +314,17 @@
           <li><strong>Step 2 — Board toys 1 (live):</strong> Stacked Columns from Level 7 and Face-Down Mystery Tiles from Level 12, with difficulty recalibrated from each introduction.</li>
           <li><strong>Step 3 — Board toys 2 (live):</strong> Linked Tiles from Level 18 and Flip Tiles from Level 24, rotating at most 2 toys per board across Levels 1–200.</li>
           <li><strong>Post-Step 3 visual &amp; layout polish (built locally, awaiting review):</strong> cute pastel board &amp; 7-slot tray (no table theme, no purple), self-contained in-game Home screen (zero external hub links), single-row board header with smartened-up <code>← Home</code> pill, Ink &amp; Muffin Settings cog shape inside the gold disc, silvery double chain links (<code>assets/chain-link.png</code>) for Linked Tiles, and floating board tooltips aimed at each newly introduced toy.</li>
-          <li><strong>Step 4 — Companion shop:</strong> Ink as a coin unlock, plus light companion perks.</li>
+          <li><strong>19 Dec 2026 — Step 4 review updates (built locally, awaiting review):</strong> the game is renamed <strong>Ink &amp; Muffin: Tile Tidy</strong> (the URL <code>/teatabletumble/</code> stays the same). <strong>Pastel Quilt</strong> becomes the free default starter backdrop, and Storybook Paper moves into the Shop for 150 coins (Meadow stays 120 coins). Ink's 3 mirrored full-face portraits are scaled to about 86% so her ear tips sit fully inside the circular portrait on Home, the board and in the Shop.</li>
+          <li><strong>Step 4 — Pure cosmetic coin shop (built locally, awaiting review):</strong> a <strong>Shop</strong> button on the Home card (and tapping the Home coin pill) opens a Shop with three tabs. Coins already have gameplay uses (extra Undos and Side Boards), so the shop is cosmetic only and <strong>no companion has a perk</strong>.
+            <ul>
+              <li><strong>Companions:</strong> Muffin (free, default) and <strong>Ink</strong> (150 coins). Ink uses her 3 full-face portraits only (<code>assets/ink/ink_happy.webp</code>, <code>ink_excited.webp</code>, <code>ink_thinking.webp</code>, no cheer or full-body poses), mirrored horizontally so she faces inward toward the board just like Muffin.</li>
+              <li><strong>Backdrops:</strong> <strong>Pastel Quilt</strong> (free, default, <code>assets/bg-quilt.webp</code>), Meadow (120 coins) and Storybook Paper (150 coins), shown with small thumbnails. Every backdrop keeps the top-right portrait corner clean and calm.</li>
+              <li><strong>Frames:</strong> Classic Cream (free, default), Stitched Gold (60 coins), Wildflower Rim (90 coins) and Starlight Rim (120 coins). They suit any companion and appear on both the Home portrait and the board portrait without changing the board portrait's footprint.</li>
+              <li>Buying an item deducts coins, marks it owned and equips it straight away. Owned, equipped and gift progress are saved in <code>localStorage</code>.</li>
+              <li><strong>Companion personality:</strong> Muffin (warm and enthusiastic) and Ink (dry and smugly approving) each have their own short lines for the Home screen, for tapping the portrait on Home or the board (a small speech bubble that lets taps through and fades after about 2.4s, with a brief excited face), and for the win modal.</li>
+              <li><strong>Shared 5-clear Companion Gift:</strong> every level clear fills one of 5 pips on Home, the same for every companion. On the 5th clear the meter resets and the win modal awards +35 coins and +1 Undo.</li>
+            </ul>
+          </li>
           <li><strong>Muffin reactions (3 full-face portraits, clean face swaps only):</strong>
             <ul>
               <li><code>muffin_happy.webp</code> — calm / default (0–4 tray slots).</li>
@@ -322,7 +332,7 @@
               <li><code>muffin_thinking.webp</code> — tight tray (5–6/7 slots, soft amber rim), and tray full / fail.</li>
             </ul>
           </li>
-          <li><strong>Future / Step 4 — Unlockable board backdrops:</strong> planned as shop cosmetics alongside Ink. The first backdrop is <strong>Meadow</strong> (<code>assets/bg-meadow.webp</code>, already painted and saved), a crisp sunlit meadow wired through the CSS variable <code>--board-bg</code> on the board, so later backdrops can be swapped in from the shop. The default starter backdrop is <strong>Storybook Paper</strong> (<code>assets/bg-storybook.webp</code>), a warm sunlit watercolour paper wash with faint corner flourishes. <strong>Standing rule for all board backdrops:</strong> the top-right companion portrait corner must stay clean and calm, so artwork never pokes out from behind Muffin's portrait bubble.</li>
+          <li><strong>Unlockable board backdrops (in the Step 4 shop):</strong> shop cosmetics alongside Ink. The first backdrop is <strong>Meadow</strong> (<code>assets/bg-meadow.webp</code>, already painted and saved), a crisp sunlit meadow wired through the CSS variable <code>--board-bg</code> on the board, so later backdrops can be swapped in from the shop. The default starter backdrop is now <strong>Pastel Quilt</strong> (Storybook Paper moved into the shop for 150 coins) (<code>assets/bg-storybook.webp</code>), a warm sunlit watercolour paper wash with faint corner flourishes. <strong>Standing rule for all board backdrops:</strong> the top-right companion portrait corner must stay clean and calm, so artwork never pokes out from behind Muffin's portrait bubble.</li>
           <li><strong>Parked:</strong> rack concept (shelved), consumables, cosmetics, seasonal tile packs, daily mode.</li>
         </ul>
       </section>

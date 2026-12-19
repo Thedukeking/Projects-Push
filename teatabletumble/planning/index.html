@@ -176,7 +176,7 @@
   <div class="wrap">
     <header class="page-head">
       <div class="plaque">Table Tumble — Planning</div>
-      <div class="meta-tag">Step 3 · Separate Planning Page</div>
+      <div class="meta-tag">Visual &amp; Layout Polish v2 · Separate Planning Page</div>
     </header>
 
     <div class="grid-2">
@@ -185,7 +185,7 @@
         <ul>
           <li><strong>Genre:</strong> Cosy 3-tile-stack tabletop puzzle (layered illustrated tiles → 7-slot wooden tray → match 3 to clear).</li>
           <li><strong>Target:</strong> Fast, readable mobile + desktop play on <code>kingdogprojects.net/teatabletumble/</code> with real fail tension and rescue items.</li>
-          <li><strong>v1 Scope Cap:</strong> 12 Bakehouse &amp; Garden tiles, 1 sunlit linen table mat, 7-slot honey-wood tray, endless solvable procedural levels, hearts/coins, Undo, Side Saucer, and reserved Avatar spot.</li>
+          <li><strong>v1 Scope Cap:</strong> 12 Bakehouse &amp; Garden tiles, 1 sunlit linen table mat, 7-slot honey-wood tray, endless solvable procedural levels, hearts/coins, Undo, Side Board, and reserved Avatar spot.</li>
           <li><strong>Out of scope for v1:</strong> Store/payments, seasonal skins, animated avatar character, daily challenge mode (all parked for post-v1).</li>
         </ul>
       </section>
@@ -195,9 +195,9 @@
         <ul>
           <li><strong>7-Slot Tray:</strong> Tapping an uncovered tile groups it beside matching tiles; 3 identical tiles pop and clear with chime + sparkles.</li>
           <li><strong>Tension Cues:</strong> Soft amber pulse at 5/7 slots, terracotta warning at 6/7 slots.</li>
-          <li><strong>Fail State (7/7 full, no match):</strong> Offers immediate rescue via <strong>Side Saucer</strong> or <strong>Retry Level</strong> (costs 1 of 5 hearts; regenerates 1 heart per 20 min, refillable for 40 coins).</li>
+          <li><strong>Fail State (7/7 full, no match):</strong> Offers immediate rescue via <strong>Side Board</strong> or <strong>Retry Level</strong> (costs 1 of 5 hearts; regenerates 1 heart per 20 min, refillable for 40 coins).</li>
           <li><strong>Undo:</strong> Returns last tile to its exact stack position (starts with 3; +1 for 20 coins).</li>
-          <li><strong>Side Saucer:</strong> Pulls up to 3 tiles out of the tray onto a playable porcelain saucer (starts with 2; +1 for 30 coins).</li>
+          <li><strong>Side Board:</strong> Pulls up to 3 tiles out of the tray onto a playable porcelain saucer (starts with 2; +1 for 30 coins).</li>
           <li><strong>Clear Reward:</strong> +25 coins per cleared level.</li>
         </ul>
       </section>
@@ -205,7 +205,7 @@
 
     <section class="card">
       <h2>3. Level Pacing &amp; Procedural Generator Rules</h2>
-      <p>Deterministic Mulberry32 generator seeded by level number. Every level is built via interleaved top-down reverse peel and mathematically verified by a forward 7-slot tray solver (100% solvable without Undo or Side Saucer).</p>
+      <p>Deterministic Mulberry32 generator seeded by level number. Every level is built via interleaved top-down reverse peel and mathematically verified by a forward 7-slot tray solver (100% solvable without Undo or Side Board).</p>
       <h3>Difficulty rules (v2, Step 1 smoothed)</h3>
       <ul>
         <li><strong>Split matches:</strong> the three copies of a triple are placed in separate peel waves, so later copies sit deeper under other tiles. Players hold pairs in the tray while digging.</li>
@@ -213,17 +213,17 @@
         <li><strong>Ramp:</strong> pressure rises across levels 1–30, then holds. Early levels are gentler than later ones, but not trivial. Level 1 uses one fewer type.</li>
         <li><strong>Challenge / breather:</strong> every 5th level is a harder challenge; the next level (6, 11, 16…) is an easier breather that finishes triples sooner.</li>
         <li><strong>Measure:</strong> peak tray occupancy for a careful player, and how often an obvious match is available.</li>
-        <li><strong>Fair solvability:</strong> up to 10 candidates per level; each keeps a recorded solution whose tray never reaches 7. That solution proves the level is solvable without Undo or Side Saucer. Difficulty comes from planning, not unavoidable failure.</li>
+        <li><strong>Fair solvability:</strong> up to 10 candidates per level; each keeps a recorded solution whose tray never reaches 7. That solution proves the level is solvable without Undo or Side Board. Difficulty comes from planning, not unavoidable failure.</li>
         <li><strong>Speed:</strong> generation is constructive and stays well under 50 ms per level on mobile.</li>
         <li><strong>Step 1 early smoothing:</strong> levels 3 and 4 choose a less mixed opening board, so the early ramp stays at careful peak 4. Level 5 (first challenge) prefers a board a match-taking player cannot clear, using a fast greedy playout on its candidates. Levels 1–6 are unchanged in Step 2.</li>
         <li><strong>Step 2 Stacked Columns (Level 7+):</strong> the stacks are full-size stacked columns built directly into the main pile, replacing the earlier separate bottom-corner side stacks. Each column is made of real full-size tiles (same size, wood bevel, shadow, art and styling as every other tile) and sits at the bottom-left or bottom-right grid corner of the pile, on the linen cloth. A single column always sits on the left; two columns sit symmetrically on both sides. Main-pile tiles that would touch a column are left out of those spots and replaced from elsewhere in the shape, so a column only covers its own lower tiles. The bright, tappable top tile is the front one at the bottom; each tile beneath it steps upward by about 6 px, so the covered wooden edges stair-step behind it, dimmed like other covered tiles. There is no count badge. On stack levels the board grows a little into the gap above the tray, keeping the full mobile tile size (64 px on a 390 px wide phone). Columns grow from 4 to 7 tiles. Column tiles count toward the level total, so totals stay multiples of 3. Only the top tile of a column is free; each column is a strict top-down chain in the coverage graph, so the recorded solution still proves every level solvable. Undo returns a column tile to the top of its own column.</li>
         <li><strong>Step 2 Face-Down Mystery Tiles (Level 12+):</strong> only covered tiles in the main pile start face-down, showing the painted mystery back with a dimmed warm tint so they read as covered and not tappable. Level 12 starts with 5 and has no stacks, so the player can focus on the new toy. On later mystery levels about 15–30% of covered main-pile tiles are face-down, a little more on challenges and fewer on breathers. A mystery tile flips face-up as soon as it is uncovered, and turns face-down again if Undo covers it.</li>
-        <li><strong>Step 3 Ribbon-Tied Pairs (Level 18+):</strong> pairs of horizontally adjacent tiles on the same layer in the main pile (never inside stacked columns) linked across their seam by a softly painted pastel silk bow (<code>assets/ribbon-bow.png</code>). A pair stays locked/dimmed together if either tile is covered. Tapping either tile unties the bow and moves both tiles into the 7-slot tray in one atomic move (processing match-3 clears cleanly). Undo restores both tiles to the board with the ribbon re-tied. Level 18 is a gentle Ribbon-only intro (3 pairs, witness peak 4).</li>
-        <li><strong>Step 3 Flip Tiles (Level 24+):</strong> selected main-pile tiles (never on stacked columns, Mystery Tiles, or Ribbon Pairs) that alternate between open (face-up with a subtle sage corner flip indicator) and closed (face-down showing <code>assets/tile-flip.png</code> with a softly painted two-arrow sage-teal circle, untappable while closed) on every valid board pickup. Initial phases are staggered so both open and closed Flip Tiles appear on move 0. An anti-softlock safeguard automatically flips them open if all remaining uncovered tiles are ever closed. Undo restores the exact previous flip state. Level 24 is a gentle Flip-only intro (8 Flip Tiles, witness peak 4).</li>
-        <li><strong>Step 3 rotating toy combinations (max 2 toys per board):</strong> Levels 1–17 remain 100% identical to Step 2. Level 18 introduces Ribbon-Tied Pairs alone; Levels 19–23 rotate classic, Step 2 toys, and Ribbon combos; Level 24 introduces Flip Tiles alone. From Level 25–200, <code>toyCombo(level)</code> rotates across classic, single-toy boards, and 2-toy combinations of Stacked Columns, Mystery Tiles, Ribbon-Tied Pairs, and Flip Tiles — never more than 2 toys on one board.</li>
+        <li><strong>Step 3 Linked Tiles (Level 18+):</strong> pairs of horizontally adjacent tiles on the same layer in the main pile (never inside stacked columns) linked across their seam by a softly painted pastel silk bow (<code>assets/ribbon-bow.png</code>). A pair stays locked/dimmed together if either tile is covered. Tapping either tile unties the bow and moves both tiles into the 7-slot tray in one atomic move (processing match-3 clears cleanly). Undo restores both tiles to the board with the ribbon re-tied. Level 18 is a gentle Ribbon-only intro (3 pairs, witness peak 4).</li>
+        <li><strong>Step 3 Flip Tiles (Level 24+):</strong> selected main-pile tiles (never on stacked columns, Mystery Tiles, or Linked Tiles) that alternate between open (face-up with a subtle sage corner flip indicator) and closed (face-down showing <code>assets/tile-flip.png</code> with a softly painted two-arrow sage-teal circle, untappable while closed) on every valid board pickup. Initial phases are staggered so both open and closed Flip Tiles appear on move 0. An anti-softlock safeguard automatically flips them open if all remaining uncovered tiles are ever closed. Undo restores the exact previous flip state. Level 24 is a gentle Flip-only intro (8 Flip Tiles, witness peak 4).</li>
+        <li><strong>Step 3 rotating toy combinations (max 2 toys per board):</strong> Levels 1–17 remain 100% identical to Step 2. Level 18 introduces Linked Tiles alone; Levels 19–23 rotate classic, Step 2 toys, and Ribbon combos; Level 24 introduces Flip Tiles alone. From Level 25–200, <code>toyCombo(level)</code> rotates across classic, single-toy boards, and 2-toy combinations of Stacked Columns, Mystery Tiles, Linked Tiles, and Flip Tiles — never more than 2 toys on one board.</li>
         <li><strong>Portrait-only layout:</strong> desktop uses the same centred phone-style frame as mobile (440 px wide), with the same vertical layout.</li>
-        <li><strong>In-place Side Saucer:</strong> tapping Side Saucer turns the button slot itself into the live 3-tile saucer, same size, so the board never shifts. Tapping a saucer tile sends it back to the tray; when the saucer is empty the button returns.</li>
-        <li>Rules, 7-slot tray, Undo and Side Saucer are unchanged.</li>
+        <li><strong>In-place Side Board:</strong> tapping Side Board turns the button slot itself into the live 3-tile saucer, same size, so the board never shifts. Tapping a saucer tile sends it back to the tray; when the saucer is empty the button returns.</li>
+        <li>Rules, 7-slot tray, Undo and Side Board are unchanged.</li>
       </ul>
       <table>
         <thead>
@@ -238,7 +238,7 @@
       <h3>Verified Step 3 pacing (witness peak = tray fill of the constructive legal solution)</h3>
       <table>
         <thead>
-          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Toy combination</th><th>Stacks</th><th>Mystery</th><th>Ribbons</th><th>Flip</th><th>Witness peak</th></tr>
+          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Toy combination</th><th>Stacks</th><th>Mystery</th><th>Linked</th><th>Flip</th><th>Witness peak</th></tr>
         </thead>
         <tbody>
           <tr><td>1</td><td>normal</td><td>24</td><td>classic</td><td>—</td><td>0</td><td>0</td><td>0</td><td>4</td></tr>
@@ -254,15 +254,15 @@
         </tbody>
       </table>
       <ul>
-        <li>Levels 1–17 are 100% identical to Step 2. Level 18 (Ribbon-Tied Pairs intro) and Level 24 (Flip Tiles intro) are gentle single-toy intros at witness peak 4. Breathers stay gentler (average witness peak 4.87 vs 5.97 normal and 6.00 challenge).</li>
-        <li><strong>Combo distribution, Levels 1–200:</strong> classic 23, stack1 7, stack2 4, mystery 13, ribbon 18, flip 16, stack1_mystery 7, stack2_mystery 11, stack1_ribbon 11, stack2_ribbon 13, mystery_ribbon 18, stack1_flip 17, stack2_flip 11, mystery_flip 12, ribbon_flip 19. Stacked Columns appear on 81 levels, Mystery Tiles on 79 levels, Ribbon Pairs on 79 levels (385 pairs), and Flip Tiles on 75 levels (1,032 tiles). Never more than 2 toys per board.</li>
-        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed natively enforcing Stacked Columns, Ribbon-Tied Pairs, and Flip Tile parity + anti-softlock), 0 fallbacks, 0 failures. Generation averages ~12 ms per level.</li>
+        <li>Levels 1–17 are 100% identical to Step 2. Level 18 (Linked Tiles intro) and Level 24 (Flip Tiles intro) are gentle single-toy intros at witness peak 4. Breathers stay gentler (average witness peak 4.87 vs 5.97 normal and 6.00 challenge).</li>
+        <li><strong>Combo distribution, Levels 1–200:</strong> classic 23, stack1 7, stack2 4, mystery 13, ribbon 18, flip 16, stack1_mystery 7, stack2_mystery 11, stack1_ribbon 11, stack2_ribbon 13, mystery_ribbon 18, stack1_flip 17, stack2_flip 11, mystery_flip 12, ribbon_flip 19. Stacked Columns appear on 81 levels, Mystery Tiles on 79 levels, Linked Tiles on 79 levels (385 pairs), and Flip Tiles on 75 levels (1,032 tiles). Never more than 2 toys per board.</li>
+        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Board (recorded solution replayed natively enforcing Stacked Columns, Linked Tiles, and Flip Tile parity + anti-softlock), 0 fallbacks, 0 failures. Generation averages ~12 ms per level.</li>
       </ul>
     </section>
 
     <section class="card">
       <h2>4. 12-Tile Art &amp; Style Reference</h2>
-      <p>Ink &amp; Muffin sunlit storybook gouache look: <code>Fredoka</code> + <code>Lilita One</code>, 2× retina raster PNGs (<code>128×128</code> icons on <code>128×140</code> cream parchment tile bases; <code>740×170</code> 7-slot honey-wood tray; <code>864×1152</code> sunlit linen table mat). No hand-coded SVG art.</p>
+      <p>Ink &amp; Muffin sunlit storybook gouache look: <code>Fredoka</code> + <code>Lilita One</code>, 2× retina raster PNGs (<code>128×128</code> icons on <code>128×140</code> cream parchment tile bases, plus <code>tile-mystery.png</code>, <code>tile-flip.png</code>, and silvery <code>chain-link.png</code>) set on a clean, cute pastel storybook sage-cream playfield and matching soft-pastel 7-slot tray (no wooden table theme, no purple). No hand-coded SVG art.</p>
       <div class="swatches">
         <span class="swatch"><span class="dot" style="background:#f6ead2"></span>Parchment #f6ead2</span>
         <span class="swatch"><span class="dot" style="background:#fffaf3"></span>Cream Card #fffaf3</span>
@@ -300,9 +300,10 @@
           <li><strong>18 Dec 2026 — Name:</strong> Renamed <em>Table Tumble</em>.</li>
           <li><strong>18 Dec 2026 — Companion:</strong> Muffin is the Step 1 avatar. Ink is held for the Step 4 shop. No story through characters.</li>
           <li><strong>19 Dec 2026 — Step 2:</strong> Side Stacks from Level 7 and Face-Down Mystery Tiles from Level 12, built locally for review. Muffin uses her full-face portraits only. Mystery tile back is one painted storybook image matched to the existing tile bases.</li>
-          <li><strong>19 Dec 2026 — Step 2 refinements:</strong> portrait-only layout on desktop, Side Stacks moved to the bottom corners with the main pile kept full size on mobile, dimmed Mystery Tiles, rotating toy combinations, Muffin reduced to 3 faces with no wiggle, and the Side Saucer swapped in place in its button slot. Built locally for review.</li>
-          <li><strong>19 Dec 2026 — Step 2 stacked columns:</strong> the user loved Step 2 v2 but found the smaller bottom-corner side stacks out of place. They are replaced by full-size stacked columns built directly into the main pile at its bottom corners, with stair-stepped edges and no count badge. Combos, intros, Mystery Tiles, Muffin, portrait layout and the in-place Side Saucer are unchanged. Built locally for review.</li>
-          <li><strong>19 Dec 2026 — Step 3 Ribbon-Tied Pairs &amp; Flip Tiles:</strong> added Ribbon-Tied Pairs (intro L18, painted pastel silk bow <code>assets/ribbon-bow.png</code>, atomic 2-tile pickup &amp; undo) and Flip Tiles (intro L24, painted two-arrow sage-teal tile back <code>assets/tile-flip.png</code>, staggered open/closed toggling on every board move + anti-softlock). Levels 1–17 remain 100% identical to Step 2; L18–200 rotate at most 2 toys per board with 200/200 constructive solvability. Built locally for review.</li>
+          <li><strong>19 Dec 2026 — Step 2 refinements:</strong> portrait-only layout on desktop, Side Stacks moved to the bottom corners with the main pile kept full size on mobile, dimmed Mystery Tiles, rotating toy combinations, Muffin reduced to 3 faces with no wiggle, and the Side Board swapped in place in its button slot. Built locally for review.</li>
+          <li><strong>19 Dec 2026 — Step 2 stacked columns:</strong> the user loved Step 2 v2 but found the smaller bottom-corner side stacks out of place. They are replaced by full-size stacked columns built directly into the main pile at its bottom corners, with stair-stepped edges and no count badge. Combos, intros, Mystery Tiles, Muffin, portrait layout and the in-place Side Board are unchanged. Built locally for review.</li>
+          <li><strong>19 Dec 2026 — Step 3 Linked Tiles &amp; Flip Tiles (live):</strong> added Linked Tiles (intro L18, atomic 2-tile pickup &amp; undo) and Flip Tiles (intro L24, painted two-arrow sage-teal tile back <code>assets/tile-flip.png</code>, staggered open/closed toggling on every board move + anti-softlock). Levels 1–17 remain 100% identical to Step 2; L18–200 rotate at most 2 toys per board with 200/200 constructive solvability.</li>
+          <li><strong>19 Dec 2026 — Visual &amp; Layout Polish Pass:</strong> replaced the wooden table mat and wood-grain tray with a clean cute pastel storybook board and soft-pastel 7-slot tray (no table theme, no purple), keeping all tactile tiles untouched; added a self-contained in-game Home screen with zero external hub links; collapsed the board header into a single tidy row with a smartened-up <code>← Home</code> pill and Ink &amp; Muffin's exact cog shape inside the gold Settings disc; replaced the ribbon bow with two silvery painted chain links (<code>assets/chain-link.png</code>) per Linked Tiles pair; and moved L7/L12/L18/L24 toy intros to floating board callout tooltips aimed near each new item. Built locally for review.</li>
         </ul>
       </section>
 
@@ -311,8 +312,8 @@
         <ul>
           <li><strong>Step 1 — Core + Muffin (live):</strong> smoothed difficulty v2, renamed Table Tumble, reactive Muffin in the top-right medallion.</li>
           <li><strong>Step 2 — Board toys 1 (live):</strong> Stacked Columns from Level 7 and Face-Down Mystery Tiles from Level 12, with difficulty recalibrated from each introduction.</li>
-          <li><strong>Step 3 — Board toys 2 (built locally, awaiting review):</strong> Ribbon-Tied Pairs from Level 18 and Flip Tiles from Level 24, rotating at most 2 toys per board across Levels 1–200.</li>
-          <li><strong>Post-Step 3 polish (queued):</strong> board background &amp; tray pastel styling pass, extra Muffin face expressions, and tooltip / tutorial pop-up phrasing &amp; placement review.</li>
+          <li><strong>Step 3 — Board toys 2 (live):</strong> Linked Tiles from Level 18 and Flip Tiles from Level 24, rotating at most 2 toys per board across Levels 1–200.</li>
+          <li><strong>Post-Step 3 visual &amp; layout polish (built locally, awaiting review):</strong> cute pastel board &amp; 7-slot tray (no table theme, no purple), self-contained in-game Home screen (zero external hub links), single-row board header with smartened-up <code>← Home</code> pill, Ink &amp; Muffin Settings cog shape inside the gold disc, silvery double chain links (<code>assets/chain-link.png</code>) for Linked Tiles, and floating board tooltips aimed at each newly introduced toy.</li>
           <li><strong>Step 4 — Companion shop:</strong> Ink as a coin unlock, plus light companion perks.</li>
           <li><strong>Muffin reactions (3 full-face portraits, clean face swaps only):</strong>
             <ul>
@@ -321,6 +322,7 @@
               <li><code>muffin_thinking.webp</code> — tight tray (5–6/7 slots, soft amber rim), and tray full / fail.</li>
             </ul>
           </li>
+          <li><strong>Future / Step 4 — Unlockable board backdrops:</strong> planned as shop cosmetics alongside Ink. The first backdrop is <strong>Meadow</strong> (<code>assets/bg-meadow.webp</code>, already painted and saved), a crisp sunlit meadow wired through the CSS variable <code>--board-bg</code> on the board, so later backdrops can be swapped in from the shop. The default starter backdrop is <strong>Storybook Paper</strong> (<code>assets/bg-storybook.webp</code>), a warm sunlit watercolour paper wash with faint corner flourishes. <strong>Standing rule for all board backdrops:</strong> the top-right companion portrait corner must stay clean and calm, so artwork never pokes out from behind Muffin's portrait bubble.</li>
           <li><strong>Parked:</strong> rack concept (shelved), consumables, cosmetics, seasonal tile packs, daily mode.</li>
         </ul>
       </section>

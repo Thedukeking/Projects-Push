@@ -17,7 +17,7 @@
     { id: "daisy",      name: "Daisy" }
   ];
 
-  const SLOT_CENTERS_PCT = [10.95, 23.99, 37.5, 50.95, 64.05, 77.36, 90.81];
+  const SLOT_CENTERS_PCT = [9.5, 23.0, 36.5, 50.0, 63.5, 77.0, 90.5];
   const MAX_TRAY = 7;
   const MAX_SAUCER = 3;
   const MAX_HEARTS = 5;
@@ -1067,6 +1067,10 @@
     $("hudLevel").textContent = "Level " + save.level;
     $("valHearts").textContent = String(save.hearts);
     $("valCoins").textContent = String(save.coins);
+    if ($("homeValHearts")) $("homeValHearts").textContent = String(save.hearts);
+    if ($("homeValCoins")) $("homeValCoins").textContent = String(save.coins);
+    if ($("homeLevelBadge")) $("homeLevelBadge").textContent = "Level " + save.level;
+    if ($("btnPlay")) $("btnPlay").textContent = "Play Level " + save.level;
 
     $("badgeUndo").textContent = save.undo > 0 ? String(save.undo) : COST_UNDO + "c";
     $("badgeSaucer").textContent = save.saucer > 0 ? String(save.saucer) : COST_SAUCER + "c";
@@ -1258,7 +1262,7 @@
       elStage.appendChild(btn);
     });
 
-    // Render painted silk ribbon bows across the seam of active Ribbon-Tied Pairs
+    // Render TWO silvery painted chain links per Linked Tiles pair (top & bottom of seam)
     ordered.forEach((a) => {
       if (!a.ribbonId || a.ribbonSide !== "L") return;
       const b = board.tiles.find((x) => x.uid === a.ribbonPartner && !x.removed);
@@ -1266,22 +1270,28 @@
       const pA = posByUid.get(a.uid);
       const pB = posByUid.get(b.uid);
       if (!pA || !pB) return;
-      const bow = document.createElement("img");
-      bow.className = "ribbon-bow" + (a.covered ? " ribbon-locked" : "");
-      bow.src = "./assets/ribbon-bow.png";
-      bow.alt = "";
-      bow.draggable = false;
-      bow.dataset.ribbonId = String(a.ribbonId);
-      const bowW = Math.round(lay.tileW * 0.66);
-      const bowH = Math.round(bowW * (88 / 96));
+      const linkW = Math.round(lay.tileW * 0.56);
+      const linkH = Math.max(10, Math.round(linkW * (42 / 120)));
       const seamX = pA.left + lay.tileW;
-      const seamY = pA.top + Math.round(lay.tileH * 0.44);
-      bow.style.width = bowW + "px";
-      bow.style.height = bowH + "px";
-      bow.style.left = Math.round(seamX - bowW / 2) + "px";
-      bow.style.top = Math.round(seamY - bowH / 2) + "px";
-      bow.style.zIndex = String(Math.max(pA.z, pB.z) + 2);
-      elStage.appendChild(bow);
+      const zIdx = String(Math.max(pA.z, pB.z) + 2);
+      [
+        { pos: "top", yFrac: 0.16 },
+        { pos: "bottom", yFrac: 0.72 }
+      ].forEach(({ pos, yFrac }) => {
+        const link = document.createElement("img");
+        link.className = "chain-link" + (a.covered ? " chain-locked" : "");
+        link.src = "./assets/chain-link.png";
+        link.alt = "";
+        link.draggable = false;
+        link.dataset.ribbonId = String(a.ribbonId);
+        link.dataset.linkPos = pos;
+        link.style.width = linkW + "px";
+        link.style.height = linkH + "px";
+        link.style.left = Math.round(seamX - linkW / 2) + "px";
+        link.style.top = Math.round(pA.top + lay.tileH * yFrac - linkH / 2) + "px";
+        link.style.zIndex = zIdx;
+        elStage.appendChild(link);
+      });
     });
   }
 
@@ -1348,7 +1358,7 @@
       if (slot) slot.classList.remove("saucer-active");
       return;
     }
-    // In-place swap: the Side Saucer button slot becomes the live 3-tile saucer (same size, no layout shift).
+    // In-place swap: the Side Board button slot becomes the live 3-tile saucer (same size, no layout shift).
     btnS.classList.add("hidden");
     if (slot) slot.classList.add("saucer-active");
     elSaucerSlots.classList.remove("hidden");
@@ -1512,23 +1522,144 @@
     updateMuffin();
   }
 
+  let activeIntroLevel = null;
+
   function hideIntroHint() {
+    activeIntroLevel = null;
     const h = $("introHint");
-    if (h && !h.classList.contains("hidden")) h.classList.add("fading");
-    if (h) setTimeout(() => { h.classList.add("hidden"); h.classList.remove("fading"); }, 350);
+    if (!h || h.classList.contains("hidden")) return;
+    h.classList.add("fading");
+    setTimeout(() => {
+      if (activeIntroLevel === null) {
+        h.classList.add("hidden");
+        h.classList.remove("fading");
+      }
+    }, 280);
+  }
+
+  function pickTooltipTarget(lvl) {
+    if (lvl === 7) {
+      const el = elStage.querySelector(".column-tile.side-L.column-top") || elStage.querySelector(".column-tile.column-top");
+      return el ? { el, aimRightEdge: false, preferAbove: true } : null;
+    }
+    if (lvl === 12) {
+      const list = Array.from(elStage.querySelectorAll(".tile.mystery-down"));
+      if (!list.length) return null;
+      const fRect = elBoardFrame.getBoundingClientRect();
+      // Prefer a Mystery Tile away from top-right Muffin, closest to horizontal center
+      list.sort((a, b) => {
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        const da = Math.abs((ra.left + ra.width / 2) - (fRect.left + fRect.width * 0.45)) + (ra.top - fRect.top < 110 ? 120 : 0);
+        const db = Math.abs((rb.left + rb.width / 2) - (fRect.left + fRect.width * 0.45)) + (rb.top - fRect.top < 110 ? 120 : 0);
+        return da - db;
+      });
+      return { el: list[0], aimRightEdge: false, preferAbove: true };
+    }
+    if (lvl === 18) {
+      const el = elStage.querySelector(".tile.ribbon-tile.uncovered.ribbon-l") || elStage.querySelector(".tile.ribbon-tile.ribbon-l");
+      return el ? { el, aimRightEdge: true, preferAbove: true } : null;
+    }
+    if (lvl === 24) {
+      const list = Array.from(elStage.querySelectorAll(".tile.flip-tile"));
+      if (!list.length) return null;
+      const fRect = elBoardFrame.getBoundingClientRect();
+      list.sort((a, b) => {
+        const aClosed = a.classList.contains("flip-closed") ? 0 : 1;
+        const bClosed = b.classList.contains("flip-closed") ? 0 : 1;
+        if (aClosed !== bClosed) return aClosed - bClosed;
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        const da = Math.abs((ra.left + ra.width / 2) - (fRect.left + fRect.width * 0.45));
+        const db = Math.abs((rb.left + rb.width / 2) - (fRect.left + fRect.width * 0.45));
+        return da - db;
+      });
+      return { el: list[0], aimRightEdge: false, preferAbove: true };
+    }
+    return null;
+  }
+
+  function positionIntroTooltip(lvl) {
+    const h = $("introHint");
+    if (!h || h.classList.contains("hidden")) return;
+    const fRect = elBoardFrame.getBoundingClientRect();
+    if (!fRect.width || !fRect.height) return;
+    const mSpot = $("avatarSpot");
+    const mRect = mSpot ? mSpot.getBoundingClientRect() : null;
+    const muffLeft = mRect ? (mRect.left - fRect.left) : (fRect.width - 80);
+    const muffBottom = mRect ? (mRect.bottom - fRect.top) : 82;
+
+    const tipW = h.offsetWidth || 210;
+    const tipH = h.offsetHeight || 48;
+    const pad = 10;
+    const gap = 10;
+
+    const pick = pickTooltipTarget(lvl);
+    let anchorX = fRect.width / 2;
+    let targetTop = fRect.height * 0.42;
+    let targetBot = targetTop + 64;
+    let preferAbove = true;
+
+    if (pick && pick.el) {
+      const r = pick.el.getBoundingClientRect();
+      anchorX = pick.aimRightEdge ? (r.right - fRect.left) : (r.left - fRect.left + r.width / 2);
+      targetTop = r.top - fRect.top;
+      targetBot = r.bottom - fRect.top;
+      preferAbove = pick.preferAbove;
+    }
+
+    const overlapsMuffin = (lx, ty) => {
+      if (!mRect) return false;
+      const rx = lx + tipW, by = ty + tipH;
+      return rx > muffLeft - 8 && ty < muffBottom + 8;
+    };
+
+    const placeForSide = (above) => {
+      const ty = above ? (targetTop - tipH - gap) : (targetBot + gap);
+      let lx = Math.round(anchorX - tipW / 2);
+      lx = Math.max(pad, Math.min(fRect.width - tipW - pad, lx));
+      if (overlapsMuffin(lx, ty)) {
+        const shifted = Math.max(pad, Math.floor(muffLeft - tipW - 10));
+        if (!overlapsMuffin(shifted, ty)) lx = shifted;
+      }
+      const fitsVert = ty >= 44 && (ty + tipH) <= (fRect.height - pad);
+      const clearMuffin = !overlapsMuffin(lx, ty);
+      return { lx, ty, above, ok: fitsVert && clearMuffin };
+    };
+
+    const first = placeForSide(preferAbove);
+    const second = placeForSide(!preferAbove);
+    let chosen = first.ok ? first : (second.ok ? second : first);
+    if (!chosen.ok) {
+      chosen.ty = Math.max(muffBottom + 10, Math.min(fRect.height - tipH - pad, chosen.ty));
+      if (overlapsMuffin(chosen.lx, chosen.ty)) {
+        chosen.lx = Math.max(pad, Math.floor(muffLeft - tipW - 10));
+      }
+    }
+
+    h.style.left = Math.round(chosen.lx) + "px";
+    h.style.top = Math.round(chosen.ty) + "px";
+    h.classList.toggle("pos-above", chosen.above);
+    h.classList.toggle("pos-below", !chosen.above);
+
+    const arrowX = Math.max(18, Math.min(tipW - 18, Math.round(anchorX - chosen.lx)));
+    h.style.setProperty("--arrow-x", arrowX + "px");
   }
 
   function showIntroHint(lvl) {
     const h = $("introHint");
-    if (!h) return;
+    const txt = $("introHintText");
+    if (!h || !txt) return;
     h.classList.add("hidden");
-    h.classList.remove("fading");
-    if (lvl === 7) h.textContent = "New: Side Stacks! Only the top tile can be taken; the next one slides up.";
-    else if (lvl === 12) h.textContent = "New: Mystery Tiles! Face-down tiles flip over once uncovered.";
-    else if (lvl === 18) h.textContent = "New: Ribbon Pairs! Tap either tied tile to pick up both at once.";
-    else if (lvl === 24) h.textContent = "New: Flip Tiles! They flip open and closed after every move.";
-    else return;
+    h.classList.remove("fading", "pos-above", "pos-below");
+    let msg = "";
+    if (lvl === 7) msg = "Stacked Columns — clear from the top tile down.";
+    else if (lvl === 12) msg = "Mystery Tiles — uncover them to see what's underneath.";
+    else if (lvl === 18) msg = "Linked Tiles — tap either tile to pick up both together.";
+    else if (lvl === 24) msg = "Flip Tiles — they flip open and closed after every move.";
+    else { activeIntroLevel = null; return; }
+    activeIntroLevel = lvl;
+    txt.textContent = msg;
     h.classList.remove("hidden");
+    positionIntroTooltip(lvl);
   }
 
   function onTapBoardTile(tile, btnEl) {
@@ -1547,7 +1678,7 @@
         const cB = tray.filter((x) => x.type === partner.type).length;
         // With only 1 free slot (tray.length === 6), allow pickup only if one of the pair completes a match-3 on entry
         if (tray.length >= MAX_TRAY - 1 && cA < 2 && cB < 2) {
-          showToast("Need 2 free slots for a Ribbon Pair!");
+          showToast("Need 2 free slots for Linked Tiles!");
           return;
         }
         const first = (tray.length >= MAX_TRAY - 1 && cA < 2 && cB === 2) ? partner : tile;
@@ -1717,16 +1848,16 @@
     const btnS = $("btnFailSaucer");
     if (!canPull) {
       btnS.disabled = true;
-      btnS.textContent = "Side Saucer Full";
+      btnS.textContent = "Side Board Full";
     } else if (save.saucer > 0) {
       btnS.disabled = false;
-      btnS.textContent = "Use Side Saucer (" + save.saucer + " left)";
+      btnS.textContent = "Use Side Board (" + save.saucer + " left)";
     } else if (save.coins >= COST_SAUCER) {
       btnS.disabled = false;
-      btnS.textContent = "Buy Side Saucer (" + COST_SAUCER + " coins)";
+      btnS.textContent = "Buy Side Board (" + COST_SAUCER + " coins)";
     } else {
       btnS.disabled = true;
-      btnS.textContent = "Need " + COST_SAUCER + " coins for Saucer";
+      btnS.textContent = "Need " + COST_SAUCER + " coins for Side Board";
     }
 
     const btnR = $("btnFailRetry");
@@ -1794,17 +1925,17 @@
     if (tray.length === 0) return;
     const room = MAX_SAUCER - saucer.length;
     if (room <= 0) {
-      showToast("Side Saucer is full — tap a tile on it first!");
+      showToast("Side Board is full — tap a tile on it first!");
       return;
     }
 
     if (save.saucer <= 0) {
       if (save.coins < COST_SAUCER) {
-        showToast("Need " + COST_SAUCER + " coins for Side Saucer!");
+        showToast("Need " + COST_SAUCER + " coins for Side Board!");
         return;
       }
       save.coins -= COST_SAUCER;
-      showToast("Bought Side Saucer (−" + COST_SAUCER + " coins)");
+      showToast("Bought Side Board (−" + COST_SAUCER + " coins)");
     } else {
       save.saucer -= 1;
     }
@@ -1887,10 +2018,31 @@
 
   $("btnNextLevel").addEventListener("click", () => startLevel(save.level));
 
-  $("btnSettings").addEventListener("click", () => {
+  function openSettings() {
     refreshSettingsUI();
     $("modalSettings").classList.remove("hidden");
-  });
+  }
+
+  function showHome() {
+    $("modalFail").classList.add("hidden");
+    $("modalWin").classList.add("hidden");
+    $("gameView").classList.add("hidden");
+    $("homeView").classList.remove("hidden");
+    updateHud();
+  }
+
+  function showGame(lvl) {
+    $("homeView").classList.add("hidden");
+    $("gameView").classList.remove("hidden");
+    startLevel(typeof lvl === "number" ? lvl : save.level);
+  }
+
+  $("btnPlay").addEventListener("click", () => showGame(save.level));
+  $("btnHome").addEventListener("click", () => showHome());
+  $("btnHomeSettings").addEventListener("click", openSettings);
+  $("btnSettings").addEventListener("click", openSettings);
+  $("introHint").addEventListener("click", () => hideIntroHint());
+
   $("btnCloseSettings").addEventListener("click", () => $("modalSettings").classList.add("hidden"));
   $("modalSettings").addEventListener("click", (e) => {
     if (e.target === $("modalSettings")) $("modalSettings").classList.add("hidden");
@@ -1914,7 +2066,7 @@
     save.level = val;
     persistSave();
     $("modalSettings").classList.add("hidden");
-    startLevel(save.level);
+    showGame(save.level);
   });
   $("btnResetProgress").addEventListener("click", () => {
     if (!resetArmed) {
@@ -1925,17 +2077,26 @@
     save = defaultSave();
     persistSave();
     $("modalSettings").classList.add("hidden");
-    startLevel(save.level);
+    if ($("gameView").classList.contains("hidden")) {
+      updateHud();
+    } else {
+      startLevel(save.level);
+    }
     showToast("Progress reset");
   });
 
   window.addEventListener("resize", () => {
-    if (board) renderBoard();
+    if (board && !$("gameView").classList.contains("hidden")) {
+      renderBoard();
+      if (activeIntroLevel !== null) positionIntroTooltip(activeIntroLevel);
+    }
   });
 
   window.TTT = {
     get state() { return { save, board, tray, saucer, history, phase, busy }; },
     startLevel,
+    showHome,
+    showGame,
     doUndo,
     doSideSaucer,
     get muffin() { const spot = $("avatarSpot"); return spot ? { pose: spot.dataset.pose, mood: spot.dataset.mood, reacting: muffinReacting } : null; }
@@ -1945,7 +2106,8 @@
   const qLvl = parseInt(params.get("level"), 10);
   if (qLvl >= 1 && qLvl <= 999) {
     save.level = qLvl;
+    showGame(save.level);
+  } else {
+    showHome();
   }
-
-  startLevel(save.level);
 })(typeof window !== "undefined" ? window : globalThis);

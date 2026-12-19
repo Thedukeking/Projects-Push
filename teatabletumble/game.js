@@ -48,27 +48,75 @@
 
   // Coverage rule in half-grid coordinates: each tile is 2x2 units.
   // Tile b on a higher layer blocks tile a if |b.gx - a.gx| < 2 and |b.gy - a.gy| < 2.
-  function computeCovered(tiles) {
+  function computeCovered(tiles, flipMoveCount) {
     for (let i = 0; i < tiles.length; i++) {
       const a = tiles[i];
-      if (a.removed) { a.covered = false; if (a.mystery) a.faceDown = false; continue; }
+      if (a.removed) {
+        a.covered = false;
+        a.physCovered = false;
+        if (a.mystery) a.faceDown = false;
+        if (a.flip) a.flipClosed = false;
+        continue;
+      }
       if (a.side) {
         // Side Stack: strict top-down order; covered while any tile above it in the same stack remains.
-        a.covered = tiles.some((b) => !b.removed && b.side === a.side && b.stackPos > a.stackPos);
+        const blk = tiles.some((b) => !b.removed && b.side === a.side && b.stackPos > a.stackPos);
+        a.physCovered = blk;
+        a.covered = blk;
         continue;
       }
       let blocked = false;
       for (let j = 0; j < tiles.length; j++) {
         const b = tiles[j];
-        if (!b.removed && b.layer > a.layer && Math.abs(b.gx - a.gx) < 2 && Math.abs(b.gy - a.gy) < 2) {
+        if (!b.removed && !b.side && b.layer > a.layer && Math.abs(b.gx - a.gx) < 2 && Math.abs(b.gy - a.gy) < 2) {
           blocked = true;
           break;
         }
       }
+      a.physCovered = blocked;
       a.covered = blocked;
       // Face-Down Mystery Tile: stays face-down while covered, flips face-up the moment it becomes free.
       if (a.mystery) a.faceDown = blocked;
     }
+    // Step 3: Ribbon-Tied Pairs stay locked/dimmed together if either partner is physically covered.
+    for (let i = 0; i < tiles.length; i++) {
+      const a = tiles[i];
+      if (a.removed || !a.ribbonId || a.ribbonSide !== "L") continue;
+      const p = tiles.find((x) => x.uid === a.ribbonPartner);
+      if (p && !p.removed) {
+        const locked = Boolean(a.physCovered || p.physCovered);
+        a.covered = locked;
+        p.covered = locked;
+      }
+    }
+    // Step 3: Flip Tiles alternate open/closed on every valid board move.
+    if (typeof flipMoveCount === "number") {
+      for (let i = 0; i < tiles.length; i++) {
+        const a = tiles[i];
+        if (!a.removed && a.flip) {
+          a.flipClosed = ((flipMoveCount + (a.flipPhase || 0)) % 2) === 1;
+        }
+      }
+    }
+  }
+
+  function applyFlipAntiSoftlock(tiles, flipMoveCount) {
+    let rem = 0, tappable = 0;
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      if (t.removed) continue;
+      rem++;
+      if (!t.covered && !(t.flip && t.flipClosed)) tappable++;
+    }
+    if (rem > 0 && tappable === 0) {
+      const nextCount = flipMoveCount + 1;
+      for (let i = 0; i < tiles.length; i++) {
+        const t = tiles[i];
+        if (!t.removed && t.flip) t.flipClosed = ((nextCount + (t.flipPhase || 0)) % 2) === 1;
+      }
+      return nextCount;
+    }
+    return flipMoveCount;
   }
 
   const SHAPES = ["pyramid", "twinstacks", "diamond", "frame", "cross", "tiers"];
@@ -399,6 +447,201 @@
     return { sim, witnessPeak: peak, witness: peel.map((s) => s.idx) };
   }
 
+  // ---------- Constructive difficulty-v2/Step 3 assignment (Ribbon-Tied Pairs + Flip Tiles) ----------
+  function assignV3(slots, spec, rng, toyCfg) {
+    const sim = slots.map((s, i) => ({
+      idx: i, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, type: null,
+      side: s.side || null, stackPos: s.side ? s.stackPos : 0,
+      ribbonId: null, ribbonPartner: null, ribbonSide: null,
+      flip: false, flipPhase: 0
+    }));
+    const n = sim.length;
+    const physCov = (s) => s.side
+      ? sim.some((b) => !b.removed && b.side === s.side && b.stackPos > s.stackPos)
+      : sim.some((b) => !b.side && !b.removed && b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2);
+
+    // 1. Place Ribbon-Tied Pairs on horizontally adjacent same-layer main-pile slots
+    if (toyCfg && toyCfg.ribbon) {
+      const pairCands = [];
+      for (let i = 0; i < n; i++) {
+        const a = sim[i];
+        if (a.side) continue;
+        for (let j = 0; j < n; j++) {
+          const b = sim[j];
+          if (b.side || b.layer !== a.layer || b.gy !== a.gy || b.gx !== a.gx + 2) continue;
+          pairCands.push([i, j]);
+        }
+      }
+      shuffle(pairCands, rng);
+      const wantPairs = toyCfg.ribbonPairs || 3;
+      const used = new Set();
+      let pid = 1;
+      // Prefer at least 1 pair initially uncovered so ribbons are immediately visible & playable
+      const sortedCands = pairCands.slice().sort((p1, p2) => {
+        const u1 = (!physCov(sim[p1[0]]) && !physCov(sim[p1[1]])) ? 0 : 1;
+        const u2 = (!physCov(sim[p2[0]]) && !physCov(sim[p2[1]])) ? 0 : 1;
+        return u1 - u2;
+      });
+      for (const [i, j] of sortedCands) {
+        if (pid > wantPairs) break;
+        if (used.has(i) || used.has(j)) continue;
+        used.add(i); used.add(j);
+        sim[i].ribbonId = pid; sim[i].ribbonPartner = j; sim[i].ribbonSide = "L";
+        sim[j].ribbonId = pid; sim[j].ribbonPartner = i; sim[j].ribbonSide = "R";
+        pid++;
+      }
+    }
+
+    // 2. Place Flip Tiles on non-side, non-ribbon main-pile slots (staggered phases 0 & 1)
+    if (toyCfg && toyCfg.flip) {
+      const elig = sim.filter((s) => !s.side && !s.ribbonId);
+      const topElig = elig.filter((s) => !physCov(s));
+      const covElig = elig.filter((s) => physCov(s));
+      shuffle(topElig, rng);
+      shuffle(covElig, rng);
+      // Leave enough covered non-flip slots if mystery is also active
+      const maxCovFlip = toyCfg.mystery ? Math.max(2, Math.floor(covElig.length * 0.45)) : covElig.length;
+      const poolFlip = [];
+      // Put at least 2-4 initially uncovered tiles as flip tiles so open & closed are both visible on move 0
+      const topWant = Math.min(topElig.length, Math.max(2, Math.min(4, Math.floor((toyCfg.flipCount || 8) / 2))));
+      for (let i = 0; i < topWant; i++) poolFlip.push(topElig[i]);
+      const remWant = Math.max(0, (toyCfg.flipCount || 8) - poolFlip.length);
+      for (let i = 0; i < Math.min(remWant, maxCovFlip); i++) poolFlip.push(covElig[i]);
+      // If still short, take more from topElig
+      for (let i = topWant; i < topElig.length && poolFlip.length < (toyCfg.flipCount || 8); i++) poolFlip.push(topElig[i]);
+      poolFlip.forEach((s, idx) => {
+        s.flip = true;
+        s.flipPhase = idx % 2; // staggered: half open on even moves, half open on odd moves
+      });
+    }
+
+    // Types for this level
+    const pool = ALL_TYPES.map((t) => t.id);
+    shuffle(pool, rng);
+    const active = pool.slice(0, spec.types);
+    const tripleTypes = [];
+    for (let i = 0; i < n / 3; i++) tripleTypes.push(active[i % active.length]);
+    shuffle(tripleTypes, rng);
+
+    // 3. Random legal reverse peel respecting Stacked Columns, Ribbon-Tied Pairs, and Flip Tile parity + anti-softlock
+    const moves = [];
+    let flipMoveCount = 0;
+    let peeled = 0;
+    while (peeled < n) {
+      const getLegal = (mc) => {
+        const list = [];
+        for (let i = 0; i < n; i++) {
+          const s = sim[i];
+          if (s.removed) continue;
+          if (s.ribbonId) {
+            if (s.ribbonSide !== "L") continue;
+            const p = sim[s.ribbonPartner];
+            if (!p || p.removed) continue;
+            if (!physCov(s) && !physCov(p)) list.push([s, p]);
+          } else {
+            if (physCov(s)) continue;
+            if (s.flip && ((mc + s.flipPhase) % 2 === 1)) continue;
+            list.push([s]);
+          }
+        }
+        return list;
+      };
+      let legal = getLegal(flipMoveCount);
+      if (!legal.length) {
+        // Anti-softlock safeguard: every uncovered tile is a closed Flip Tile -> flip them open
+        flipMoveCount += 1;
+        legal = getLegal(flipMoveCount);
+        if (!legal.length) return null;
+      }
+      const mv = legal[Math.floor(rng() * legal.length)];
+      for (const s of mv) { s.removed = true; peeled++; }
+      moves.push(mv);
+      flipMoveCount += 1;
+    }
+
+    sim.forEach((s) => { s.removed = false; });
+
+    // 4. Assign types along the guaranteed-legal move sequence
+    const placed = {};
+    const open = [];
+    const unstarted = tripleTypes.slice();
+    let tray = [];
+    let peak = 0;
+    const prog = (t) => (placed[t] || 0) % 3;
+    const rnd = (arr) => arr[Math.floor(rng() * arr.length)];
+    const target = spec.target;
+    const spread = spec.spread;
+
+    function pickType(mustReduce) {
+      const singles = open.filter((t) => prog(t) === 1);
+      const pairs = open.filter((t) => prog(t) === 2);
+      const tl = tray.length;
+      let choice = null;
+      const maxOpen = Math.max(2, target);
+      const peakCap = spec.maxPeak || 6;
+      if (tl >= peakCap - 1) {
+        if (pairs.length) choice = rnd(pairs);
+        else return null;
+      } else if (mustReduce && tl >= peakCap - 2 && pairs.length) {
+        choice = rnd(pairs);
+      } else if (pairs.length && spec.role === "breather" && rng() < 0.85) {
+        choice = rnd(pairs);
+      } else if (pairs.length && tl >= 3 && rng() < (1 - spread) * 0.6) {
+        choice = rnd(pairs);
+      }
+      if (!choice) {
+        const canStart = unstarted.some((t) => !open.includes(t));
+        const mustPair = tl >= peakCap - 2 && !pairs.length;
+        const startNew = canStart && !mustPair && (open.length < 2 || (open.length < (spec.role === "breather" ? 2 : maxOpen) && (tl < peakCap - 1) && rng() < 0.45 + 0.5 * spread));
+        if (startNew) { const ui = unstarted.findIndex((t) => !open.includes(t)); choice = unstarted.splice(ui, 1)[0]; open.push(choice); }
+        else if (singles.length && (mustPair || rng() < spread)) choice = rnd(singles);
+        else if (pairs.length) choice = rnd(pairs);
+        else if (singles.length) choice = rnd(singles);
+        else if (canStart) { const ui = unstarted.findIndex((t) => !open.includes(t)); choice = unstarted.splice(ui, 1)[0]; open.push(choice); }
+      }
+      if (!choice) return null;
+      const before = tray.filter((x) => x === choice).length;
+      if (tl + 1 >= MAX_TRAY && before !== 2) return null;
+      if (tl + 1 > peakCap) return null;
+      return choice;
+    }
+
+    function commitTile(s, choice) {
+      s.type = choice;
+      s.removed = true;
+      placed[choice] = (placed[choice] || 0) + 1;
+      if (placed[choice] % 3 === 0) { const ix = open.indexOf(choice); if (ix >= 0) open.splice(ix, 1); }
+      tray.push(choice);
+      peak = Math.max(peak, tray.length);
+      const cc = {};
+      tray.forEach((x) => { cc[x] = (cc[x] || 0) + 1; });
+      for (const k in cc) if (cc[k] >= 3) tray = tray.filter((x) => x !== k);
+      return tray.length < MAX_TRAY;
+    }
+
+    for (let mIdx = 0; mIdx < moves.length; mIdx++) {
+      const mv = moves[mIdx];
+      const nextIsRibbon = mIdx + 1 < moves.length && moves[mIdx + 1].length === 2;
+      if (mv.length === 1) {
+        const choice = pickType(nextIsRibbon);
+        if (!choice) return null;
+        if (!commitTile(mv[0], choice)) return null;
+      } else {
+        // Atomic 2-tile Ribbon Pair move: both tiles enter tray in sequence
+        const c1 = pickType(true);
+        if (!c1) return null;
+        if (!commitTile(mv[0], c1)) return null;
+        const c2 = pickType(nextIsRibbon);
+        if (!c2) return null;
+        if (!commitTile(mv[1], c2)) return null;
+      }
+    }
+
+    if (sim.some((s) => !s.type) || tray.length) return null;
+    const witness = moves.map((mv) => mv.length === 2 ? [mv[0].idx, mv[1].idx] : mv[0].idx);
+    return { sim, witnessPeak: peak, witness };
+  }
+
   function diversifyScore(sim) {
     // Share of distinct types among tiles uncovered at the start (higher = more mixed opening).
     const free = sim.filter((s) => !sim.some((b) => b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2));
@@ -435,31 +678,80 @@
     return tray.length === 0;
   }
 
-  // ---------- Step 2 board toys ----------
+  // ---------- Step 2 + Step 3 board toys (max 2 toys per board) ----------
   // Toy combination recipe table. Each entry says which toys a level uses.
-  // Step 3 (Ribbon-Tied Pairs, Flip Tiles) can add fields here and new rows to the rotation.
   const TOY_COMBOS = {
-    classic:        { id: "classic",        stacks: 0, mystery: false },
-    stack1:         { id: "stack1",         stacks: 1, mystery: false },
-    stack2:         { id: "stack2",         stacks: 2, mystery: false },
-    mystery:        { id: "mystery",        stacks: 0, mystery: true },
-    stack1_mystery: { id: "stack1_mystery", stacks: 1, mystery: true },
-    stack2_mystery: { id: "stack2_mystery", stacks: 2, mystery: true }
+    classic:        { id: "classic",        stacks: 0, mystery: false, ribbon: false, flip: false },
+    stack1:         { id: "stack1",         stacks: 1, mystery: false, ribbon: false, flip: false },
+    stack2:         { id: "stack2",         stacks: 2, mystery: false, ribbon: false, flip: false },
+    mystery:        { id: "mystery",        stacks: 0, mystery: true,  ribbon: false, flip: false },
+    ribbon:         { id: "ribbon",         stacks: 0, mystery: false, ribbon: true,  flip: false },
+    flip:           { id: "flip",           stacks: 0, mystery: false, ribbon: false, flip: true  },
+    stack1_mystery: { id: "stack1_mystery", stacks: 1, mystery: true,  ribbon: false, flip: false },
+    stack2_mystery: { id: "stack2_mystery", stacks: 2, mystery: true,  ribbon: false, flip: false },
+    stack1_ribbon:  { id: "stack1_ribbon",  stacks: 1, mystery: false, ribbon: true,  flip: false },
+    stack2_ribbon:  { id: "stack2_ribbon",  stacks: 2, mystery: false, ribbon: true,  flip: false },
+    stack1_flip:    { id: "stack1_flip",    stacks: 1, mystery: false, ribbon: false, flip: true  },
+    stack2_flip:    { id: "stack2_flip",    stacks: 2, mystery: false, ribbon: false, flip: true  },
+    mystery_ribbon: { id: "mystery_ribbon", stacks: 0, mystery: true,  ribbon: true,  flip: false },
+    mystery_flip:   { id: "mystery_flip",   stacks: 0, mystery: true,  ribbon: false, flip: true  },
+    ribbon_flip:    { id: "ribbon_flip",    stacks: 0, mystery: false, ribbon: true,  flip: true  }
   };
-  // Deterministic rotation for normal levels from Level 13 (indexed by level).
+  // Step 2 rotations (kept untouched for Levels 13-17 parity).
   const NORMAL_ROTATION = ["stack1", "mystery", "stack1_mystery", "classic", "stack2", "stack1_mystery", "mystery", "stack2_mystery"];
-  // Breathers rotate through gentler combos so they feel fresh.
   const BREATHER_ROTATION = ["classic", "mystery", "stack1", "classic", "stack1_mystery", "mystery"];
+
+  // Step 3 rotations (Levels 25-200): classic, single-toy, and 2-toy combos across all 4 toys (never >2 toys).
+  const NORMAL_ROTATION_S3 = [
+    "stack1_flip", "mystery_ribbon", "stack1_flip", "ribbon_flip",
+    "mystery_ribbon", "stack2_flip", "classic", "stack2_ribbon",
+    "mystery_flip", "ribbon", "stack1_ribbon", "flip",
+    "stack1_mystery", "ribbon_flip", "mystery", "stack2_mystery"
+  ];
+  const CHALLENGE_ROTATION_S3 = [
+    "stack2_flip", "mystery_flip", "ribbon_flip", "stack2_ribbon",
+    "stack2_mystery", "stack1_flip", "mystery_ribbon", "stack1_ribbon"
+  ];
+  const BREATHER_ROTATION_S3 = [
+    "classic", "ribbon", "flip", "mystery", "stack1", "classic", "ribbon", "flip"
+  ];
 
   function toyCombo(level) {
     if (level <= 6) return TOY_COMBOS.classic;
     if (level === 7 || level === 8) return TOY_COMBOS.stack1;      // Side Stack intro (Level 7) + practice
     if (level >= 9 && level <= 11) return TOY_COMBOS.stack2;       // 2 Side Stacks intro (Level 9)
     if (level === 12) return TOY_COMBOS.mystery;                   // Mystery Tile intro, no stacks
+    if (level <= 17) {
+      const role = levelRole(level);
+      if (role === "challenge") return TOY_COMBOS.stack2_mystery;
+      if (role === "breather") return TOY_COMBOS[BREATHER_ROTATION[Math.floor(level / 5) % BREATHER_ROTATION.length]];
+      return TOY_COMBOS[NORMAL_ROTATION[(level - 13) % NORMAL_ROTATION.length]];
+    }
+    if (level === 18) return TOY_COMBOS.ribbon;                    // Step 3: Ribbon-Tied Pairs intro
+    if (level <= 23) {
+      const seq19_23 = ["stack1_ribbon", "mystery_ribbon", "classic", "ribbon", "stack2_ribbon"];
+      return TOY_COMBOS[seq19_23[level - 19]];
+    }
+    if (level === 24) return TOY_COMBOS.flip;                      // Step 3: Flip Tiles intro
     const role = levelRole(level);
-    if (role === "challenge") return (level % 10 === 0 && level >= 40) ? TOY_COMBOS.stack1_mystery : TOY_COMBOS.stack2_mystery;
-    if (role === "breather") return TOY_COMBOS[BREATHER_ROTATION[Math.floor(level / 5) % BREATHER_ROTATION.length]];
-    return TOY_COMBOS[NORMAL_ROTATION[(level - 13) % NORMAL_ROTATION.length]];
+    if (role === "challenge") return TOY_COMBOS[CHALLENGE_ROTATION_S3[Math.floor((level - 25) / 5) % CHALLENGE_ROTATION_S3.length]];
+    if (role === "breather") return TOY_COMBOS[BREATHER_ROTATION_S3[Math.floor((level - 26) / 5) % BREATHER_ROTATION_S3.length]];
+    return TOY_COMBOS[NORMAL_ROTATION_S3[(level - 25) % NORMAL_ROTATION_S3.length]];
+  }
+
+  function ribbonPairTarget(level) {
+    if (level === 18) return 3;
+    const role = levelRole(level);
+    if (role === "breather") return 3;
+    if (role === "challenge") return level >= 40 ? 6 : 5;
+    return level >= 35 ? 5 : 4;
+  }
+
+  function flipTileTarget(level, mainCount) {
+    if (level === 24) return 8;
+    const role = levelRole(level);
+    let frac = role === "challenge" ? 0.24 : (role === "breather" ? 0.16 : 0.20);
+    return Math.max(6, Math.min(16, Math.round(mainCount * frac)));
   }
 
   function stackSize(level) {
@@ -505,8 +797,8 @@
   function markMystery(tiles, level) {
     tiles.forEach((t) => { t.mystery = false; t.faceDown = false; });
     if (level < 12) return 0;
-    // Only covered tiles in the main pile (never free top-layer tiles, never Side Stack tiles).
-    const pool = tiles.filter((t) => !t.side && t.covered);
+    // Only covered tiles in the main pile (never free top-layer tiles, never Side Stack, Ribbon, or Flip tiles).
+    const pool = tiles.filter((t) => !t.side && !t.ribbonId && !t.flip && t.covered);
     const want = mysteryTarget(level, pool.length);
     const rng = mulberry32(((level * 2246822519) ^ 0x5bd1e995) >>> 0);
     shuffle(pool, rng);
@@ -520,16 +812,28 @@
     const combo = toyCombo(level);
     const sideTotal = stacks.reduce((a, s) => a + s.size, 0);
     const mainCount = spec.count - sideTotal;
+    const isStep3Toy = Boolean(combo.ribbon || combo.flip);
+    const effSpec = (level === 18 || level === 24)
+      ? Object.assign({}, spec, { target: 4, maxPeak: 4, spread: 0.35 })
+      : spec;
+    const toyCfg = isStep3Toy ? {
+      ribbon: combo.ribbon,
+      flip: combo.flip,
+      mystery: combo.mystery,
+      ribbonPairs: combo.ribbon ? ribbonPairTarget(level) : 0,
+      flipCount: combo.flip ? flipTileTarget(level, mainCount) : 0
+    } : null;
+    const maxSalts = isStep3Toy ? 24 : 10;
     const cands = [];
-    for (let salt = 0; salt < 10; salt++) {
+    for (let salt = 0; salt < maxSalts; salt++) {
       const rng = mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0);
-      let slots = buildShapeSlots(spec.shape, mainCount, spec.layers, rng);
+      let slots = buildShapeSlots(effSpec.shape, mainCount, effSpec.layers, rng);
       if (stacks.length) {
         // Step 2 v3: stacked columns sit inside the pile at its bottom-left / bottom-right grid corners and fan upward.
         // Keep main-pile slots that would touch a column out, and refill from the shape's other slots.
         const hits = (sl) => stacks.some((st) => columnHitsSlot(st, sl));
         if (slots.some(hits)) {
-          const all = buildShapeSlots(spec.shape, 200, spec.layers, mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0));
+          const all = buildShapeSlots(effSpec.shape, 200, effSpec.layers, mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0));
           const kept = slots.filter((sl) => !hits(sl));
           for (const sl of all) {
             if (kept.length >= mainCount) break;
@@ -543,14 +847,15 @@
       stacks.forEach((st) => {
         for (let p = 0; p < st.size; p++) slots.push({ gx: st.side === "L" ? 0 : 8, gy: 8, layer: p, side: st.side, stackPos: p });
       });
-      const a = assignV2(slots, spec, rng);
-    if (!a) continue;
+      const a = isStep3Toy ? assignV3(slots, effSpec, rng, toyCfg) : assignV2(slots, effSpec, rng);
+      if (!a) continue;
       const tiles = a.sim.map((s, i) => {
         const t = { uid: i, gx: s.gx, gy: s.gy, layer: s.layer, type: s.type, removed: false, covered: false };
         if (s.side) { t.side = s.side; t.stackPos = s.stackPos; }
+        if (s.ribbonId) { t.ribbonId = s.ribbonId; t.ribbonPartner = s.ribbonPartner; t.ribbonSide = s.ribbonSide; }
+        if (s.flip) { t.flip = true; t.flipPhase = s.flipPhase; t.flipClosed = s.flipPhase === 1; }
         return t;
       });
-      // Construction witness proves solvability; beam solver double-checks and estimates careful tray pressure.
       // Construction witness proves solvability; witness peak = tray pressure of that solution.
       cands.push({ tiles, witness: a.witness, witnessPeak: a.witnessPeak, diversity: diversifyScore(a.sim), salt });
     }
@@ -583,6 +888,12 @@
         // Step 2 v2: Level 12 introduces Mystery Tiles on a mystery-only board; pick a mid-mixed opening so the intro stays gentle (careful peak ~4).
         cands.sort((x, y) => (Math.abs(x.diversity - 0.67) - Math.abs(y.diversity - 0.67)) || (cost(x) - cost(y)) || (y.salt - x.salt));
         chosen = cands[0];
+      } else if (level === 18 || level === 24) {
+        // Step 3 gentle intros: prefer careful peak <= 4 and a balanced opening.
+        const gentle = cands.filter((c) => c.witnessPeak <= 4);
+        const pool = gentle.length ? gentle : cands;
+        pool.sort((x, y) => (x.witnessPeak - y.witnessPeak) || (Math.abs(x.diversity - 0.65) - Math.abs(y.diversity - 0.65)) || (x.salt - y.salt));
+        chosen = pool[0];
       } else if (level === 5) {
         const hard = cands.filter((c) => !greedyWins(c.tiles));
         const pool = hard.length ? hard : cands;
@@ -595,9 +906,13 @@
       }
     }
     if (chosen) {
-      computeCovered(chosen.tiles);
+      let flipMoveCount = 0;
+      computeCovered(chosen.tiles, flipMoveCount);
+      if (combo.flip) flipMoveCount = applyFlipAntiSoftlock(chosen.tiles, flipMoveCount);
       markMystery(chosen.tiles, level);
-      return { level, shape: spec.shape, combo: combo.id, sideStacks: stacks, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: chosen.tiles, witnessPeak: chosen.witnessPeak, witness: chosen.witness };
+      const out = { level, shape: spec.shape, combo: combo.id, sideStacks: stacks, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: chosen.tiles, witnessPeak: chosen.witnessPeak, witness: chosen.witness };
+      if (combo.flip) out.flipMoveCount = flipMoveCount;
+      return out;
     }
     // Fallback: v1-style simple peel (always solvable)
     const rng = mulberry32((level * 982451653) >>> 0);
@@ -620,7 +935,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { toyCombo, TOY_COMBOS, ALL_TYPES, SHAPES, generateLevel, computeCovered, levelSpec, levelRole, beamSolve };
+    module.exports = { toyCombo, TOY_COMBOS, ALL_TYPES, SHAPES, generateLevel, computeCovered, applyFlipAntiSoftlock, levelSpec, levelRole, beamSolve };
   }
 
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -829,13 +1144,20 @@
   }
 
   let shownFaceDown = new Set();
+  let prevFlipStates = new Map();
 
   function renderBoard() {
-    computeCovered(board.tiles);
+    const fmc = typeof board.flipMoveCount === "number" ? board.flipMoveCount : 0;
+    computeCovered(board.tiles, fmc);
+    if (board.tiles.some((t) => t.flip)) {
+      board.flipMoveCount = applyFlipAntiSoftlock(board.tiles, fmc);
+    }
     // Bottom-corner Side Stacks get extra board height (into the gap above the tray) so the main pile keeps full tile size.
     elBoardFrame.classList.toggle("has-side-stacks", board.tiles.some((t) => t.side));
     const wasDown = shownFaceDown;
     shownFaceDown = new Set();
+    const oldFlip = prevFlipStates;
+    prevFlipStates = new Map();
     const lay = computeBoardLayout();
     elStage.innerHTML = "";
 
@@ -847,22 +1169,33 @@
       return a.gx - b.gx;
     });
 
+    const posByUid = new Map();
+
     ordered.forEach((t) => {
+      const isFlipClosed = Boolean(t.flip && t.flipClosed);
+      const isBlocked = Boolean(t.covered || isFlipClosed);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "tile " + (t.covered ? "covered" : "uncovered") + " layer-" + t.layer;
+      btn.className = "tile " + (isBlocked ? "covered" : "uncovered") + " layer-" + t.layer;
       btn.dataset.uid = String(t.uid);
       btn.dataset.type = t.type;
-      btn.disabled = t.covered;
-      btn.setAttribute("aria-label", t.type + (t.covered ? " (covered)" : ""));
+      if (t.ribbonId) {
+        btn.dataset.ribbonId = String(t.ribbonId);
+        btn.dataset.ribbonSide = t.ribbonSide;
+        btn.classList.add("ribbon-tile", "ribbon-" + t.ribbonSide.toLowerCase());
+      }
+      btn.disabled = isBlocked;
+      btn.setAttribute("aria-label", t.type + (isFlipClosed ? " (flip tile closed)" : t.covered ? " (covered)" : ""));
 
       const left = Math.round(lay.originX + t.gx * lay.halfStepX);
       const top = Math.round(lay.originY + t.gy * lay.halfStepY - t.layer * lay.layerLift);
+      const z = t.layer * 100 + t.gy * 5 + t.gx;
       btn.style.left = left + "px";
       btn.style.top = top + "px";
       btn.style.width = lay.tileW + "px";
       btn.style.height = lay.tileH + "px";
-      btn.style.zIndex = String(t.layer * 100 + t.gy * 5 + t.gx);
+      btn.style.zIndex = String(z);
+      posByUid.set(t.uid, { left, top, z, btn });
 
       if (t.mystery && t.faceDown) {
         shownFaceDown.add(t.uid);
@@ -874,6 +1207,17 @@
         btn.appendChild(back);
         btn.setAttribute("aria-label", "Mystery tile (face-down)");
         btn.dataset.mystery = "down";
+      } else if (isFlipClosed) {
+        prevFlipStates.set(t.uid, true);
+        btn.classList.add("flip-tile", "flip-closed");
+        btn.dataset.flip = "closed";
+        const back = document.createElement("img");
+        back.className = "t-base";
+        back.src = "./assets/tile-flip.png";
+        back.alt = "";
+        btn.appendChild(back);
+        btn.setAttribute("aria-label", "Flip tile (closed)");
+        if (oldFlip.has(t.uid) && oldFlip.get(t.uid) === false) btn.classList.add("flip-anim");
       } else {
         const base = document.createElement("img");
         base.className = "t-base";
@@ -891,12 +1235,59 @@
           btn.dataset.mystery = "up";
           if (wasDown.has(t.uid)) btn.classList.add("mystery-flip");
         }
+        if (t.flip) {
+          prevFlipStates.set(t.uid, false);
+          btn.classList.add("flip-tile", "flip-open");
+          btn.dataset.flip = "open";
+          const mark = document.createElement("span");
+          mark.className = "flip-corner-mark";
+          mark.setAttribute("aria-hidden", "true");
+          mark.textContent = "↻";
+          btn.appendChild(mark);
+          if (oldFlip.has(t.uid) && oldFlip.get(t.uid) === true) btn.classList.add("flip-anim");
+        }
       }
 
-      if (!t.covered) {
+      if (!isBlocked) {
         btn.addEventListener("click", () => onTapBoardTile(t, btn));
+        if (t.ribbonId) {
+          btn.addEventListener("mouseenter", () => setRibbonHover(t.ribbonId, true));
+          btn.addEventListener("mouseleave", () => setRibbonHover(t.ribbonId, false));
+        }
       }
       elStage.appendChild(btn);
+    });
+
+    // Render painted silk ribbon bows across the seam of active Ribbon-Tied Pairs
+    ordered.forEach((a) => {
+      if (!a.ribbonId || a.ribbonSide !== "L") return;
+      const b = board.tiles.find((x) => x.uid === a.ribbonPartner && !x.removed);
+      if (!b) return;
+      const pA = posByUid.get(a.uid);
+      const pB = posByUid.get(b.uid);
+      if (!pA || !pB) return;
+      const bow = document.createElement("img");
+      bow.className = "ribbon-bow" + (a.covered ? " ribbon-locked" : "");
+      bow.src = "./assets/ribbon-bow.png";
+      bow.alt = "";
+      bow.draggable = false;
+      bow.dataset.ribbonId = String(a.ribbonId);
+      const bowW = Math.round(lay.tileW * 0.66);
+      const bowH = Math.round(bowW * (88 / 96));
+      const seamX = pA.left + lay.tileW;
+      const seamY = pA.top + Math.round(lay.tileH * 0.44);
+      bow.style.width = bowW + "px";
+      bow.style.height = bowH + "px";
+      bow.style.left = Math.round(seamX - bowW / 2) + "px";
+      bow.style.top = Math.round(seamY - bowH / 2) + "px";
+      bow.style.zIndex = String(Math.max(pA.z, pB.z) + 2);
+      elStage.appendChild(bow);
+    });
+  }
+
+  function setRibbonHover(ribbonId, on) {
+    elStage.querySelectorAll('[data-ribbon-id="' + ribbonId + '"]').forEach((el) => {
+      el.classList.toggle("ribbon-hover", on);
     });
   }
 
@@ -1098,8 +1489,15 @@
           }
           return true;
         });
-        history = history.filter((h) => !clearedUids.has(h.uid));
+        history = history.filter((h) => h.uids ? !h.uids.some((u) => clearedUids.has(u)) : !clearedUids.has(h.uid));
         renderTray();
+        // If a Ribbon Pair cleared one triple and also formed a second triple, resolve that too.
+        const counts2 = {};
+        tray.forEach((t) => { counts2[t.type] = (counts2[t.type] || 0) + 1; });
+        if (Object.keys(counts2).some((k) => counts2[k] >= 3)) {
+          resolveAfterInsert();
+          return;
+        }
         busy = false;
         checkEndState();
         updateHud();
@@ -1127,22 +1525,72 @@
     h.classList.remove("fading");
     if (lvl === 7) h.textContent = "New: Side Stacks! Only the top tile can be taken; the next one slides up.";
     else if (lvl === 12) h.textContent = "New: Mystery Tiles! Face-down tiles flip over once uncovered.";
+    else if (lvl === 18) h.textContent = "New: Ribbon Pairs! Tap either tied tile to pick up both at once.";
+    else if (lvl === 24) h.textContent = "New: Flip Tiles! They flip open and closed after every move.";
     else return;
     h.classList.remove("hidden");
   }
 
   function onTapBoardTile(tile, btnEl) {
     hideIntroHint();
-    if (busy || phase !== "playing" || tile.covered || tile.removed) return;
+    if (busy || phase !== "playing" || tile.covered || tile.removed || (tile.flip && tile.flipClosed)) return;
     if (tray.length >= MAX_TRAY) return;
+
+    const prevFlipMoveCount = typeof board.flipMoveCount === "number" ? board.flipMoveCount : 0;
+
+    // Step 3: Ribbon-Tied Pair atomic pickup (moves both tiles into the tray in one move)
+    if (tile.ribbonId) {
+      const partner = board.tiles.find((x) => x.uid === tile.ribbonPartner && !x.removed);
+      if (partner) {
+        if (partner.covered) return;
+        const cA = tray.filter((x) => x.type === tile.type).length;
+        const cB = tray.filter((x) => x.type === partner.type).length;
+        // With only 1 free slot (tray.length === 6), allow pickup only if one of the pair completes a match-3 on entry
+        if (tray.length >= MAX_TRAY - 1 && cA < 2 && cB < 2) {
+          showToast("Need 2 free slots for a Ribbon Pair!");
+          return;
+        }
+        const first = (tray.length >= MAX_TRAY - 1 && cA < 2 && cB === 2) ? partner : tile;
+        const second = first === tile ? partner : tile;
+        const firstEl = elStage.querySelector('.tile[data-uid="' + first.uid + '"]') || btnEl;
+        const secondEl = elStage.querySelector('.tile[data-uid="' + second.uid + '"]') || btnEl;
+
+        busy = true;
+        Sound.tap();
+        first.removed = true;
+        second.removed = true;
+        if (typeof board.flipMoveCount === "number") board.flipMoveCount += 1;
+
+        const idx1 = findInsertIndex(first.type);
+        tray.splice(idx1, 0, { uid: first.uid, type: first.type });
+        const idx2 = findInsertIndex(second.type);
+        tray.splice(idx2, 0, { uid: second.uid, type: second.type });
+
+        history.push({
+          kind: "ribbon",
+          uids: [first.uid, second.uid],
+          types: [first.type, second.type],
+          source: "board",
+          prevFlipMoveCount
+        });
+
+        renderBoard();
+        let done = 0;
+        const onLand = () => { if (++done === 2) resolveAfterInsert(); };
+        animateFlyToSlot(firstEl, first.type, Math.min(idx1, MAX_TRAY - 1), onLand);
+        setTimeout(() => animateFlyToSlot(secondEl, second.type, Math.min(idx2, MAX_TRAY - 1), onLand), 45);
+        return;
+      }
+    }
 
     busy = true;
     Sound.tap();
     tile.removed = true;
+    if (typeof board.flipMoveCount === "number") board.flipMoveCount += 1;
     const insertIdx = findInsertIndex(tile.type);
     const entry = { uid: tile.uid, type: tile.type };
     tray.splice(insertIdx, 0, entry);
-    history.push({ uid: tile.uid, type: tile.type, source: "board" });
+    history.push({ kind: "single", uid: tile.uid, type: tile.type, source: "board", prevFlipMoveCount });
 
     renderBoard();
     animateFlyToSlot(btnEl, tile.type, insertIdx, resolveAfterInsert);
@@ -1159,7 +1607,8 @@
     saucer = saucer.filter((s) => s.uid !== item.uid);
     const insertIdx = findInsertIndex(item.type);
     tray.splice(insertIdx, 0, { uid: item.uid, type: item.type });
-    history.push({ uid: item.uid, type: item.type, source: "saucer" });
+    const prevFlipMoveCount = typeof board.flipMoveCount === "number" ? board.flipMoveCount : 0;
+    history.push({ kind: "single", uid: item.uid, type: item.type, source: "saucer", prevFlipMoveCount });
 
     renderSaucer();
     animateFlyToSlot(btnEl, item.type, insertIdx, resolveAfterInsert);
@@ -1309,16 +1758,29 @@
     persistSave();
 
     const last = history.pop();
-    const tIdx = tray.findIndex((t) => t.uid === last.uid);
-    if (tIdx >= 0) tray.splice(tIdx, 1);
-
-    if (last.source === "board") {
-      const tile = board.tiles.find((t) => t.uid === last.uid);
-      if (tile) tile.removed = false;
+    if (typeof last.prevFlipMoveCount === "number" && typeof board.flipMoveCount === "number") {
+      board.flipMoveCount = last.prevFlipMoveCount;
+    }
+    if (last.kind === "ribbon" && Array.isArray(last.uids)) {
+      last.uids.forEach((uid) => {
+        const tIdx = tray.findIndex((t) => t.uid === uid);
+        if (tIdx >= 0) tray.splice(tIdx, 1);
+        const tile = board.tiles.find((t) => t.uid === uid);
+        if (tile) tile.removed = false;
+      });
       renderBoard();
     } else {
-      saucer.push({ uid: last.uid, type: last.type });
-      renderSaucer();
+      const tIdx = tray.findIndex((t) => t.uid === last.uid);
+      if (tIdx >= 0) tray.splice(tIdx, 1);
+
+      if (last.source === "board") {
+        const tile = board.tiles.find((t) => t.uid === last.uid);
+        if (tile) tile.removed = false;
+        renderBoard();
+      } else {
+        saucer.push({ uid: last.uid, type: last.type });
+        renderSaucer();
+      }
     }
     Sound.undo();
     renderTray();
@@ -1352,7 +1814,7 @@
     const pulled = tray.splice(0, pullCount);
     const pulledUids = new Set(pulled.map((p) => p.uid));
     pulled.forEach((p) => saucer.push({ uid: p.uid, type: p.type }));
-    history = history.filter((h) => !pulledUids.has(h.uid));
+    history = history.filter((h) => h.uids ? !h.uids.some((u) => pulledUids.has(u)) : !pulledUids.has(h.uid));
 
     if (fromFailModal) {
       $("modalFail").classList.add("hidden");
@@ -1377,6 +1839,7 @@
     $("modalFail").classList.add("hidden");
     $("modalWin").classList.add("hidden");
     shownFaceDown = new Set();
+    prevFlipStates = new Map();
     renderBoard();
     renderSaucer();
     renderTray();

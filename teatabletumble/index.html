@@ -32,16 +32,12 @@
       </div>
 
       <div class="stack-stage" id="stackStage"></div>
+      <div class="intro-hint hidden" id="introHint" role="status" aria-live="polite"></div>
       <div class="fx-layer" id="fxLayer"></div>
     </main>
 
     <div class="bottom-bar">
       <section class="tray-section">
-        <div class="saucer-bar hidden" id="saucerBar" aria-label="Side Saucer">
-          <div class="saucer-label">Side Saucer</div>
-          <div class="saucer-slots" id="saucerSlots"></div>
-        </div>
-
         <div class="tray-wrap" id="trayWrap">
           <img class="tray-bg" src="./assets/wood-tray.png" alt="7-slot wooden tray" />
           <div class="tray-tiles" id="trayTiles"></div>
@@ -54,10 +50,13 @@
           <span>↩ Undo</span>
           <span class="btn-badge" id="badgeUndo">3</span>
         </button>
-        <button class="btn btn-sage" id="btnSaucer" type="button">
+        <div class="saucer-slot" id="saucerSlot">
+          <button class="btn btn-sage" id="btnSaucer" type="button">
           <span>Side Saucer</span>
           <span class="btn-badge" id="badgeSaucer">2</span>
         </button>
+          <div class="saucer-live hidden" id="saucerSlots" aria-label="Side Saucer"></div>
+        </div>
       </section>
     </div>
   </div>

@@ -176,7 +176,7 @@
   <div class="wrap">
     <header class="page-head">
       <div class="plaque">Table Tumble — Planning</div>
-      <div class="meta-tag">v1 · Separate Planning Page</div>
+      <div class="meta-tag">Step 2 · Separate Planning Page</div>
     </header>
 
     <div class="grid-2">
@@ -215,7 +215,12 @@
         <li><strong>Measure:</strong> peak tray occupancy for a careful player, and how often an obvious match is available.</li>
         <li><strong>Fair solvability:</strong> up to 10 candidates per level; each keeps a recorded solution whose tray never reaches 7. That solution proves the level is solvable without Undo or Side Saucer. Difficulty comes from planning, not unavoidable failure.</li>
         <li><strong>Speed:</strong> generation is constructive and stays well under 50 ms per level on mobile.</li>
-        <li><strong>Step 1 early smoothing:</strong> levels 3 and 4 choose a less mixed opening board, so the early ramp stays at careful peak 4. Level 5 (first challenge) prefers a board a match-taking player cannot clear, using a fast greedy playout on its candidates. Levels 1–2 and 6+ are unchanged.</li>
+        <li><strong>Step 1 early smoothing:</strong> levels 3 and 4 choose a less mixed opening board, so the early ramp stays at careful peak 4. Level 5 (first challenge) prefers a board a match-taking player cannot clear, using a fast greedy playout on its candidates. Levels 1–6 are unchanged in Step 2.</li>
+        <li><strong>Step 2 Stacked Columns (Level 7+):</strong> the stacks are full-size stacked columns built directly into the main pile, replacing the earlier separate bottom-corner side stacks. Each column is made of real full-size tiles (same size, wood bevel, shadow, art and styling as every other tile) and sits at the bottom-left or bottom-right grid corner of the pile, on the linen cloth. A single column always sits on the left; two columns sit symmetrically on both sides. Main-pile tiles that would touch a column are left out of those spots and replaced from elsewhere in the shape, so a column only covers its own lower tiles. The bright, tappable top tile is the front one at the bottom; each tile beneath it steps upward by about 6 px, so the covered wooden edges stair-step behind it, dimmed like other covered tiles. There is no count badge. On stack levels the board grows a little into the gap above the tray, keeping the full mobile tile size (64 px on a 390 px wide phone). Columns grow from 4 to 7 tiles. Column tiles count toward the level total, so totals stay multiples of 3. Only the top tile of a column is free; each column is a strict top-down chain in the coverage graph, so the recorded solution still proves every level solvable. Undo returns a column tile to the top of its own column.</li>
+        <li><strong>Step 2 Face-Down Mystery Tiles (Level 12+):</strong> only covered tiles in the main pile start face-down, showing the painted mystery back with a dimmed warm tint so they read as covered and not tappable. Level 12 starts with 5 and has no stacks, so the player can focus on the new toy. On later mystery levels about 15–30% of covered main-pile tiles are face-down, a little more on challenges and fewer on breathers. A mystery tile flips face-up as soon as it is uncovered, and turns face-down again if Undo covers it.</li>
+        <li><strong>Step 2 rotating toy combinations:</strong> not every toy is on every board. Levels 1–6 are the classic pile. Level 7 introduces 1 stacked column (4 tiles), Level 8 keeps 1 stack, Levels 9–11 use 2 stacked columns, and Level 12 introduces Mystery Tiles alone. From Level 13 a deterministic recipe table in <code>toyCombo(level)</code> rotates: normal levels cycle through 1 stack, mystery only, 1 stack + mystery, classic, 2 stacks, 1 stack + mystery, mystery only, and 2 stacks + mystery; breathers cycle through classic, mystery only, 1 stack, and 1 stack + mystery; challenges use 2 stacks + mystery, or 1 stack + mystery on every tenth level from 40. Step 3 can add Ribbon-Tied Pairs and Flip Tiles to the same table.</li>
+        <li><strong>Portrait-only layout:</strong> desktop uses the same centred phone-style frame as mobile (440 px wide), with the same vertical layout.</li>
+        <li><strong>In-place Side Saucer:</strong> tapping Side Saucer turns the button slot itself into the live 3-tile saucer, same size, so the board never shifts. Tapping a saucer tile sends it back to the tray; when the saucer is empty the button returns.</li>
         <li>Rules, 7-slot tray, Undo and Side Saucer are unchanged.</li>
       </ul>
       <table>
@@ -228,28 +233,31 @@
           <tr><td>7+</td><td>54 – 78</td><td>10 – 12</td><td>4 – 5</td><td>All 6 cosy shapes rotating (never repeated back-to-back)</td></tr>
         </tbody>
       </table>
-      <h3>Verified Step 1 pacing (careful peak = lowest peak tray fill of a winning line)</h3>
+      <h3>Verified Step 2 pacing (careful peak = lowest peak tray fill of a winning line)</h3>
       <table>
         <thead>
-          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Careful peak before</th><th>Careful peak Step 1</th><th>Greedy match-taker</th><th>Careless tray-fill</th></tr>
+          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Toy combination</th><th>Stacked Columns</th><th>Mystery Tiles</th><th>Careful peak</th><th>Greedy match-taker</th></tr>
         </thead>
         <tbody>
-          <tr><td>1</td><td>normal</td><td>24</td><td>4</td><td>4</td><td>wins</td><td>37%</td></tr>
-          <tr><td>3</td><td>normal</td><td>36</td><td>5</td><td>4</td><td>wins</td><td>81%</td></tr>
-          <tr><td>5</td><td>challenge</td><td>45</td><td>4</td><td>5</td><td>fails</td><td>99%</td></tr>
-          <tr><td>6</td><td>breather</td><td>48</td><td>4</td><td>4</td><td>wins</td><td>95%</td></tr>
-          <tr><td>7</td><td>normal</td><td>54</td><td>5</td><td>5</td><td>fails</td><td>99%</td></tr>
-          <tr><td>10</td><td>challenge</td><td>63</td><td>5</td><td>5</td><td>fails</td><td>100%</td></tr>
-          <tr><td>15</td><td>challenge</td><td>66</td><td>5</td><td>5</td><td>fails</td><td>100%</td></tr>
-          <tr><td>20</td><td>challenge</td><td>63</td><td>5</td><td>5</td><td>wins</td><td>100%</td></tr>
-          <tr><td>30</td><td>challenge</td><td>78</td><td>5</td><td>5</td><td>wins</td><td>100%</td></tr>
-          <tr><td>50</td><td>challenge</td><td>69</td><td>4</td><td>4</td><td>fails</td><td>100%</td></tr>
-          <tr><td>100</td><td>challenge</td><td>72</td><td>4</td><td>4</td><td>fails</td><td>100%</td></tr>
+          <tr><td>1</td><td>normal</td><td>24</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
+          <tr><td>3</td><td>normal</td><td>36</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
+          <tr><td>5</td><td>challenge</td><td>45</td><td>classic</td><td>—</td><td>0</td><td>5</td><td>fails</td></tr>
+          <tr><td>6</td><td>breather</td><td>48</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
+          <tr><td>7</td><td>normal</td><td>54</td><td>1 Side Stack</td><td>1 × 4 (left)</td><td>0</td><td>4</td><td>fails</td></tr>
+          <tr><td>9</td><td>normal</td><td>66</td><td>2 Side Stacks</td><td>2 × 4</td><td>0</td><td>4</td><td>fails</td></tr>
+          <tr><td>10</td><td>challenge</td><td>63</td><td>2 Side Stacks</td><td>2 × 4</td><td>0</td><td>5</td><td>fails</td></tr>
+          <tr><td>12</td><td>normal</td><td>75</td><td>Mystery only</td><td>—</td><td>5</td><td>4</td><td>fails</td></tr>
+          <tr><td>15</td><td>challenge</td><td>66</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>11</td><td>4</td><td>fails</td></tr>
+          <tr><td>20</td><td>challenge</td><td>63</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>10</td><td>5</td><td>fails</td></tr>
+          <tr><td>30</td><td>challenge</td><td>78</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>15</td><td>5</td><td>fails</td></tr>
+          <tr><td>50</td><td>challenge</td><td>69</td><td>1 Side Stack + Mystery</td><td>1 × 5</td><td>15</td><td>5</td><td>fails</td></tr>
+          <tr><td>100</td><td>challenge</td><td>72</td><td>1 Side Stack + Mystery</td><td>1 × 7</td><td>16</td><td>4</td><td>fails</td></tr>
         </tbody>
       </table>
       <ul>
-        <li>Levels 1–4 hold at careful peak 4; Level 5 (first challenge) steps up to 5; Level 6 (breather) drops back to 4 and a greedy player can clear it.</li>
-        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed), 0 fallbacks. Generation averages about 5.4 ms per level, worst under 10 ms. A greedy match-taker fails on 138/200 levels.</li>
+        <li>Levels 1–6 are identical to Step 1. Level 7 (Side Stacks intro) and Level 12 (Mystery Tiles intro) sit at careful peak 4. Breathers stay gentler (average careful peak 3.6, against 4.5 for normal levels and 4.6 for challenges).</li>
+        <li><strong>Combo distribution, Levels 1–200:</strong> classic 33, 1 Side Stack 23, 2 Side Stacks 17, Mystery only 42, 1 Side Stack + Mystery 51, 2 Side Stacks + Mystery 34. Side Stacks appear on 125 levels and Mystery Tiles on 127 levels.</li>
+        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed, Side Stack order included), 0 fallbacks. Generation averages about 6.6 ms per level, worst about 13 ms. A greedy match-taker fails on 168/200 levels.</li>
       </ul>
     </section>
 
@@ -292,21 +300,23 @@
           <li><strong>18 Dec 2026 — Rack prototype:</strong> Shelved, not abandoned. Core stays the layered pile + 7-slot tray.</li>
           <li><strong>18 Dec 2026 — Name:</strong> Renamed <em>Table Tumble</em>.</li>
           <li><strong>18 Dec 2026 — Companion:</strong> Muffin is the Step 1 avatar. Ink is held for the Step 4 shop. No story through characters.</li>
+          <li><strong>19 Dec 2026 — Step 2:</strong> Side Stacks from Level 7 and Face-Down Mystery Tiles from Level 12, built locally for review. Muffin uses her full-face portraits only. Mystery tile back is one painted storybook image matched to the existing tile bases.</li>
+          <li><strong>19 Dec 2026 — Step 2 refinements:</strong> portrait-only layout on desktop, Side Stacks moved to the bottom corners with the main pile kept full size on mobile, dimmed Mystery Tiles, rotating toy combinations, Muffin reduced to 3 faces with no wiggle, and the Side Saucer swapped in place in its button slot. Built locally for review.</li>
+          <li><strong>19 Dec 2026 — Step 2 stacked columns:</strong> the user loved Step 2 v2 but found the smaller bottom-corner side stacks out of place. They are replaced by full-size stacked columns built directly into the main pile at its bottom corners, with stair-stepped edges and no count badge. Combos, intros, Mystery Tiles, Muffin, portrait layout and the in-place Side Saucer are unchanged. Built locally for review.</li>
         </ul>
       </section>
 
       <section class="card">
         <h2>6. Locked Roadmap</h2>
         <ul>
-          <li><strong>Step 1 — Core + Muffin (built locally):</strong> smoothed difficulty v2, renamed Table Tumble, reactive Muffin in the top-right medallion.</li>
-          <li><strong>Step 2 — Board toys 1:</strong> Side Stacks and Face-Down Mystery Tiles, with difficulty recalibrated from each introduction.</li>
+          <li><strong>Step 1 — Core + Muffin (live):</strong> smoothed difficulty v2, renamed Table Tumble, reactive Muffin in the top-right medallion.</li>
+          <li><strong>Step 2 — Board toys 1 (built locally, awaiting review):</strong> Side Stacks from Level 7 and Face-Down Mystery Tiles from Level 12, with difficulty recalibrated from each introduction.</li>
           <li><strong>Step 3 — Board toys 2:</strong> Ribbon-Tied Pairs and Flip / intermittent tiles.</li>
           <li><strong>Step 4 — Companion shop:</strong> Ink as a coin unlock, plus light companion perks.</li>
-          <li><strong>Muffin reactions (Step 1, full-face portraits only):</strong>
+          <li><strong>Muffin reactions (3 full-face portraits, clean face swaps only):</strong>
             <ul>
               <li><code>muffin_happy.webp</code> — calm / default (0–4 tray slots).</li>
-              <li><code>muffin_excited.webp</code> — single triple clear, gentle bounce for ~900 ms.</li>
-              <li><code>muffin_cheer.webp</code> — back-to-back combo clear (within 4.5 s), and level win.</li>
+              <li><code>muffin_excited.webp</code> — triple clear, back-to-back combo clear, and level win. Clean face swap only, no bounce or wiggle.</li>
               <li><code>muffin_thinking.webp</code> — tight tray (5–6/7 slots, soft amber rim), and tray full / fail.</li>
             </ul>
           </li>

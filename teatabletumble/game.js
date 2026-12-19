@@ -51,7 +51,12 @@
   function computeCovered(tiles) {
     for (let i = 0; i < tiles.length; i++) {
       const a = tiles[i];
-      if (a.removed) { a.covered = false; continue; }
+      if (a.removed) { a.covered = false; if (a.mystery) a.faceDown = false; continue; }
+      if (a.side) {
+        // Side Stack: strict top-down order; covered while any tile above it in the same stack remains.
+        a.covered = tiles.some((b) => !b.removed && b.side === a.side && b.stackPos > a.stackPos);
+        continue;
+      }
       let blocked = false;
       for (let j = 0; j < tiles.length; j++) {
         const b = tiles[j];
@@ -61,6 +66,8 @@
         }
       }
       a.covered = blocked;
+      // Face-Down Mystery Tile: stays face-down while covered, flips face-up the moment it becomes free.
+      if (a.mystery) a.faceDown = blocked;
     }
   }
 
@@ -308,9 +315,11 @@
 
   // ---------- Constructive difficulty-v2 assignment ----------
   function assignV2(slots, spec, rng) {
-    const sim = slots.map((s, i) => ({ idx: i, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, type: null }));
+    const sim = slots.map((s, i) => ({ idx: i, gx: s.gx, gy: s.gy, layer: s.layer, removed: false, type: null, side: s.side || null, stackPos: s.side ? s.stackPos : 0 }));
     const n = sim.length;
-    const coveredNow = (s) => sim.some((b) => !b.removed && b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2);
+    const coveredNow = (s) => s.side
+      ? sim.some((b) => !b.removed && b.side === s.side && b.stackPos > s.stackPos)
+      : sim.some((b) => !b.side && !b.removed && b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2);
     sim.forEach((s) => { s.depth = sim.filter((b) => b.layer > s.layer && Math.abs(b.gx - s.gx) < 2 && Math.abs(b.gy - s.gy) < 2).length; });
 
     // types for this level
@@ -399,9 +408,11 @@
 
   // Fast match-taking playout (same policy as the v1 solvability check). Used only to pick the level 5 challenge board.
   function greedyWins(raw) {
-    const tiles = raw.map((t, i) => ({ i, gx: t.gx, gy: t.gy, layer: t.layer, type: t.type, removed: false }));
+    const tiles = raw.map((t, i) => ({ i, gx: t.gx, gy: t.gy, layer: t.layer, type: t.type, removed: false, side: t.side || null, stackPos: t.stackPos || 0 }));
     const n = tiles.length;
-    const covered = (t) => tiles.some((b) => !b.removed && b.layer > t.layer && Math.abs(b.gx - t.gx) < 2 && Math.abs(b.gy - t.gy) < 2);
+    const covered = (t) => t.side
+      ? tiles.some((b) => !b.removed && b.side === t.side && b.stackPos > t.stackPos)
+      : tiles.some((b) => !b.side && !b.removed && b.layer > t.layer && Math.abs(b.gx - t.gx) < 2 && Math.abs(b.gy - t.gy) < 2);
     let tray = [], rem = n;
     const cnt = (ty) => tray.filter((x) => x === ty).length;
     while (rem > 0) {
@@ -424,15 +435,121 @@
     return tray.length === 0;
   }
 
+  // ---------- Step 2 board toys ----------
+  // Toy combination recipe table. Each entry says which toys a level uses.
+  // Step 3 (Ribbon-Tied Pairs, Flip Tiles) can add fields here and new rows to the rotation.
+  const TOY_COMBOS = {
+    classic:        { id: "classic",        stacks: 0, mystery: false },
+    stack1:         { id: "stack1",         stacks: 1, mystery: false },
+    stack2:         { id: "stack2",         stacks: 2, mystery: false },
+    mystery:        { id: "mystery",        stacks: 0, mystery: true },
+    stack1_mystery: { id: "stack1_mystery", stacks: 1, mystery: true },
+    stack2_mystery: { id: "stack2_mystery", stacks: 2, mystery: true }
+  };
+  // Deterministic rotation for normal levels from Level 13 (indexed by level).
+  const NORMAL_ROTATION = ["stack1", "mystery", "stack1_mystery", "classic", "stack2", "stack1_mystery", "mystery", "stack2_mystery"];
+  // Breathers rotate through gentler combos so they feel fresh.
+  const BREATHER_ROTATION = ["classic", "mystery", "stack1", "classic", "stack1_mystery", "mystery"];
+
+  function toyCombo(level) {
+    if (level <= 6) return TOY_COMBOS.classic;
+    if (level === 7 || level === 8) return TOY_COMBOS.stack1;      // Side Stack intro (Level 7) + practice
+    if (level >= 9 && level <= 11) return TOY_COMBOS.stack2;       // 2 Side Stacks intro (Level 9)
+    if (level === 12) return TOY_COMBOS.mystery;                   // Mystery Tile intro, no stacks
+    const role = levelRole(level);
+    if (role === "challenge") return (level % 10 === 0 && level >= 40) ? TOY_COMBOS.stack1_mystery : TOY_COMBOS.stack2_mystery;
+    if (role === "breather") return TOY_COMBOS[BREATHER_ROTATION[Math.floor(level / 5) % BREATHER_ROTATION.length]];
+    return TOY_COMBOS[NORMAL_ROTATION[(level - 13) % NORMAL_ROTATION.length]];
+  }
+
+  function stackSize(level) {
+    if (level === 7) return 4;
+    if (level === 8) return 5;
+    let size = 4 + Math.min(3, Math.floor((level - 9) / 30));
+    if (levelRole(level) === "breather" && size > 4) size -= 1;
+    return size;
+  }
+
+  // Column footprint in nominal mobile pixels (tile 64x70, half steps 32 / 36.5, layer lift 3).
+  const COL_STEP = 6;
+  function columnHitsSlot(st, sl) {
+    const cgx = st.side === "L" ? 0 : 8;
+    const cl = cgx * 32, cr = cl + 64;
+    const cTop = 8 * 36.5 - (st.size - 1) * COL_STEP, cBot = 8 * 36.5 + 70;
+    const l = sl.gx * 32, t = sl.gy * 36.5 - sl.layer * 3;
+    const m = 3;
+    return l < cr - m && cl < l + 64 - m && t < cBot - m && cTop < t + 70 - m;
+  }
+
+  function sideStackPlan(level) {
+    const combo = toyCombo(level);
+    if (!combo.stacks) return [];
+    const size = stackSize(level);
+    if (combo.stacks === 1) return [{ side: "L", size }];
+    return [{ side: "L", size }, { side: "R", size }];
+  }
+
+  function mysteryTarget(level, coveredCount) {
+    if (level < 12 || !toyCombo(level).mystery) return 0;
+    if (level === 12) return Math.min(5, coveredCount);
+    const role = levelRole(level);
+    let frac = 0.15 + 0.1 * Math.min(1, (level - 13) / 60);
+    if (role === "challenge") frac += 0.05;
+    if (role === "breather") frac -= 0.04;
+    frac = Math.max(0.12, Math.min(0.3, frac));
+    let want = Math.round(coveredCount * frac);
+    if (level <= 14) want = Math.max(want, 5);
+    return Math.min(want, coveredCount);
+  }
+
+  function markMystery(tiles, level) {
+    tiles.forEach((t) => { t.mystery = false; t.faceDown = false; });
+    if (level < 12) return 0;
+    // Only covered tiles in the main pile (never free top-layer tiles, never Side Stack tiles).
+    const pool = tiles.filter((t) => !t.side && t.covered);
+    const want = mysteryTarget(level, pool.length);
+    const rng = mulberry32(((level * 2246822519) ^ 0x5bd1e995) >>> 0);
+    shuffle(pool, rng);
+    pool.slice(0, want).forEach((t) => { t.mystery = true; t.faceDown = true; });
+    return want;
+  }
+
   function generateLevel(level) {
     const spec = levelSpec(level);
+    const stacks = sideStackPlan(level);
+    const combo = toyCombo(level);
+    const sideTotal = stacks.reduce((a, s) => a + s.size, 0);
+    const mainCount = spec.count - sideTotal;
     const cands = [];
     for (let salt = 0; salt < 10; salt++) {
       const rng = mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0);
-      const slots = buildShapeSlots(spec.shape, spec.count, spec.layers, rng);
+      let slots = buildShapeSlots(spec.shape, mainCount, spec.layers, rng);
+      if (stacks.length) {
+        // Step 2 v3: stacked columns sit inside the pile at its bottom-left / bottom-right grid corners and fan upward.
+        // Keep main-pile slots that would touch a column out, and refill from the shape's other slots.
+        const hits = (sl) => stacks.some((st) => columnHitsSlot(st, sl));
+        if (slots.some(hits)) {
+          const all = buildShapeSlots(spec.shape, 200, spec.layers, mulberry32(((level * 2654435761) ^ (salt * 1597334677) ^ 0x27d4eb2f) >>> 0));
+          const kept = slots.filter((sl) => !hits(sl));
+          for (const sl of all) {
+            if (kept.length >= mainCount) break;
+            if (hits(sl) || kept.some((k) => k.gx === sl.gx && k.gy === sl.gy && k.layer === sl.layer)) continue;
+            if (kept.some((k) => k.layer === sl.layer && Math.abs(k.gx - sl.gx) < 2 && Math.abs(k.gy - sl.gy) < 2)) continue;
+            kept.push(sl);
+          }
+          slots = kept;
+        }
+      }
+      stacks.forEach((st) => {
+        for (let p = 0; p < st.size; p++) slots.push({ gx: st.side === "L" ? 0 : 8, gy: 8, layer: p, side: st.side, stackPos: p });
+      });
       const a = assignV2(slots, spec, rng);
     if (!a) continue;
-      const tiles = a.sim.map((s, i) => ({ uid: i, gx: s.gx, gy: s.gy, layer: s.layer, type: s.type, removed: false, covered: false }));
+      const tiles = a.sim.map((s, i) => {
+        const t = { uid: i, gx: s.gx, gy: s.gy, layer: s.layer, type: s.type, removed: false, covered: false };
+        if (s.side) { t.side = s.side; t.stackPos = s.stackPos; }
+        return t;
+      });
       // Construction witness proves solvability; beam solver double-checks and estimates careful tray pressure.
       // Construction witness proves solvability; witness peak = tray pressure of that solution.
       cands.push({ tiles, witness: a.witness, witnessPeak: a.witnessPeak, diversity: diversifyScore(a.sim), salt });
@@ -455,6 +572,17 @@
         // Level 4: mid-mixed opening, between level 3 and the level 5 challenge.
         cands.sort((x, y) => (Math.abs(x.diversity - 0.7) - Math.abs(y.diversity - 0.7)) || (cost(x) - cost(y)));
         chosen = cands[0];
+      } else if (level === 7) {
+        // Step 2: Level 7 introduces Side Stacks; pick a less mixed opening that a match-taking player can clear,
+        // so the intro stays approachable (careful peak ~4).
+        const easy = cands.filter((c) => Math.abs(c.diversity - 0.6) < 0.01 && greedyWins(c.tiles));
+        const pool = easy.length ? easy : cands;
+        pool.sort((x, y) => (Math.abs(x.diversity - 0.6) - Math.abs(y.diversity - 0.6)) || (cost(x) - cost(y)) || (y.salt - x.salt));
+        chosen = pool[0];
+      } else if (level === 12) {
+        // Step 2 v2: Level 12 introduces Mystery Tiles on a mystery-only board; pick a mid-mixed opening so the intro stays gentle (careful peak ~4).
+        cands.sort((x, y) => (Math.abs(x.diversity - 0.67) - Math.abs(y.diversity - 0.67)) || (cost(x) - cost(y)) || (y.salt - x.salt));
+        chosen = cands[0];
       } else if (level === 5) {
         const hard = cands.filter((c) => !greedyWins(c.tiles));
         const pool = hard.length ? hard : cands;
@@ -468,7 +596,8 @@
     }
     if (chosen) {
       computeCovered(chosen.tiles);
-      return { level, shape: spec.shape, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: chosen.tiles, witnessPeak: chosen.witnessPeak, witness: chosen.witness };
+      markMystery(chosen.tiles, level);
+      return { level, shape: spec.shape, combo: combo.id, sideStacks: stacks, typeCount: spec.types, layerCount: spec.layers, role: spec.role, tiles: chosen.tiles, witnessPeak: chosen.witnessPeak, witness: chosen.witness };
     }
     // Fallback: v1-style simple peel (always solvable)
     const rng = mulberry32((level * 982451653) >>> 0);
@@ -491,7 +620,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { ALL_TYPES, SHAPES, generateLevel, computeCovered, levelSpec, levelRole, beamSolve };
+    module.exports = { toyCombo, TOY_COMBOS, ALL_TYPES, SHAPES, generateLevel, computeCovered, levelSpec, levelRole, beamSolve };
   }
 
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -605,7 +734,7 @@
   const elTrayWrap = $("trayWrap");
   const elTrayTiles = $("trayTiles");
   const elTrayCaption = $("trayCaption");
-  const elSaucerBar = $("saucerBar");
+  const elSaucerBar = null;
   const elSaucerSlots = $("saucerSlots");
   const elTilesLeft = $("tilesLeftPill");
   const elFx = $("fxLayer");
@@ -662,10 +791,15 @@
     const spanX = Math.max(2, maxGx - minGx);
     const spanY = Math.max(2, maxGy - minGy);
 
-    const isDesktop = fw >= 640;
-    const topSafe = isDesktop ? 40 : 86;
-    const botSafe = isDesktop ? 24 : 20;
-    const sideSafe = isDesktop ? 130 : 16;
+    // Portrait-only layout: one phone-style frame everywhere, so the mobile metrics apply on every screen.
+    const isDesktop = false;
+    const hasSidesEarly = board.tiles.some((t) => t.side);
+    const topSafe = hasSidesEarly ? 80 : 86;
+    const hasSides = board.tiles.some((t) => t.side);
+    // Step 2 v2: Side Stacks sit in the bottom corners, so reserve a bottom band only when stacks exist.
+    // Step 2 v3: stacked columns live inside the pile, so no bottom band is reserved.
+    const botSafe = 20;
+    const sideSafe = 16;
 
     const availW = Math.max(160, fw - sideSafe * 2);
     const availH = Math.max(180, fh - topSafe - botSafe);
@@ -684,17 +818,30 @@
     const totalW = spanX * halfStepX;
     const totalH = (spanY - 2) * halfStepY + tileH;
     const originX = Math.round((fw - totalW) / 2 - minGx * halfStepX);
-    const originY = Math.round(topSafe + (availH - totalH) / 2 - minGy * halfStepY + layerLift * 2);
+    let originY = Math.round(topSafe + (availH - totalH) / 2 - minGy * halfStepY + layerLift * 2);
+    if (hasSides) {
+      // Keep the pile's top clear of the Muffin medallion, and never let it run into the bottom stack band.
+      const pileTop = originY + minGy * halfStepY - 4 * layerLift;
+      if (pileTop < 88) originY += Math.ceil(88 - pileTop);
+    }
 
-    return { tileW, tileH, halfStepX, halfStepY, layerLift, originX, originY };
+    return { tileW, tileH, halfStepX, halfStepY, layerLift, originX, originY, fw, fh, isDesktop, hasSides };
   }
+
+  let shownFaceDown = new Set();
 
   function renderBoard() {
     computeCovered(board.tiles);
+    // Bottom-corner Side Stacks get extra board height (into the gap above the tray) so the main pile keeps full tile size.
+    elBoardFrame.classList.toggle("has-side-stacks", board.tiles.some((t) => t.side));
+    const wasDown = shownFaceDown;
+    shownFaceDown = new Set();
     const lay = computeBoardLayout();
     elStage.innerHTML = "";
 
-    const ordered = board.tiles.filter((t) => !t.removed).sort((a, b) => {
+    renderSideStacks(lay, wasDown);
+
+    const ordered = board.tiles.filter((t) => !t.removed && !t.side).sort((a, b) => {
       if (a.layer !== b.layer) return a.layer - b.layer;
       if (a.gy !== b.gy) return a.gy - b.gy;
       return a.gx - b.gx;
@@ -717,18 +864,34 @@
       btn.style.height = lay.tileH + "px";
       btn.style.zIndex = String(t.layer * 100 + t.gy * 5 + t.gx);
 
-      const base = document.createElement("img");
-      base.className = "t-base";
-      base.src = t.covered ? "./assets/tile-base-covered.png" : "./assets/tile-base.png";
-      base.alt = "";
+      if (t.mystery && t.faceDown) {
+        shownFaceDown.add(t.uid);
+        btn.classList.add("mystery", "mystery-down");
+        const back = document.createElement("img");
+        back.className = "t-base";
+        back.src = "./assets/tile-mystery.png";
+        back.alt = "";
+        btn.appendChild(back);
+        btn.setAttribute("aria-label", "Mystery tile (face-down)");
+        btn.dataset.mystery = "down";
+      } else {
+        const base = document.createElement("img");
+        base.className = "t-base";
+        base.src = t.covered ? "./assets/tile-base-covered.png" : "./assets/tile-base.png";
+        base.alt = "";
 
-      const ico = document.createElement("img");
-      ico.className = "t-icon";
-      ico.src = "./assets/tile-" + t.type + ".png";
-      ico.alt = t.type;
+        const ico = document.createElement("img");
+        ico.className = "t-icon";
+        ico.src = "./assets/tile-" + t.type + ".png";
+        ico.alt = t.type;
 
-      btn.appendChild(base);
-      btn.appendChild(ico);
+        btn.appendChild(base);
+        btn.appendChild(ico);
+        if (t.mystery) {
+          btn.dataset.mystery = "up";
+          if (wasDown.has(t.uid)) btn.classList.add("mystery-flip");
+        }
+      }
 
       if (!t.covered) {
         btn.addEventListener("click", () => onTapBoardTile(t, btn));
@@ -737,13 +900,67 @@
     });
   }
 
+  // Step 2 v3: stacked columns are full-size tiles inside the main pile, anchored at the pile's
+  // bottom-left / bottom-right grid corners. The bright top tile is the front (lowest) one; each
+  // tile beneath it steps upward by COL_STEP px so the covered wooden edges stair-step behind it.
+  function renderSideStacks(lay, wasDown) {
+    if (!lay.hasSides) return;
+    const step = Math.max(5, Math.round(lay.tileW * COL_STEP / 64));
+    ["L", "R"].forEach((sd) => {
+      const stack = board.tiles.filter((t) => t.side === sd && !t.removed).sort((a, b) => a.stackPos - b.stackPos);
+      if (!stack.length) return;
+      const n = stack.length;
+      const cgx = sd === "L" ? 0 : 8;
+      const left = Math.round(lay.originX + cgx * lay.halfStepX);
+      const anchorTop = Math.round(lay.originY + 8 * lay.halfStepY);
+      stack.forEach((t, idx) => {
+        const depth = (n - 1) - idx; // 0 = top tile
+        const isTop = depth === 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tile column-tile side-" + sd + " " + (isTop ? "uncovered column-top" : "covered column-under");
+        btn.dataset.uid = String(t.uid);
+        btn.dataset.type = t.type;
+        btn.dataset.side = sd;
+        btn.dataset.depth = String(depth);
+        if (isTop) btn.dataset.stackLeft = String(n);
+        btn.disabled = !isTop;
+        btn.setAttribute("aria-label", isTop ? t.type + " (stacked column, " + n + " left)" : t.type + " (under the stack)");
+        btn.style.left = left + "px";
+        btn.style.top = (anchorTop - depth * step) + "px";
+        btn.style.width = lay.tileW + "px";
+        btn.style.height = lay.tileH + "px";
+        btn.style.zIndex = String(2000 + idx);
+        const base = document.createElement("img");
+        base.className = "t-base";
+        base.src = isTop ? "./assets/tile-base.png" : "./assets/tile-base-covered.png";
+        base.alt = "";
+        const ico = document.createElement("img");
+        ico.className = "t-icon";
+        ico.src = "./assets/tile-" + t.type + ".png";
+        ico.alt = t.type;
+        btn.appendChild(base);
+        btn.appendChild(ico);
+        if (isTop) btn.addEventListener("click", () => onTapBoardTile(t, btn));
+        elStage.appendChild(btn);
+      });
+    });
+  }
+
   function renderSaucer() {
+    const btnS = $("btnSaucer");
+    const slot = $("saucerSlot");
     if (saucer.length === 0) {
-      elSaucerBar.classList.add("hidden");
+      elSaucerSlots.classList.add("hidden");
       elSaucerSlots.innerHTML = "";
+      btnS.classList.remove("hidden");
+      if (slot) slot.classList.remove("saucer-active");
       return;
     }
-    elSaucerBar.classList.remove("hidden");
+    // In-place swap: the Side Saucer button slot becomes the live 3-tile saucer (same size, no layout shift).
+    btnS.classList.add("hidden");
+    if (slot) slot.classList.add("saucer-active");
+    elSaucerSlots.classList.remove("hidden");
     elSaucerSlots.innerHTML = "";
     saucer.forEach((s) => {
       const btn = document.createElement("button");
@@ -897,7 +1114,25 @@
     updateMuffin();
   }
 
+  function hideIntroHint() {
+    const h = $("introHint");
+    if (h && !h.classList.contains("hidden")) h.classList.add("fading");
+    if (h) setTimeout(() => { h.classList.add("hidden"); h.classList.remove("fading"); }, 350);
+  }
+
+  function showIntroHint(lvl) {
+    const h = $("introHint");
+    if (!h) return;
+    h.classList.add("hidden");
+    h.classList.remove("fading");
+    if (lvl === 7) h.textContent = "New: Side Stacks! Only the top tile can be taken; the next one slides up.";
+    else if (lvl === 12) h.textContent = "New: Mystery Tiles! Face-down tiles flip over once uncovered.";
+    else return;
+    h.classList.remove("hidden");
+  }
+
   function onTapBoardTile(tile, btnEl) {
+    hideIntroHint();
     if (busy || phase !== "playing" || tile.covered || tile.removed) return;
     if (tray.length >= MAX_TRAY) return;
 
@@ -932,7 +1167,7 @@
 
   // ---------- Muffin avatar reactions (Step 1: expressive poses only, no perks or text) ----------
   const MUFFIN_DIR = "./assets/muffin/";
-  const MUFFIN_POSES = ["happy", "excited", "cheer", "thinking"];
+  const MUFFIN_POSES = ["happy", "excited", "thinking"];
   const MUFFIN_REACT_MS = 900;
   const MUFFIN_COMBO_MS = 4500;
   let muffinTimer = null;
@@ -963,7 +1198,7 @@
   // Resting pose from game state (used when no celebration is playing).
   function settleMuffin() {
     muffinReacting = false;
-    if (phase === "won") { setMuffinPose("cheer"); setMuffinMood("win"); return; }
+    if (phase === "won") { setMuffinPose("excited"); setMuffinMood("win"); return; }
     if (phase === "failed") { setMuffinPose("thinking"); setMuffinMood("fail"); return; }
     if (tray.length >= 5) { setMuffinPose("thinking"); setMuffinMood("tight"); return; }
     setMuffinPose("happy");
@@ -984,16 +1219,12 @@
     const now = Date.now();
     const combo = lastClearTs && now - lastClearTs < MUFFIN_COMBO_MS;
     lastClearTs = now;
-    if (phase === "won") { settleMuffin(); return; } // level win always ends on cheer
+    if (phase === "won") { settleMuffin(); return; } // level win always ends on excited
     muffinReacting = true;
-    setMuffinPose(combo ? "cheer" : "excited");
+    setMuffinPose("excited"); // clean face swap only (single clear, combo clear)
     setMuffinMood(tray.length >= 5 ? "tight" : "calm");
-    spot.classList.remove("react-bounce", "react-excited");
-    void spot.offsetWidth;
-    spot.classList.add(combo ? "react-excited" : "react-bounce");
     clearTimeout(muffinTimer);
     muffinTimer = setTimeout(() => {
-      spot.classList.remove("react-bounce", "react-excited");
       settleMuffin();
     }, MUFFIN_REACT_MS);
   }
@@ -1003,7 +1234,6 @@
     muffinReacting = false;
     lastClearTs = 0;
     const spot = $("avatarSpot");
-    if (spot) spot.classList.remove("react-bounce", "react-excited");
     settleMuffin();
   }
 
@@ -1146,11 +1376,13 @@
 
     $("modalFail").classList.add("hidden");
     $("modalWin").classList.add("hidden");
+    shownFaceDown = new Set();
     renderBoard();
     renderSaucer();
     renderTray();
     updateHud();
     resetMuffin();
+    showIntroHint(lvl);
   }
 
   function refreshSettingsUI() {

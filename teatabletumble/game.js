@@ -1,4 +1,4 @@
-/* Table Tumble — Playable v1 + Deterministic 100% Solvable Procedural Generator */
+/* Ink & Muffin: Tile Tidy — Playable v1 + Deterministic 100% Solvable Procedural Generator */
 (function (root) {
   "use strict";
 
@@ -27,6 +27,26 @@
   const COST_HEARTS = 40;
   const REWARD_CLEAR = 25;
   const STORAGE_KEY = "ttt_v1_save";
+  const GIFT_EVERY = 5;
+  const GIFT_COINS = 35;
+  const GIFT_UNDO = 1;
+  const SHOP = {
+    companions: [
+      { id: "muffin", name: "Muffin", price: 0, desc: "Warm, bouncy, and always rooting for you." },
+      { id: "ink", name: "Ink", price: 150, desc: "Quietly impressed. Mostly here for the cosy naps." }
+    ],
+    backdrops: [
+      { id: "quilt", name: "Pastel Quilt", price: 0, file: "bg-quilt.webp", desc: "Soft stitched patchwork in cream, peach, buttercup and sage." },
+      { id: "meadow", name: "Meadow", price: 120, file: "bg-meadow.webp", desc: "A crisp, sunlit meadow of daisies and clover." },
+      { id: "storybook", name: "Storybook Paper", price: 150, file: "bg-storybook.webp", desc: "Soft sunlit paper with faint corner flourishes." }
+    ],
+    frames: [
+      { id: "cream", name: "Classic Cream", price: 0, desc: "The warm honey-biscuit rim." },
+      { id: "gold", name: "Stitched Gold", price: 60, desc: "A warm golden stitched double rim." },
+      { id: "wildflower", name: "Wildflower Rim", price: 90, desc: "Soft sage and cream with tiny pastel dots." },
+      { id: "starlight", name: "Starlight Rim", price: 120, desc: "Honey-gold with little starry flecks." }
+    ]
+  };
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -999,8 +1019,30 @@
       lastHeartTs: Date.now(),
       undo: 3,
       saucer: 2,
-      sound: true
+      sound: true,
+      // Step 4: purely cosmetic shop + shared companion gift meter
+      ownedCompanions: ["muffin"],
+      ownedBackdrops: ["quilt"],
+      ownedFrames: ["cream"],
+      equippedCompanion: "muffin",
+      equippedBackdrop: "quilt",
+      equippedFrame: "cream",
+      giftProgress: 0
     };
+  }
+
+  function normalizeSave(sv) {
+    const fix = (key, ownedKey, catalog, fallback) => {
+      if (!Array.isArray(sv[ownedKey])) sv[ownedKey] = [];
+      sv[ownedKey] = sv[ownedKey].filter((id) => catalog.some((c) => c.id === id));
+      if (!sv[ownedKey].includes(fallback)) sv[ownedKey].unshift(fallback);
+      if (!sv[ownedKey].includes(sv[key])) sv[key] = fallback;
+    };
+    fix("equippedCompanion", "ownedCompanions", SHOP.companions, "muffin");
+    fix("equippedBackdrop", "ownedBackdrops", SHOP.backdrops, "quilt");
+    fix("equippedFrame", "ownedFrames", SHOP.frames, "cream");
+    sv.giftProgress = Math.max(0, Math.min(GIFT_EVERY - 1, parseInt(sv.giftProgress, 10) || 0));
+    return sv;
   }
 
   let save = loadSave();
@@ -1009,7 +1051,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultSave();
       const parsed = JSON.parse(raw);
-      return Object.assign(defaultSave(), parsed);
+      return normalizeSave(Object.assign(defaultSave(), parsed));
     } catch (_) {
       return defaultSave();
     }
@@ -1764,7 +1806,8 @@
     if (spot.dataset.pose === pose) return;
     spot.dataset.pose = pose;
     img.className = "muffin-img pose-" + pose;
-    img.src = MUFFIN_DIR + "muffin_" + pose + ".webp";
+    img.src = companionSrc(pose);
+    img.alt = companionName();
   }
 
   function setMuffinMood(mood) {
@@ -1826,6 +1869,7 @@
       persistSave();
       Sound.win();
       $("winBody").textContent = "Lovely tidying! Level " + (save.level - 1) + " is completely clear.";
+      onLevelClearedCosmetics();
       $("modalWin").classList.remove("hidden");
       clearTimeout(muffinTimer);
       muffinReacting = false;
@@ -1976,6 +2020,8 @@
     renderTray();
     updateHud();
     resetMuffin();
+    hideBoardQuip();
+    applyCosmetics();
     showIntroHint(lvl);
   }
 
@@ -2029,6 +2075,8 @@
     $("gameView").classList.add("hidden");
     $("homeView").classList.remove("hidden");
     updateHud();
+    applyCosmetics();
+    refreshHomeCompanion(true);
   }
 
   function showGame(lvl) {
@@ -2092,6 +2140,292 @@
     }
   });
 
+  // ---------- Step 4: Purely cosmetic coin shop, companion personality & shared gift meter ----------
+  // No companion has any gameplay perk: every companion follows identical rules and gives identical gifts.
+  const QUIP_MS = 2400;
+  const COMPANIONS = {
+    muffin: {
+      name: "Muffin", dir: "./assets/muffin/", prefix: "muffin_",
+      home: [
+        "Ready for a lovely tidy-up?",
+        "Ooh, I found us a cosy spot!",
+        "You're going to do brilliantly today!",
+        "Shall we make the board all sparkly?",
+        "I saved you the comfiest cushion.",
+        "Let's match some lovely tiles together!"
+      ],
+      tap: [
+        "Hi hi! So happy you're here!",
+        "Boop! That tickles!",
+        "You're my favourite tidier!",
+        "Ooh, let's play another one!",
+        "Every tile is a little friend!",
+        "Best friends tidy together!"
+      ],
+      win: [
+        "You did it! I'm so proud of you!",
+        "Every tile tucked away. Wonderful!",
+        "Hooray! That was lovely tidying!",
+        "Brilliant! Can we do another?",
+        "The board looks so happy now!"
+      ]
+    },
+    ink: {
+      name: "Ink", dir: "./assets/ink/", prefix: "ink_",
+      home: [
+        "Oh. You're back. Acceptable.",
+        "I was napping. I suppose we can play.",
+        "The board is a mess. Naturally.",
+        "Don't mind me. I'll supervise.",
+        "Hm. A tidy board would be... pleasant.",
+        "Try not to disturb the cushions."
+      ],
+      tap: [
+        "Mm. Yes, hello.",
+        "I noticed that.",
+        "Purr... don't tell anyone.",
+        "You're tolerable. That's a compliment.",
+        "Five more minutes of napping. Then tiles.",
+        "Fine. I'm impressed. Slightly."
+      ],
+      win: [
+        "Hm. Not bad at all.",
+        "Acceptable tidying. Quietly impressive.",
+        "I suppose that was rather good.",
+        "Cleared. I'll allow a small nod.",
+        "Well done. Don't let it go to your head."
+      ]
+    }
+  };
+  function companion() { return COMPANIONS[save.equippedCompanion] || COMPANIONS.muffin; }
+  function companionName() { return companion().name; }
+  function companionSrc(pose) { const c = companion(); return c.dir + c.prefix + pose + ".webp"; }
+  function pickQuip(list, avoid) {
+    if (list.length < 2) return list[0];
+    let q = list[Math.floor(Math.random() * list.length)];
+    let guard = 0;
+    while (q === avoid && guard++ < 8) q = list[Math.floor(Math.random() * list.length)];
+    return q;
+  }
+
+  function applyCosmetics() {
+    const bd = SHOP.backdrops.find((b) => b.id === save.equippedBackdrop) || SHOP.backdrops[0];
+    document.documentElement.style.setProperty("--board-bg", 'url("./assets/' + bd.file + '")');
+    const frameCls = ["frame-gold", "frame-wildflower", "frame-starlight"];
+    [$("avatarSpot"), $("homePortrait")].forEach((el) => {
+      if (!el) return;
+      frameCls.forEach((c) => el.classList.remove(c));
+      if (save.equippedFrame !== "cream") el.classList.add("frame-" + save.equippedFrame);
+      el.dataset.frame = save.equippedFrame;
+      el.dataset.companion = save.equippedCompanion;
+      el.setAttribute("aria-label", companionName() + " — tap to say hello");
+    });
+    const spot = $("avatarSpot");
+    const img = $("muffinImg");
+    if (spot && img) {
+      img.src = companionSrc(spot.dataset.pose || "happy");
+      img.alt = companionName();
+    }
+    const homeImg = $("homeCompanionImg");
+    if (homeImg) { homeImg.src = companionSrc(homeImg.classList.contains("pose-excited") ? "excited" : "happy"); homeImg.alt = companionName(); }
+    if ($("shopValCoins")) $("shopValCoins").textContent = String(save.coins);
+  }
+
+  function renderGiftMeter() {
+    const pips = $("giftPips");
+    if (!pips) return;
+    const n = save.giftProgress || 0;
+    let html = "";
+    for (let i = 0; i < GIFT_EVERY; i++) html += '<span class="gift-pip' + (i < n ? " is-filled" : "") + '"></span>';
+    pips.innerHTML = html;
+    const left = GIFT_EVERY - n;
+    $("giftLabel").textContent = left + (left === 1 ? " clear" : " clears") + " to Companion Gift";
+    $("giftMeter").dataset.progress = String(n);
+  }
+
+  let homeLine = "";
+  let homeLineCompanion = null;
+  function refreshHomeCompanion(newLine) {
+    const c = companion();
+    if (newLine || !homeLine || homeLineCompanion !== save.equippedCompanion) homeLine = pickQuip(c.home, homeLine);
+    homeLineCompanion = save.equippedCompanion;
+    if ($("homeQuipLine")) $("homeQuipLine").textContent = "“" + homeLine + "”";
+    renderGiftMeter();
+  }
+
+  // Tap quip bubbles
+  let boardQuipTimer = null;
+  let homeQuipTimer = null;
+  let homeBubbleTimer = null;
+  function hideBoardQuip() {
+    clearTimeout(boardQuipTimer);
+    const q = $("boardQuip");
+    if (q) q.classList.add("hidden");
+  }
+  function showBoardQuip() {
+    const q = $("boardQuip");
+    const spot = $("avatarSpot");
+    const frame = $("boardFrame");
+    if (!q || !spot || !frame) return;
+    q.textContent = pickQuip(companion().tap, q.textContent);
+    q.dataset.companion = save.equippedCompanion;
+    q.classList.remove("hidden");
+    const fr = frame.getBoundingClientRect();
+    const sr = spot.getBoundingClientRect();
+    const qw = q.offsetWidth, qh = q.offsetHeight;
+    // Sit in the calm top band just left of the portrait, which stays clear of tiles on every level.
+    let left = (sr.left - fr.left) - qw - 10;
+    let top = (sr.top - fr.top) + (sr.height - qh) / 2;
+    left = Math.max(8, Math.min(left, fr.width - qw - 8));
+    top = Math.max(8, Math.min(top, fr.height - qh - 8));
+    q.style.left = Math.round(left) + "px";
+    q.style.top = Math.round(top) + "px";
+    // brief excited face flash (clean face swap only)
+    clearTimeout(muffinTimer);
+    muffinReacting = true;
+    setMuffinPose("excited");
+    clearTimeout(boardQuipTimer);
+    boardQuipTimer = setTimeout(() => { q.classList.add("hidden"); }, QUIP_MS);
+    muffinTimer = setTimeout(() => { settleMuffin(); }, 1400);
+  }
+  function showHomeQuip() {
+    homeLine = pickQuip(companion().tap, homeLine);
+    if ($("homeQuipLine")) $("homeQuipLine").textContent = "“" + homeLine + "”";
+    const b = $("homeQuipBubble");
+    if (b) {
+      b.textContent = homeLine;
+      b.dataset.companion = save.equippedCompanion;
+      b.classList.remove("hidden");
+      clearTimeout(homeBubbleTimer);
+      homeBubbleTimer = setTimeout(() => b.classList.add("hidden"), QUIP_MS);
+    }
+    const img = $("homeCompanionImg");
+    if (img) {
+      img.src = companionSrc("excited");
+      img.className = "muffin-img pose-excited";
+      clearTimeout(homeQuipTimer);
+      homeQuipTimer = setTimeout(() => { img.src = companionSrc("happy"); img.className = "muffin-img pose-happy"; }, 1400);
+    }
+  }
+  $("avatarSpot").addEventListener("click", (e) => { e.stopPropagation(); showBoardQuip(); });
+  $("avatarSpot").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showBoardQuip(); } });
+  $("homePortrait").addEventListener("click", () => showHomeQuip());
+
+  // Shared 5-clear gift: identical for every companion.
+  function onLevelClearedCosmetics() {
+    $("winQuip").textContent = companionName() + ": “" + pickQuip(companion().win, "") + "”";
+    save.giftProgress = (save.giftProgress || 0) + 1;
+    const gift = $("winGift");
+    if (save.giftProgress >= GIFT_EVERY) {
+      save.giftProgress = 0;
+      save.coins += GIFT_COINS;
+      save.undo += GIFT_UNDO;
+      const verb = save.equippedCompanion === "ink" ? " left you a gift! " : " brought you a gift! ";
+      $("winGiftTitle").textContent = companionName() + verb + "+" + GIFT_COINS + " coins & +" + GIFT_UNDO + " Undo";
+      gift.classList.remove("hidden");
+    } else {
+      gift.classList.add("hidden");
+    }
+    persistSave();
+    updateHud();
+    renderGiftMeter();
+  }
+
+  // Shop
+  let shopTab = "companions";
+  const SHOP_KEYS = {
+    companions: { owned: "ownedCompanions", equipped: "equippedCompanion" },
+    backdrops: { owned: "ownedBackdrops", equipped: "equippedBackdrop" },
+    frames: { owned: "ownedFrames", equipped: "equippedFrame" }
+  };
+  const SHOP_NOTES = {
+    companions: "Every companion plays exactly the same — pick whoever you like best.",
+    backdrops: "Change the look of your board. Your tiles always stay easy to read.",
+    frames: "Cosy rims for the portrait bubble. They suit any companion."
+  };
+  function shopThumb(tab, item) {
+    if (tab === "companions") {
+      const c = COMPANIONS[item.id];
+      return '<div class="shop-thumb"><span class="muffin-disc-mini"><img class="muffin-img pose-happy" src="' + c.dir + c.prefix + 'happy.webp" alt="' + item.name + '" draggable="false" /></span></div>';
+    }
+    if (tab === "backdrops") {
+      return '<div class="shop-thumb shop-thumb-bg" style="background-image:url(./assets/' + item.file + ')"></div>';
+    }
+    const cls = item.id === "cream" ? "" : " frame-" + item.id;
+    const c = companion();
+    return '<div class="shop-thumb shop-thumb-frame' + cls + '"><span class="muffin-disc-mini"><img class="muffin-img pose-happy" src="' + c.dir + c.prefix + 'happy.webp" alt="" draggable="false" /></span></div>';
+  }
+  function renderShop() {
+    const keys = SHOP_KEYS[shopTab];
+    document.querySelectorAll(".shop-tab").forEach((t) => {
+      const on = t.dataset.tab === shopTab;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    $("shopNote").textContent = SHOP_NOTES[shopTab];
+    $("shopValCoins").textContent = String(save.coins);
+    const list = $("shopList");
+    list.innerHTML = "";
+    list.dataset.tab = shopTab;
+    SHOP[shopTab].forEach((item) => {
+      const owned = save[keys.owned].includes(item.id);
+      const equipped = save[keys.equipped] === item.id;
+      const row = document.createElement("div");
+      row.className = "shop-item" + (equipped ? " is-equipped" : "");
+      row.dataset.item = item.id;
+      row.dataset.kind = shopTab;
+      let label, cls = "", disabled = false, state;
+      if (equipped) { label = "Equipped"; cls = " is-equipped"; disabled = true; state = "equipped"; }
+      else if (owned) { label = "Equip"; cls = " is-equip"; state = "equip"; }
+      else if (save.coins >= item.price) { label = "Buy " + item.price + '<span class="coin-ico"></span>'; state = "buy"; }
+      else { label = "Buy " + item.price + '<span class="coin-ico"></span>'; disabled = true; state = "need"; }
+      row.innerHTML = shopThumb(shopTab, item) +
+        '<div class="shop-info"><div class="shop-name">' + item.name + '</div><div class="shop-desc">' + item.desc + (state === "need" ? ' <strong>Need ' + (item.price - save.coins) + ' more coins.</strong>' : "") + '</div></div>' +
+        '<button class="shop-action' + cls + '" type="button" data-action="' + state + '" data-item="' + item.id + '"' + (disabled ? " disabled" : "") + ">" + label + "</button>";
+      list.appendChild(row);
+    });
+  }
+  function shopAct(id) {
+    const keys = SHOP_KEYS[shopTab];
+    const item = SHOP[shopTab].find((x) => x.id === id);
+    if (!item) return;
+    if (!save[keys.owned].includes(id)) {
+      if (save.coins < item.price) { showToast("Need " + (item.price - save.coins) + " more coins"); return; }
+      save.coins -= item.price;
+      save[keys.owned].push(id);
+      save[keys.equipped] = id;
+      showToast(item.name + " unlocked!");
+    } else {
+      save[keys.equipped] = id;
+    }
+    persistSave();
+    applyCosmetics();
+    updateHud();
+    refreshHomeCompanion(shopTab === "companions");
+    renderShop();
+  }
+  function openShop(tab) {
+    if (typeof tab === "string") shopTab = tab;
+    renderShop();
+    $("modalShop").classList.remove("hidden");
+  }
+  function closeShop() { $("modalShop").classList.add("hidden"); }
+  $("btnShop").addEventListener("click", () => openShop());
+  $("homeCoins").addEventListener("click", () => openShop());
+  $("btnCloseShop").addEventListener("click", closeShop);
+  $("modalShop").addEventListener("click", (e) => { if (e.target === $("modalShop")) closeShop(); });
+  document.querySelectorAll(".shop-tab").forEach((t) => t.addEventListener("click", () => { shopTab = t.dataset.tab; renderShop(); }));
+  $("shopList").addEventListener("click", (e) => {
+    const btn = e.target.closest(".shop-action");
+    if (!btn || btn.disabled) return;
+    shopAct(btn.dataset.item);
+  });
+
+  if (typeof Image !== "undefined") {
+    ["happy", "excited", "thinking"].forEach((p) => { const im = new Image(); im.src = "./assets/ink/ink_" + p + ".webp"; });
+    SHOP.backdrops.forEach((b) => { const im = new Image(); im.src = "./assets/" + b.file; });
+  }
+
   window.TTT = {
     get state() { return { save, board, tray, saucer, history, phase, busy }; },
     startLevel,
@@ -2099,6 +2433,7 @@
     showGame,
     doUndo,
     doSideSaucer,
+    openShop,
     get muffin() { const spot = $("avatarSpot"); return spot ? { pose: spot.dataset.pose, mood: spot.dataset.mood, reacting: muffinReacting } : null; }
   };
 
@@ -2110,4 +2445,5 @@
   } else {
     showHome();
   }
+  applyCosmetics();
 })(typeof window !== "undefined" ? window : globalThis);

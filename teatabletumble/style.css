@@ -733,3 +733,64 @@ html, body {
 .board-frame.has-side-stacks {
   max-height: 532px;
 }
+
+/* ---------- Step 3: Ribbon-Tied Pairs ---------- */
+.ribbon-bow {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 2px 3px rgba(74, 42, 32, 0.32));
+  transition: transform 0.14s ease, filter 0.18s ease, opacity 0.18s ease;
+}
+.ribbon-bow.ribbon-locked {
+  filter: brightness(0.74) saturate(0.76) drop-shadow(0 1px 2px rgba(58, 38, 24, 0.22));
+}
+.tile.ribbon-tile.uncovered.ribbon-hover {
+  transform: translateY(-3px) scale(1.03);
+}
+.ribbon-bow.ribbon-hover {
+  transform: translateY(-3px) scale(1.04);
+}
+
+/* ---------- Step 3: Flip Tiles ---------- */
+.tile.flip-closed .t-base {
+  filter: brightness(0.84) saturate(0.92);
+}
+.tile.flip-closed {
+  cursor: default;
+  filter: drop-shadow(0 2px 2px rgba(58, 38, 24, 0.24));
+}
+.tile.flip-open .flip-corner-mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.92);
+  border: 1.5px solid #6e988c;
+  color: #4b776b;
+  font-family: "Fredoka", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(58, 38, 24, 0.22);
+  pointer-events: none;
+}
+.tile.flip-open.covered .flip-corner-mark {
+  opacity: 0.62;
+}
+.tile.flip-anim {
+  animation: flipTileTurn 0.34s ease-out;
+  transform-style: preserve-3d;
+}
+@keyframes flipTileTurn {
+  0% { transform: perspective(420px) rotateY(82deg) scale(0.93); }
+  65% { transform: perspective(420px) rotateY(-6deg) scale(1.02); }
+  100% { transform: perspective(420px) rotateY(0deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile.flip-anim { animation: none; }
+}

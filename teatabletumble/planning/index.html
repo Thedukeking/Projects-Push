@@ -176,7 +176,7 @@
   <div class="wrap">
     <header class="page-head">
       <div class="plaque">Table Tumble — Planning</div>
-      <div class="meta-tag">Step 2 · Separate Planning Page</div>
+      <div class="meta-tag">Step 3 · Separate Planning Page</div>
     </header>
 
     <div class="grid-2">
@@ -218,7 +218,9 @@
         <li><strong>Step 1 early smoothing:</strong> levels 3 and 4 choose a less mixed opening board, so the early ramp stays at careful peak 4. Level 5 (first challenge) prefers a board a match-taking player cannot clear, using a fast greedy playout on its candidates. Levels 1–6 are unchanged in Step 2.</li>
         <li><strong>Step 2 Stacked Columns (Level 7+):</strong> the stacks are full-size stacked columns built directly into the main pile, replacing the earlier separate bottom-corner side stacks. Each column is made of real full-size tiles (same size, wood bevel, shadow, art and styling as every other tile) and sits at the bottom-left or bottom-right grid corner of the pile, on the linen cloth. A single column always sits on the left; two columns sit symmetrically on both sides. Main-pile tiles that would touch a column are left out of those spots and replaced from elsewhere in the shape, so a column only covers its own lower tiles. The bright, tappable top tile is the front one at the bottom; each tile beneath it steps upward by about 6 px, so the covered wooden edges stair-step behind it, dimmed like other covered tiles. There is no count badge. On stack levels the board grows a little into the gap above the tray, keeping the full mobile tile size (64 px on a 390 px wide phone). Columns grow from 4 to 7 tiles. Column tiles count toward the level total, so totals stay multiples of 3. Only the top tile of a column is free; each column is a strict top-down chain in the coverage graph, so the recorded solution still proves every level solvable. Undo returns a column tile to the top of its own column.</li>
         <li><strong>Step 2 Face-Down Mystery Tiles (Level 12+):</strong> only covered tiles in the main pile start face-down, showing the painted mystery back with a dimmed warm tint so they read as covered and not tappable. Level 12 starts with 5 and has no stacks, so the player can focus on the new toy. On later mystery levels about 15–30% of covered main-pile tiles are face-down, a little more on challenges and fewer on breathers. A mystery tile flips face-up as soon as it is uncovered, and turns face-down again if Undo covers it.</li>
-        <li><strong>Step 2 rotating toy combinations:</strong> not every toy is on every board. Levels 1–6 are the classic pile. Level 7 introduces 1 stacked column (4 tiles), Level 8 keeps 1 stack, Levels 9–11 use 2 stacked columns, and Level 12 introduces Mystery Tiles alone. From Level 13 a deterministic recipe table in <code>toyCombo(level)</code> rotates: normal levels cycle through 1 stack, mystery only, 1 stack + mystery, classic, 2 stacks, 1 stack + mystery, mystery only, and 2 stacks + mystery; breathers cycle through classic, mystery only, 1 stack, and 1 stack + mystery; challenges use 2 stacks + mystery, or 1 stack + mystery on every tenth level from 40. Step 3 can add Ribbon-Tied Pairs and Flip Tiles to the same table.</li>
+        <li><strong>Step 3 Ribbon-Tied Pairs (Level 18+):</strong> pairs of horizontally adjacent tiles on the same layer in the main pile (never inside stacked columns) linked across their seam by a softly painted pastel silk bow (<code>assets/ribbon-bow.png</code>). A pair stays locked/dimmed together if either tile is covered. Tapping either tile unties the bow and moves both tiles into the 7-slot tray in one atomic move (processing match-3 clears cleanly). Undo restores both tiles to the board with the ribbon re-tied. Level 18 is a gentle Ribbon-only intro (3 pairs, witness peak 4).</li>
+        <li><strong>Step 3 Flip Tiles (Level 24+):</strong> selected main-pile tiles (never on stacked columns, Mystery Tiles, or Ribbon Pairs) that alternate between open (face-up with a subtle sage corner flip indicator) and closed (face-down showing <code>assets/tile-flip.png</code> with a softly painted two-arrow sage-teal circle, untappable while closed) on every valid board pickup. Initial phases are staggered so both open and closed Flip Tiles appear on move 0. An anti-softlock safeguard automatically flips them open if all remaining uncovered tiles are ever closed. Undo restores the exact previous flip state. Level 24 is a gentle Flip-only intro (8 Flip Tiles, witness peak 4).</li>
+        <li><strong>Step 3 rotating toy combinations (max 2 toys per board):</strong> Levels 1–17 remain 100% identical to Step 2. Level 18 introduces Ribbon-Tied Pairs alone; Levels 19–23 rotate classic, Step 2 toys, and Ribbon combos; Level 24 introduces Flip Tiles alone. From Level 25–200, <code>toyCombo(level)</code> rotates across classic, single-toy boards, and 2-toy combinations of Stacked Columns, Mystery Tiles, Ribbon-Tied Pairs, and Flip Tiles — never more than 2 toys on one board.</li>
         <li><strong>Portrait-only layout:</strong> desktop uses the same centred phone-style frame as mobile (440 px wide), with the same vertical layout.</li>
         <li><strong>In-place Side Saucer:</strong> tapping Side Saucer turns the button slot itself into the live 3-tile saucer, same size, so the board never shifts. Tapping a saucer tile sends it back to the tray; when the saucer is empty the button returns.</li>
         <li>Rules, 7-slot tray, Undo and Side Saucer are unchanged.</li>
@@ -233,31 +235,28 @@
           <tr><td>7+</td><td>54 – 78</td><td>10 – 12</td><td>4 – 5</td><td>All 6 cosy shapes rotating (never repeated back-to-back)</td></tr>
         </tbody>
       </table>
-      <h3>Verified Step 2 pacing (careful peak = lowest peak tray fill of a winning line)</h3>
+      <h3>Verified Step 3 pacing (witness peak = tray fill of the constructive legal solution)</h3>
       <table>
         <thead>
-          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Toy combination</th><th>Stacked Columns</th><th>Mystery Tiles</th><th>Careful peak</th><th>Greedy match-taker</th></tr>
+          <tr><th>Level</th><th>Role</th><th>Tiles</th><th>Toy combination</th><th>Stacks</th><th>Mystery</th><th>Ribbons</th><th>Flip</th><th>Witness peak</th></tr>
         </thead>
         <tbody>
-          <tr><td>1</td><td>normal</td><td>24</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
-          <tr><td>3</td><td>normal</td><td>36</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
-          <tr><td>5</td><td>challenge</td><td>45</td><td>classic</td><td>—</td><td>0</td><td>5</td><td>fails</td></tr>
-          <tr><td>6</td><td>breather</td><td>48</td><td>classic</td><td>—</td><td>0</td><td>4</td><td>wins</td></tr>
-          <tr><td>7</td><td>normal</td><td>54</td><td>1 Side Stack</td><td>1 × 4 (left)</td><td>0</td><td>4</td><td>fails</td></tr>
-          <tr><td>9</td><td>normal</td><td>66</td><td>2 Side Stacks</td><td>2 × 4</td><td>0</td><td>4</td><td>fails</td></tr>
-          <tr><td>10</td><td>challenge</td><td>63</td><td>2 Side Stacks</td><td>2 × 4</td><td>0</td><td>5</td><td>fails</td></tr>
-          <tr><td>12</td><td>normal</td><td>75</td><td>Mystery only</td><td>—</td><td>5</td><td>4</td><td>fails</td></tr>
-          <tr><td>15</td><td>challenge</td><td>66</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>11</td><td>4</td><td>fails</td></tr>
-          <tr><td>20</td><td>challenge</td><td>63</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>10</td><td>5</td><td>fails</td></tr>
-          <tr><td>30</td><td>challenge</td><td>78</td><td>2 Side Stacks + Mystery</td><td>2 × 4</td><td>15</td><td>5</td><td>fails</td></tr>
-          <tr><td>50</td><td>challenge</td><td>69</td><td>1 Side Stack + Mystery</td><td>1 × 5</td><td>15</td><td>5</td><td>fails</td></tr>
-          <tr><td>100</td><td>challenge</td><td>72</td><td>1 Side Stack + Mystery</td><td>1 × 7</td><td>16</td><td>4</td><td>fails</td></tr>
+          <tr><td>1</td><td>normal</td><td>24</td><td>classic</td><td>—</td><td>0</td><td>0</td><td>0</td><td>4</td></tr>
+          <tr><td>7</td><td>normal</td><td>54</td><td>stack1 (intro)</td><td>1 × 4</td><td>0</td><td>0</td><td>0</td><td>5</td></tr>
+          <tr><td>12</td><td>normal</td><td>75</td><td>mystery (intro)</td><td>—</td><td>5</td><td>0</td><td>0</td><td>5</td></tr>
+          <tr><td>15</td><td>challenge</td><td>66</td><td>stack2_mystery</td><td>2 × 4</td><td>11</td><td>0</td><td>0</td><td>6</td></tr>
+          <tr><td>18</td><td>normal</td><td>75</td><td>ribbon (intro)</td><td>—</td><td>0</td><td>3 pairs</td><td>0</td><td>4</td></tr>
+          <tr><td>20</td><td>challenge</td><td>63</td><td>mystery_ribbon</td><td>—</td><td>11</td><td>5 pairs</td><td>0</td><td>6</td></tr>
+          <tr><td>24</td><td>normal</td><td>78</td><td>flip (intro)</td><td>—</td><td>0</td><td>0</td><td>8</td><td>4</td></tr>
+          <tr><td>25</td><td>challenge</td><td>57</td><td>stack2_flip</td><td>2 × 4</td><td>0</td><td>0</td><td>12</td><td>6</td></tr>
+          <tr><td>28</td><td>normal</td><td>66</td><td>ribbon_flip</td><td>—</td><td>0</td><td>4 pairs</td><td>13</td><td>6</td></tr>
+          <tr><td>30</td><td>challenge</td><td>78</td><td>mystery_flip</td><td>—</td><td>13</td><td>0</td><td>16</td><td>6</td></tr>
         </tbody>
       </table>
       <ul>
-        <li>Levels 1–6 are identical to Step 1. Level 7 (Side Stacks intro) and Level 12 (Mystery Tiles intro) sit at careful peak 4. Breathers stay gentler (average careful peak 3.6, against 4.5 for normal levels and 4.6 for challenges).</li>
-        <li><strong>Combo distribution, Levels 1–200:</strong> classic 33, 1 Side Stack 23, 2 Side Stacks 17, Mystery only 42, 1 Side Stack + Mystery 51, 2 Side Stacks + Mystery 34. Side Stacks appear on 125 levels and Mystery Tiles on 127 levels.</li>
-        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed, Side Stack order included), 0 fallbacks. Generation averages about 6.6 ms per level, worst about 13 ms. A greedy match-taker fails on 168/200 levels.</li>
+        <li>Levels 1–17 are 100% identical to Step 2. Level 18 (Ribbon-Tied Pairs intro) and Level 24 (Flip Tiles intro) are gentle single-toy intros at witness peak 4. Breathers stay gentler (average witness peak 4.87 vs 5.97 normal and 6.00 challenge).</li>
+        <li><strong>Combo distribution, Levels 1–200:</strong> classic 23, stack1 7, stack2 4, mystery 13, ribbon 18, flip 16, stack1_mystery 7, stack2_mystery 11, stack1_ribbon 11, stack2_ribbon 13, mystery_ribbon 18, stack1_flip 17, stack2_flip 11, mystery_flip 12, ribbon_flip 19. Stacked Columns appear on 81 levels, Mystery Tiles on 79 levels, Ribbon Pairs on 79 levels (385 pairs), and Flip Tiles on 75 levels (1,032 tiles). Never more than 2 toys per board.</li>
+        <li><strong>Levels 1–200:</strong> 200/200 legally solvable without Undo or Side Saucer (recorded solution replayed natively enforcing Stacked Columns, Ribbon-Tied Pairs, and Flip Tile parity + anti-softlock), 0 fallbacks, 0 failures. Generation averages ~12 ms per level.</li>
       </ul>
     </section>
 
@@ -303,6 +302,7 @@
           <li><strong>19 Dec 2026 — Step 2:</strong> Side Stacks from Level 7 and Face-Down Mystery Tiles from Level 12, built locally for review. Muffin uses her full-face portraits only. Mystery tile back is one painted storybook image matched to the existing tile bases.</li>
           <li><strong>19 Dec 2026 — Step 2 refinements:</strong> portrait-only layout on desktop, Side Stacks moved to the bottom corners with the main pile kept full size on mobile, dimmed Mystery Tiles, rotating toy combinations, Muffin reduced to 3 faces with no wiggle, and the Side Saucer swapped in place in its button slot. Built locally for review.</li>
           <li><strong>19 Dec 2026 — Step 2 stacked columns:</strong> the user loved Step 2 v2 but found the smaller bottom-corner side stacks out of place. They are replaced by full-size stacked columns built directly into the main pile at its bottom corners, with stair-stepped edges and no count badge. Combos, intros, Mystery Tiles, Muffin, portrait layout and the in-place Side Saucer are unchanged. Built locally for review.</li>
+          <li><strong>19 Dec 2026 — Step 3 Ribbon-Tied Pairs &amp; Flip Tiles:</strong> added Ribbon-Tied Pairs (intro L18, painted pastel silk bow <code>assets/ribbon-bow.png</code>, atomic 2-tile pickup &amp; undo) and Flip Tiles (intro L24, painted two-arrow sage-teal tile back <code>assets/tile-flip.png</code>, staggered open/closed toggling on every board move + anti-softlock). Levels 1–17 remain 100% identical to Step 2; L18–200 rotate at most 2 toys per board with 200/200 constructive solvability. Built locally for review.</li>
         </ul>
       </section>
 
@@ -310,8 +310,9 @@
         <h2>6. Locked Roadmap</h2>
         <ul>
           <li><strong>Step 1 — Core + Muffin (live):</strong> smoothed difficulty v2, renamed Table Tumble, reactive Muffin in the top-right medallion.</li>
-          <li><strong>Step 2 — Board toys 1 (built locally, awaiting review):</strong> Side Stacks from Level 7 and Face-Down Mystery Tiles from Level 12, with difficulty recalibrated from each introduction.</li>
-          <li><strong>Step 3 — Board toys 2:</strong> Ribbon-Tied Pairs and Flip / intermittent tiles.</li>
+          <li><strong>Step 2 — Board toys 1 (live):</strong> Stacked Columns from Level 7 and Face-Down Mystery Tiles from Level 12, with difficulty recalibrated from each introduction.</li>
+          <li><strong>Step 3 — Board toys 2 (built locally, awaiting review):</strong> Ribbon-Tied Pairs from Level 18 and Flip Tiles from Level 24, rotating at most 2 toys per board across Levels 1–200.</li>
+          <li><strong>Post-Step 3 polish (queued):</strong> board background &amp; tray pastel styling pass, extra Muffin face expressions, and tooltip / tutorial pop-up phrasing &amp; placement review.</li>
           <li><strong>Step 4 — Companion shop:</strong> Ink as a coin unlock, plus light companion perks.</li>
           <li><strong>Muffin reactions (3 full-face portraits, clean face swaps only):</strong>
             <ul>

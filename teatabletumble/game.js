@@ -48,6 +48,28 @@
     ]
   };
 
+  // Tile Sets: purely cosmetic. Internal tile type keys never change, so levels, saves and verify-levels stay identical;
+  // only the icon drawn for each key depends on the equipped set.
+  // Bookshop art is mapped so the types that show up in Levels 1-2 get the strongest, most colour-distinct icons:
+  // Level 1 uses clover, lavender, croissant, lemontart, daisy; Level 2 adds teapot, teacup, muffin, honeypot, mushroom.
+  const TILE_SETS = [
+    { id: "bookshop", name: "Cosy Bookshop", price: 0, dir: "./assets/tiles-bookshop/",
+      desc: "Inkwells, books, globes and cosy study treasures.",
+      // Files are named by internal type key. Art per key: lavender=books, clover=globe, croissant=inkwell, lemontart=lamp,
+      // daisy=letter, teapot=typewriter, muffin=candle, teacup=watch, strawberry=glasses, honeypot=magnifier,
+      // mushroom=hourglass, jamjar=key.
+      preview: ["lavender", "clover", "croissant", "daisy"] },
+    { id: "teabakery", name: "Tea & Bakery", price: 150, dir: "./assets/tile-",
+      desc: "The original tea-time treats: muffins, teacups, berries and bakes.",
+      preview: ["muffin", "teacup", "strawberry", "honeypot"] }
+  ];
+  function tileSetById(id) { return TILE_SETS.find((t) => t.id === id) || TILE_SETS[0]; }
+  function tileSetIconSrc(setId, type) {
+    const set = tileSetById(setId);
+    return set.dir + type + ".png";
+  }
+  function tileIconSrc(type) { return tileSetIconSrc(save.tileSet, type); }
+
   function mulberry32(seed) {
     let a = seed >>> 0;
     return function () {
@@ -1027,6 +1049,8 @@
       equippedCompanion: "muffin",
       equippedBackdrop: "quilt",
       equippedFrame: "cream",
+      tileSet: "bookshop",
+      unlockedTileSets: ["bookshop"],
       giftProgress: 0
     };
   }
@@ -1041,6 +1065,8 @@
     fix("equippedCompanion", "ownedCompanions", SHOP.companions, "muffin");
     fix("equippedBackdrop", "ownedBackdrops", SHOP.backdrops, "quilt");
     fix("equippedFrame", "ownedFrames", SHOP.frames, "cream");
+    // Legacy saves (before Tile Sets) get the free Cosy Bookshop set unlocked and equipped.
+    fix("tileSet", "unlockedTileSets", TILE_SETS, "bookshop");
     sv.giftProgress = Math.max(0, Math.min(GIFT_EVERY - 1, parseInt(sv.giftProgress, 10) || 0));
     return sv;
   }
@@ -1272,7 +1298,7 @@
 
         const ico = document.createElement("img");
         ico.className = "t-icon";
-        ico.src = "./assets/tile-" + t.type + ".png";
+        ico.src = tileIconSrc(t.type);
         ico.alt = t.type;
 
         btn.appendChild(base);
@@ -1380,7 +1406,7 @@
         base.alt = "";
         const ico = document.createElement("img");
         ico.className = "t-icon";
-        ico.src = "./assets/tile-" + t.type + ".png";
+        ico.src = tileIconSrc(t.type);
         ico.alt = t.type;
         btn.appendChild(base);
         btn.appendChild(ico);
@@ -1410,6 +1436,7 @@
       btn.type = "button";
       btn.className = "saucer-tile";
       btn.dataset.uid = String(s.uid);
+      btn.dataset.type = s.type;
       btn.setAttribute("aria-label", "Return " + s.type + " to tray");
 
       const base = document.createElement("img");
@@ -1419,7 +1446,7 @@
 
       const ico = document.createElement("img");
       ico.className = "t-icon";
-      ico.src = "./assets/tile-" + s.type + ".png";
+      ico.src = tileIconSrc(s.type);
       ico.alt = s.type;
 
       btn.appendChild(base);
@@ -1448,7 +1475,7 @@
 
       const ico = document.createElement("img");
       ico.className = "t-icon";
-      ico.src = "./assets/tile-" + t.type + ".png";
+      ico.src = tileIconSrc(t.type);
       ico.alt = t.type;
 
       div.appendChild(base);
@@ -1496,7 +1523,7 @@
     fly.style.height = srcRect.height + "px";
 
     const b = document.createElement("img"); b.className = "t-base"; b.src = "./assets/tile-base.png";
-    const ic = document.createElement("img"); ic.className = "t-icon"; ic.src = "./assets/tile-" + type + ".png";
+    const ic = document.createElement("img"); ic.className = "t-icon"; ic.src = tileIconSrc(type);
     fly.appendChild(b); fly.appendChild(ic);
     elFx.appendChild(fly);
 
@@ -2336,17 +2363,25 @@
   const SHOP_KEYS = {
     companions: { owned: "ownedCompanions", equipped: "equippedCompanion" },
     backdrops: { owned: "ownedBackdrops", equipped: "equippedBackdrop" },
-    frames: { owned: "ownedFrames", equipped: "equippedFrame" }
+    frames: { owned: "ownedFrames", equipped: "equippedFrame" },
+    tilesets: { owned: "unlockedTileSets", equipped: "tileSet" }
   };
+  SHOP.tilesets = TILE_SETS;
   const SHOP_NOTES = {
     companions: "Every companion plays exactly the same — pick whoever you like best.",
     backdrops: "Change the look of your board. Your tiles always stay easy to read.",
-    frames: "Cosy rims for the portrait bubble. They suit any companion."
+    frames: "Cosy rims for the portrait bubble. They suit any companion.",
+    tilesets: "Pick the tile art you like best. Every set plays exactly the same."
   };
   function shopThumb(tab, item) {
     if (tab === "companions") {
       const c = COMPANIONS[item.id];
       return '<div class="shop-thumb"><span class="muffin-disc-mini"><img class="muffin-img pose-happy" src="' + c.dir + c.prefix + 'happy.webp" alt="' + item.name + '" draggable="false" /></span></div>';
+    }
+    if (tab === "tilesets") {
+      const tiles = item.preview.map((type) =>
+        '<span class="ts-mini"><img class="ts-base" src="./assets/tile-base.png" alt="" draggable="false" /><img class="ts-icon" src="' + tileSetIconSrc(item.id, type) + '" alt="" draggable="false" /></span>').join("");
+      return '<div class="shop-thumb shop-thumb-tiles">' + tiles + '</div>';
     }
     if (tab === "backdrops") {
       return '<div class="shop-thumb shop-thumb-bg" style="background-image:url(./assets/' + item.file + ')"></div>';
@@ -2400,9 +2435,18 @@
     }
     persistSave();
     applyCosmetics();
+    if (shopTab === "tilesets") refreshTileIcons();
     updateHud();
     refreshHomeCompanion(shopTab === "companions");
     renderShop();
+  }
+  // Swap every tile icon already on screen (board, stacked columns, Side Board, tray, flying tiles) to the equipped set.
+  function refreshTileIcons() {
+    document.querySelectorAll("img.t-icon").forEach((ic) => {
+      const host = ic.closest("[data-type]");
+      const type = host ? host.dataset.type : ic.alt;
+      if (type) ic.src = tileIconSrc(type);
+    });
   }
   function openShop(tab) {
     if (typeof tab === "string") shopTab = tab;

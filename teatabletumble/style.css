@@ -1335,3 +1335,30 @@ html, body {
   line-height: 1.05;
   white-space: nowrap;
 }
+
+/* Tile Sets shop tab: mini previews of sample tiles on each card */
+.shop-tab { white-space: nowrap; }
+.shop-thumb-tiles {
+  width: 92px;
+  height: 62px;
+  border-radius: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1px 2px;
+  padding: 3px 5px;
+  background: linear-gradient(180deg, #fbeed6 0%, #f1dbb6 100%);
+  border: 2px solid #c69a63;
+  box-shadow: 0 0 0 3px rgba(255, 253, 248, 0.88), inset 0 1px 3px rgba(120, 82, 44, 0.18);
+  overflow: hidden;
+}
+.shop-thumb-tiles .ts-mini { position: relative; display: block; height: 100%; min-height: 0; }
+.shop-thumb-tiles .ts-base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.shop-thumb-tiles .ts-icon {
+  position: absolute;
+  left: 7.5%;
+  top: 5.5%;
+  width: 85%;
+  height: 78%;
+  display: block;
+}

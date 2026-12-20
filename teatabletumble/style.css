@@ -1877,3 +1877,22 @@ body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .home-bottom-row .home-play-btn.is-nudged { animation: none; box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.38), 0 5px 0 #678a49, 0 0 0 5px rgba(255, 236, 176, 0.55); }
 }
+
+/* Match in-game Settings cog style to Home stitched amber button (same 34px size) */
+#btnSettings {
+  background: radial-gradient(circle at 38% 30%, #f0c27a 0%, #d99a4a 45%, #b9742f 100%);
+  border: 2px solid #7a4e22;
+  box-shadow: inset 0 1.5px 0 rgba(255, 236, 196, 0.55), 0 3px 0 #8a5526, 0 5px 8px rgba(92, 63, 38, 0.16);
+  color: #6b4218;
+  position: relative;
+}
+#btnSettings::after {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  border-radius: 50%;
+  border: 1.2px dashed rgba(255, 232, 184, 0.75);
+  pointer-events: none;
+}
+#btnSettings .cog-svg { filter: drop-shadow(0 1px 0 rgba(255, 230, 180, 0.5)); }
+#btnSettings:active { transform: translateY(2px); box-shadow: inset 0 1.5px 0 rgba(255, 236, 196, 0.55), 0 1px 0 #8a5526; }

@@ -27,9 +27,7 @@
   const COST_HEARTS = 40;
   const REWARD_CLEAR = 25;
   const STORAGE_KEY = "ttt_v1_save";
-  const GIFT_EVERY = 5;
-  const GIFT_COINS = 35;
-  const GIFT_UNDO = 1;
+  const REWARD_BOOKCASE_COMPLETE = 100;
   const SHOP = {
     companions: [
       { id: "muffin", name: "Muffin", price: 0, desc: "Warm, bouncy, and always rooting for you." },
@@ -1033,6 +1031,295 @@
     };
   })();
 
+  const BOOKSHELF_SLOTS = [
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-1",
+    "cost": 1,
+    "l": 8.75,
+    "t": 9.052,
+    "w": 6.469,
+    "h": 25.46,
+    "title": "Pride & Pastries",
+    "author": "Jane Scone",
+    "blurb": "A truth universally acknowledged: a fresh scone is best with jam first."
+  },
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-2",
+    "cost": 1,
+    "l": 15.844,
+    "t": 10.325,
+    "w": 5.63,
+    "h": 24.187,
+    "title": "The Wind in the Willows",
+    "author": "Kenneth Grahame",
+    "blurb": "Messing about in boats, with a picnic basket and a warm scarf."
+  },
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-3",
+    "cost": 2,
+    "l": 22.098,
+    "t": 11.598,
+    "w": 5.316,
+    "h": 22.914,
+    "title": "The Hound of the Biscuitvilles",
+    "author": "Pawthur Conan Doyle",
+    "blurb": "A mysterious midnight crunch leads two sleuths to the biscuit tin."
+  },
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-5",
+    "cost": 2,
+    "l": 28.039,
+    "t": 9.816,
+    "w": 5.474,
+    "h": 24.696,
+    "title": "The Secret Garden",
+    "author": "Frances Hodgson Burnett",
+    "blurb": "A hidden garden wakes up, one rosebud at a time."
+  },
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-6",
+    "cost": 3,
+    "l": 34.139,
+    "t": 12.107,
+    "w": 4.967,
+    "h": 22.405,
+    "title": "A Tale of Two Teacups",
+    "author": "Charles Whiskers",
+    "blurb": "It was the best of teas, it was the cosiest of teas."
+  },
+  {
+    "shelf": 1,
+    "kind": "book",
+    "sprite": "spine-4",
+    "cost": 3,
+    "l": 39.73,
+    "t": 9.562,
+    "w": 5.696,
+    "h": 24.95,
+    "title": "Little Women",
+    "author": "Louisa May Alcott",
+    "blurb": "Four sisters, a crackling fire, and a plate of gingerbread."
+  },
+  {
+    "shelf": 1,
+    "kind": "lean",
+    "sprite": "lean-1",
+    "cost": 4,
+    "l": 41.739,
+    "t": 11.19,
+    "w": 10.812,
+    "h": 23.322,
+    "title": "20,000 Naps Under the Sofa",
+    "author": "Jules Purrne",
+    "blurb": "A daring expedition into the dust-bunny depths beneath the settee."
+  },
+  {
+    "shelf": 1,
+    "kind": "trinket",
+    "sprite": "trinket-fern",
+    "cost": 5,
+    "l": 70.062,
+    "t": 16.407,
+    "w": 19.0,
+    "h": 18.105,
+    "title": "Potted Fern",
+    "author": "Muffin's Garden",
+    "blurb": "A little fern that loves a sunny shelf and a drop of water."
+  },
+  {
+    "shelf": 2,
+    "kind": "book",
+    "sprite": "spine-8",
+    "cost": 2,
+    "l": 58.542,
+    "t": 43.281,
+    "w": 5.231,
+    "h": 22.914,
+    "title": "Anne of Green Gables",
+    "author": "L. M. Montgomery",
+    "blurb": "A red-haired dreamer finds a home among the blossoms."
+  },
+  {
+    "shelf": 2,
+    "kind": "book",
+    "sprite": "spine-4",
+    "cost": 3,
+    "l": 64.398,
+    "t": 40.99,
+    "w": 5.754,
+    "h": 25.205,
+    "title": "Sense & Shortbread",
+    "author": "Jane Scone",
+    "blurb": "Good sense, good manners, and very good shortbread."
+  },
+  {
+    "shelf": 2,
+    "kind": "book",
+    "sprite": "spine-2",
+    "cost": 4,
+    "l": 70.778,
+    "t": 42.008,
+    "w": 5.63,
+    "h": 24.187,
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "blurb": "Down the rabbit hole to a very peculiar tea party."
+  },
+  {
+    "shelf": 2,
+    "kind": "book",
+    "sprite": "spine-1",
+    "cost": 5,
+    "l": 77.033,
+    "t": 40.736,
+    "w": 6.469,
+    "h": 25.46,
+    "title": "Treasure Island",
+    "author": "Robert Louis Stevenson",
+    "blurb": "Yo-ho-ho, and a bottle of ginger beer."
+  },
+  {
+    "shelf": 2,
+    "kind": "book",
+    "sprite": "spine-5",
+    "cost": 5,
+    "l": 84.126,
+    "t": 42.518,
+    "w": 5.249,
+    "h": 23.678,
+    "title": "The Great Catsby",
+    "author": "F. Scott Fitzfurrald",
+    "blurb": "Glittering parties, fairy lights, and one very mysterious cat."
+  },
+  {
+    "shelf": 2,
+    "kind": "stack",
+    "sprite": "stack-flat",
+    "cost": 5,
+    "l": 9.062,
+    "t": 52.587,
+    "w": 27.5,
+    "h": 13.609,
+    "title": "A Stack of Stories",
+    "author": "The Bookshop Shelf",
+    "blurb": "Three favourite tales resting flat, waiting for a quiet afternoon."
+  },
+  {
+    "shelf": 2,
+    "kind": "trinket",
+    "sprite": "trinket-candle",
+    "cost": 7,
+    "l": 18.135,
+    "t": 40.281,
+    "w": 11.23,
+    "h": 13.013,
+    "title": "Beeswax Candle",
+    "author": "The Bookshop Shelf",
+    "blurb": "A soft golden glow for reading long after sunset."
+  },
+  {
+    "shelf": 3,
+    "kind": "book",
+    "sprite": "spine-3",
+    "cost": 3,
+    "l": 8.75,
+    "t": 70.636,
+    "w": 5.434,
+    "h": 23.423,
+    "title": "Jane Eyre",
+    "author": "Charlotte Brontë",
+    "blurb": "A quiet governess with a brave and honest heart."
+  },
+  {
+    "shelf": 3,
+    "kind": "book",
+    "sprite": "spine-6",
+    "cost": 4,
+    "l": 14.809,
+    "t": 71.4,
+    "w": 5.023,
+    "h": 22.659,
+    "title": "Muffin's Guide to Afternoon Naps",
+    "author": "M. Golden",
+    "blurb": "Chapter one: find a sunbeam. Chapter two: curl up."
+  },
+  {
+    "shelf": 3,
+    "kind": "book",
+    "sprite": "spine-8",
+    "cost": 5,
+    "l": 20.457,
+    "t": 72.164,
+    "w": 4.999,
+    "h": 21.895,
+    "title": "Wuthering Teapots",
+    "author": "Emily Crumb",
+    "blurb": "Wild winds, lonely moors, and a kettle that never stops whistling."
+  },
+  {
+    "shelf": 3,
+    "kind": "book",
+    "sprite": "spine-1",
+    "cost": 5,
+    "l": 26.08,
+    "t": 68.6,
+    "w": 6.469,
+    "h": 25.46,
+    "title": "The Adventures of Sherlock Paws",
+    "author": "Pawthur Conan Doyle",
+    "blurb": "Elementary, my dear Muffin — the missing muffin crumbs!"
+  },
+  {
+    "shelf": 3,
+    "kind": "book",
+    "sprite": "spine-4",
+    "cost": 5,
+    "l": 33.174,
+    "t": 69.364,
+    "w": 5.638,
+    "h": 24.696,
+    "title": "Around the Shop in 80 Naps",
+    "author": "Jules Purrne",
+    "blurb": "A whiskered wanderer circles the bookshop, snoozing all the way."
+  },
+  {
+    "shelf": 3,
+    "kind": "lean",
+    "sprite": "lean-3",
+    "cost": 5,
+    "l": 35.225,
+    "t": 70.486,
+    "w": 11.382,
+    "h": 23.573,
+    "title": "Ink's Midnight Almanac",
+    "author": "I. Blackcat",
+    "blurb": "Star charts, moon phases, and notes on the best midnight windowsills."
+  },
+  {
+    "shelf": 3,
+    "kind": "trinket",
+    "sprite": "trinket-snowglobe",
+    "cost": 7,
+    "l": 76.469,
+    "t": 79.349,
+    "w": 12.594,
+    "h": 14.71,
+    "title": "Sleepy Cat Snowglobe",
+    "author": "I. Blackcat",
+    "blurb": "Give it a gentle shake and snow drifts over a dreaming kitten."
+  }
+];
+
   function defaultSave() {
     return {
       level: 1,
@@ -1051,11 +1338,12 @@
       equippedFrame: "cream",
       tileSet: "bookshop",
       unlockedTileSets: ["bookshop"],
-      giftProgress: 0
+      stars: 0,
+      shelfPlaced: 0
     };
   }
 
-  function normalizeSave(sv) {
+  function normalizeSave(sv, rawParsed) {
     const fix = (key, ownedKey, catalog, fallback) => {
       if (!Array.isArray(sv[ownedKey])) sv[ownedKey] = [];
       sv[ownedKey] = sv[ownedKey].filter((id) => catalog.some((c) => c.id === id));
@@ -1067,21 +1355,28 @@
     fix("equippedFrame", "ownedFrames", SHOP.frames, "cream");
     // Legacy saves (before Tile Sets) get the free Cosy Bookshop set unlocked and equipped.
     fix("tileSet", "unlockedTileSets", TILE_SETS, "bookshop");
-    sv.giftProgress = Math.max(0, Math.min(GIFT_EVERY - 1, parseInt(sv.giftProgress, 10) || 0));
+    // Legacy migration: saves from before the Bookshelf update get 1 Star per level already cleared.
+    if (rawParsed && rawParsed.stars === undefined && sv.level > 1) {
+      sv.stars = Math.max(0, Math.floor(sv.level - 1));
+    } else {
+      sv.stars = Math.max(0, parseInt(sv.stars, 10) || 0);
+    }
+    sv.shelfPlaced = Math.max(0, Math.min(BOOKSHELF_SLOTS.length, parseInt(sv.shelfPlaced, 10) || 0));
     return sv;
   }
 
-  let save = loadSave();
+  let save = null;
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultSave();
       const parsed = JSON.parse(raw);
-      return normalizeSave(Object.assign(defaultSave(), parsed));
+      return normalizeSave(Object.assign(defaultSave(), parsed), parsed);
     } catch (_) {
       return defaultSave();
     }
   }
+  save = loadSave();
   function persistSave() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (_) {}
   }
@@ -1137,7 +1432,7 @@
     $("valCoins").textContent = String(save.coins);
     if ($("homeValHearts")) $("homeValHearts").textContent = String(save.hearts);
     if ($("homeValCoins")) $("homeValCoins").textContent = String(save.coins);
-    if ($("homeLevelBadge")) $("homeLevelBadge").textContent = "Level " + save.level;
+    if ($("homeValStars")) $("homeValStars").textContent = String(save.stars);
     if ($("btnPlay")) $("btnPlay").textContent = "Play Level " + save.level;
 
     $("badgeUndo").textContent = save.undo > 0 ? String(save.undo) : COST_UNDO + "c";
@@ -1892,6 +2187,7 @@
     if (remBoard === 0 && saucer.length === 0 && tray.length === 0) {
       phase = "won";
       save.coins += REWARD_CLEAR;
+      save.stars += 1;
       save.level += 1;
       persistSave();
       Sound.win();
@@ -2099,11 +2395,12 @@
   function showHome() {
     $("modalFail").classList.add("hidden");
     $("modalWin").classList.add("hidden");
+    closeBookCard();
     $("gameView").classList.add("hidden");
     $("homeView").classList.remove("hidden");
     updateHud();
     applyCosmetics();
-    refreshHomeCompanion(true);
+    renderBookshelf();
   }
 
   function showGame(lvl) {
@@ -2154,6 +2451,7 @@
     $("modalSettings").classList.add("hidden");
     if ($("gameView").classList.contains("hidden")) {
       updateHud();
+      renderBookshelf();
     } else {
       startLevel(save.level);
     }
@@ -2239,51 +2537,24 @@
     const bd = SHOP.backdrops.find((b) => b.id === save.equippedBackdrop) || SHOP.backdrops[0];
     document.documentElement.style.setProperty("--board-bg", 'url("./assets/' + bd.file + '")');
     const frameCls = ["frame-gold", "frame-wildflower", "frame-starlight"];
-    [$("avatarSpot"), $("homePortrait")].forEach((el) => {
-      if (!el) return;
-      frameCls.forEach((c) => el.classList.remove(c));
-      if (save.equippedFrame !== "cream") el.classList.add("frame-" + save.equippedFrame);
-      el.dataset.frame = save.equippedFrame;
-      el.dataset.companion = save.equippedCompanion;
-      el.setAttribute("aria-label", companionName() + " — tap to say hello");
-    });
     const spot = $("avatarSpot");
+    if (spot) {
+      frameCls.forEach((c) => spot.classList.remove(c));
+      if (save.equippedFrame !== "cream") spot.classList.add("frame-" + save.equippedFrame);
+      spot.dataset.frame = save.equippedFrame;
+      spot.dataset.companion = save.equippedCompanion;
+      spot.setAttribute("aria-label", companionName() + " — tap to say hello");
+    }
     const img = $("muffinImg");
     if (spot && img) {
       img.src = companionSrc(spot.dataset.pose || "happy");
       img.alt = companionName();
     }
-    const homeImg = $("homeCompanionImg");
-    if (homeImg) { homeImg.src = companionSrc(homeImg.classList.contains("pose-excited") ? "excited" : "happy"); homeImg.alt = companionName(); }
     if ($("shopValCoins")) $("shopValCoins").textContent = String(save.coins);
   }
 
-  function renderGiftMeter() {
-    const pips = $("giftPips");
-    if (!pips) return;
-    const n = save.giftProgress || 0;
-    let html = "";
-    for (let i = 0; i < GIFT_EVERY; i++) html += '<span class="gift-pip' + (i < n ? " is-filled" : "") + '"></span>';
-    pips.innerHTML = html;
-    const left = GIFT_EVERY - n;
-    $("giftLabel").textContent = left + (left === 1 ? " clear" : " clears") + " to Companion Gift";
-    $("giftMeter").dataset.progress = String(n);
-  }
-
-  let homeLine = "";
-  let homeLineCompanion = null;
-  function refreshHomeCompanion(newLine) {
-    const c = companion();
-    if (newLine || !homeLine || homeLineCompanion !== save.equippedCompanion) homeLine = pickQuip(c.home, homeLine);
-    homeLineCompanion = save.equippedCompanion;
-    if ($("homeQuipLine")) $("homeQuipLine").textContent = "“" + homeLine + "”";
-    renderGiftMeter();
-  }
-
-  // Tap quip bubbles
+  // Board tap quip bubble (Home quips & 5-level gift meter removed in favour of Bay 1 Bookshelf)
   let boardQuipTimer = null;
-  let homeQuipTimer = null;
-  let homeBubbleTimer = null;
   function hideBoardQuip() {
     clearTimeout(boardQuipTimer);
     const q = $("boardQuip");
@@ -2307,7 +2578,6 @@
     top = Math.max(8, Math.min(top, fr.height - qh - 8));
     q.style.left = Math.round(left) + "px";
     q.style.top = Math.round(top) + "px";
-    // brief excited face flash (clean face swap only)
     clearTimeout(muffinTimer);
     muffinReacting = true;
     setMuffinPose("excited");
@@ -2315,48 +2585,171 @@
     boardQuipTimer = setTimeout(() => { q.classList.add("hidden"); }, QUIP_MS);
     muffinTimer = setTimeout(() => { settleMuffin(); }, 1400);
   }
-  function showHomeQuip() {
-    homeLine = pickQuip(companion().tap, homeLine);
-    if ($("homeQuipLine")) $("homeQuipLine").textContent = "“" + homeLine + "”";
-    const b = $("homeQuipBubble");
-    if (b) {
-      b.textContent = homeLine;
-      b.dataset.companion = save.equippedCompanion;
-      b.classList.remove("hidden");
-      clearTimeout(homeBubbleTimer);
-      homeBubbleTimer = setTimeout(() => b.classList.add("hidden"), QUIP_MS);
-    }
-    const img = $("homeCompanionImg");
-    if (img) {
-      img.src = companionSrc("excited");
-      img.className = "muffin-img pose-excited";
-      clearTimeout(homeQuipTimer);
-      homeQuipTimer = setTimeout(() => { img.src = companionSrc("happy"); img.className = "muffin-img pose-happy"; }, 1400);
-    }
-  }
   $("avatarSpot").addEventListener("click", (e) => { e.stopPropagation(); showBoardQuip(); });
   $("avatarSpot").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showBoardQuip(); } });
-  $("homePortrait").addEventListener("click", () => showHomeQuip());
 
-  // Shared 5-clear gift: identical for every companion.
   function onLevelClearedCosmetics() {
     $("winQuip").textContent = companionName() + ": “" + pickQuip(companion().win, "") + "”";
-    save.giftProgress = (save.giftProgress || 0) + 1;
-    const gift = $("winGift");
-    if (save.giftProgress >= GIFT_EVERY) {
-      save.giftProgress = 0;
-      save.coins += GIFT_COINS;
-      save.undo += GIFT_UNDO;
-      const verb = save.equippedCompanion === "ink" ? " left you a gift! " : " brought you a gift! ";
-      $("winGiftTitle").textContent = companionName() + verb + "+" + GIFT_COINS + " coins & +" + GIFT_UNDO + " Undo";
-      gift.classList.remove("hidden");
+    persistSave();
+    updateHud();
+  }
+
+  // ---------- Bay 1 Bookshelf Meta-Loop ----------
+  let shelfToastTimer = null;
+  let shelfHintTimer = null;
+  let bayBannerTimer = null;
+  let lastJustPlacedIdx = -1;
+
+  function showShelfToast(msg) {
+    const el = $("shelfToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(shelfToastTimer);
+    shelfToastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
+  }
+
+  function showShelfHint(msg) {
+    const el = $("shelfHint");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("is-visible");
+    clearTimeout(shelfHintTimer);
+    shelfHintTimer = setTimeout(() => { el.classList.remove("is-visible"); }, 2600);
+  }
+
+  function openBookCard(idx) {
+    const s = BOOKSHELF_SLOTS[idx];
+    if (!s) return;
+    $("bookCardKicker").textContent = s.kind === "trinket" ? "Bookshop Trinket" : "From your bookshelf";
+    $("bookCardImg").src = "./assets/bookshelf/" + s.sprite + ".webp";
+    $("bookCardImg").alt = s.title;
+    $("bookCardImg").className = s.kind === "stack" ? "is-stack" : (s.kind === "trinket" ? "is-trinket" : "is-spine");
+    $("bookCardTitle").textContent = s.title;
+    $("bookCardAuthor").textContent = s.kind === "trinket" ? s.author : "by " + s.author;
+    $("bookCardBlurb").textContent = "“" + s.blurb + "”";
+    $("bookCard").dataset.slot = String(idx);
+    $("bookCard").classList.remove("hidden");
+  }
+
+  function closeBookCard() {
+    const el = $("bookCard");
+    if (el) el.classList.add("hidden");
+  }
+
+  function renderBookshelf() {
+    const container = $("shelfSlots");
+    if (!container) return;
+    const placed = Math.max(0, Math.min(BOOKSHELF_SLOTS.length, save.shelfPlaced || 0));
+    container.innerHTML = "";
+    container.dataset.placed = String(placed);
+
+    for (let i = 0; i < placed; i++) {
+      const s = BOOKSHELF_SLOTS[i];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shelf-item kind-" + s.kind + (i === lastJustPlacedIdx ? " is-just-placed" : "");
+      btn.dataset.slot = String(i);
+      btn.style.left = s.l + "%";
+      btn.style.top = s.t + "%";
+      btn.style.width = s.w + "%";
+      btn.style.height = s.h + "%";
+      btn.setAttribute("aria-label", s.title + " by " + s.author);
+      btn.title = s.title;
+      const im = document.createElement("img");
+      im.src = "./assets/bookshelf/" + s.sprite + ".webp";
+      im.alt = s.title;
+      im.draggable = false;
+      btn.appendChild(im);
+      btn.addEventListener("click", () => { Sound.tap(); openBookCard(i); });
+      container.appendChild(btn);
+    }
+
+    const btnPlace = $("btnPlaceNext");
+    const completeBadge = $("bayCompleteBadge");
+    if (placed < BOOKSHELF_SLOTS.length) {
+      const nxt = BOOKSHELF_SLOTS[placed];
+      const canAfford = save.stars >= nxt.cost;
+      const ghost = document.createElement("button");
+      ghost.type = "button";
+      ghost.className = "shelf-next-slot kind-" + nxt.kind + (canAfford ? " is-ready" : " is-locked");
+      ghost.id = "shelfNextSlot";
+      ghost.dataset.slot = String(placed);
+      ghost.dataset.cost = String(nxt.cost);
+      // Slightly widen narrow upright slots so the star badge fits cleanly inside the glow box
+      let gl = nxt.l, gw = nxt.w, gt = nxt.t, gh = nxt.h;
+      if (nxt.kind === "book" || nxt.kind === "lean") {
+        const minW = 9.5;
+        if (gw < minW) { gl = Math.max(8, gl - (minW - gw) / 2); gw = minW; }
+      }
+      ghost.style.left = gl + "%";
+      ghost.style.top = gt + "%";
+      ghost.style.width = gw + "%";
+      ghost.style.height = gh + "%";
+      const noun = nxt.kind === "trinket" ? "Trinket" : (nxt.kind === "stack" ? "Book Stack" : "Book");
+      ghost.setAttribute("aria-label", "Place next " + noun.toLowerCase() + " for " + nxt.cost + " stars");
+      ghost.innerHTML = '<span class="slot-star-badge"><img src="./assets/bookshelf/star-badge.webp" alt="" draggable="false" /><span class="slot-star-cost">' + nxt.cost + '★</span></span>';
+      ghost.addEventListener("click", placeNextShelfItem);
+      container.appendChild(ghost);
+
+      if (btnPlace) {
+        btnPlace.classList.remove("hidden");
+        btnPlace.textContent = "Place Next " + noun + " (" + nxt.cost + "★)";
+        btnPlace.classList.toggle("is-ready", canAfford);
+        btnPlace.classList.toggle("is-locked", !canAfford);
+        btnPlace.dataset.cost = String(nxt.cost);
+      }
+      if (completeBadge) completeBadge.classList.add("hidden");
     } else {
-      gift.classList.add("hidden");
+      if (btnPlace) btnPlace.classList.add("hidden");
+      if (completeBadge) completeBadge.classList.remove("hidden");
+    }
+    lastJustPlacedIdx = -1;
+  }
+
+  function placeNextShelfItem() {
+    const idx = save.shelfPlaced || 0;
+    if (idx >= BOOKSHELF_SLOTS.length) return false;
+    const item = BOOKSHELF_SLOTS[idx];
+    if (save.stars < item.cost) {
+      const need = item.cost - save.stars;
+      Sound.undo();
+      showShelfHint("Need " + need + " more ★ — clear levels to earn Stars");
+      const pill = $("btnPlaceNext");
+      if (pill) {
+        pill.classList.remove("is-shake");
+        void pill.offsetWidth;
+        pill.classList.add("is-shake");
+      }
+      return false;
+    }
+    save.stars -= item.cost;
+    save.shelfPlaced = idx + 1;
+    lastJustPlacedIdx = idx;
+    const finishedBay = save.shelfPlaced >= BOOKSHELF_SLOTS.length;
+    if (finishedBay) {
+      save.coins += REWARD_BOOKCASE_COMPLETE;
+      Sound.win();
+      const banner = $("bayBanner");
+      if (banner) {
+        banner.classList.remove("hidden");
+        clearTimeout(bayBannerTimer);
+        bayBannerTimer = setTimeout(() => banner.classList.add("hidden"), 3800);
+      }
+    } else {
+      Sound.match();
     }
     persistSave();
     updateHud();
-    renderGiftMeter();
+    renderBookshelf();
+    const verb = item.kind === "trinket" ? "Placed" : "Shelved";
+    showShelfToast(verb + ' "' + item.title + '"!');
+    return true;
   }
+
+  if ($("btnPlaceNext")) $("btnPlaceNext").addEventListener("click", placeNextShelfItem);
+  if ($("btnCloseBookCard")) $("btnCloseBookCard").addEventListener("click", closeBookCard);
+  if ($("bookCard")) $("bookCard").addEventListener("click", (e) => { if (e.target === $("bookCard")) closeBookCard(); });
 
   // Shop
   let shopTab = "companions";
@@ -2437,7 +2830,6 @@
     applyCosmetics();
     if (shopTab === "tilesets") refreshTileIcons();
     updateHud();
-    refreshHomeCompanion(shopTab === "companions");
     renderShop();
   }
   // Swap every tile icon already on screen (board, stacked columns, Side Board, tray, flying tiles) to the equipped set.
@@ -2468,6 +2860,7 @@
   if (typeof Image !== "undefined") {
     ["happy", "excited", "thinking"].forEach((p) => { const im = new Image(); im.src = "./assets/ink/ink_" + p + ".webp"; });
     SHOP.backdrops.forEach((b) => { const im = new Image(); im.src = "./assets/" + b.file; });
+    ["star-badge","home-parchment","lean-1","lean-3","logo-tile-tidy","bookcase-bay1","spine-1","spine-2","spine-3","spine-4","spine-5","spine-6","spine-7","spine-8","stack-flat","trinket-fern","trinket-candle","trinket-snowglobe"].forEach((n) => { const im = new Image(); im.src = "./assets/bookshelf/" + n + ".webp"; });
   }
 
   window.TTT = {
@@ -2478,6 +2871,9 @@
     doUndo,
     doSideSaucer,
     openShop,
+    renderBookshelf,
+    placeNextShelfItem,
+    BOOKSHELF_SLOTS,
     get muffin() { const spot = $("avatarSpot"); return spot ? { pose: spot.dataset.pose, mood: spot.dataset.mood, reacting: muffinReacting } : null; }
   };
 

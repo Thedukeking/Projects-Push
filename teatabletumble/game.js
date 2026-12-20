@@ -1339,7 +1339,8 @@
       tileSet: "bookshop",
       unlockedTileSets: ["bookshop"],
       stars: 0,
-      shelfPlaced: 0
+      shelfPlaced: 0,
+      shelfTipSeen: false
     };
   }
 
@@ -1362,6 +1363,7 @@
       sv.stars = Math.max(0, parseInt(sv.stars, 10) || 0);
     }
     sv.shelfPlaced = Math.max(0, Math.min(BOOKSHELF_SLOTS.length, parseInt(sv.shelfPlaced, 10) || 0));
+    sv.shelfTipSeen = sv.shelfTipSeen === true;
     return sv;
   }
 
@@ -2600,13 +2602,14 @@
   let bayBannerTimer = null;
   let lastJustPlacedIdx = -1;
 
-  function showShelfToast(msg) {
+  function showShelfToast(msg, long) {
     const el = $("shelfToast");
     if (!el) return;
     el.textContent = msg;
+    el.classList.toggle("is-long", !!long);
     el.classList.remove("hidden");
     clearTimeout(shelfToastTimer);
-    shelfToastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
+    shelfToastTimer = setTimeout(() => el.classList.add("hidden"), long ? 4200 : 2300);
   }
 
   function showShelfHint(msg) {
@@ -2705,6 +2708,59 @@
       if (completeBadge) completeBadge.classList.remove("hidden");
     }
     lastJustPlacedIdx = -1;
+    updateShelfTip();
+  }
+
+  // One-time first-Star tooltip: only on Home, with at least 1 Star, before any book is placed, and not yet dismissed.
+  function shelfTipEligible() {
+    return !$("homeView").classList.contains("hidden") && (save.stars || 0) >= 1 && (save.shelfPlaced || 0) === 0 && save.shelfTipSeen !== true;
+  }
+
+  function updateShelfTip() {
+    const tip = $("shelfTip");
+    if (!tip) return;
+    if (!shelfTipEligible()) { tip.classList.add("hidden"); return; }
+    tip.classList.remove("hidden");
+    positionShelfTip();
+  }
+
+  // Sit the bubble just to the right of the glowing slot 0, vertically centred on it, with its tail pointing at the slot.
+  function positionShelfTip() {
+    const tip = $("shelfTip"), slot = $("shelfNextSlot"), bc = $("bookcase");
+    if (!tip || !slot || !bc) return;
+    const b = bc.getBoundingClientRect(), r = slot.getBoundingClientRect();
+    if (!b.width) return;
+    const gap = Math.max(9, b.width * 0.03);
+    let left = r.right - b.left + gap;
+    const maxLeft = b.width * 0.93 - tip.offsetWidth;
+    if (left > maxLeft) left = maxLeft;
+    let top = (r.top + r.bottom) / 2 - b.top - tip.offsetHeight / 2;
+    top = Math.max(b.height * 0.06, Math.min(top, b.height * 0.34 - tip.offsetHeight));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+    const tailY = (r.top + r.bottom) / 2 - b.top - top;
+    tip.style.setProperty("--tail-y", Math.max(12, Math.min(tip.offsetHeight - 12, tailY)) + "px");
+  }
+
+  function dismissShelfTip() {
+    const tip = $("shelfTip");
+    if (!tip || tip.classList.contains("hidden")) return;
+    save.shelfTipSeen = true;
+    persistSave();
+    tip.classList.add("hidden");
+  }
+  document.addEventListener("pointerdown", () => dismissShelfTip(), true);
+  window.addEventListener("resize", () => { const tip = $("shelfTip"); if (tip && !tip.classList.contains("hidden")) positionShelfTip(); });
+
+  // Gentle nudge: a soft pulse on the Play button so a brand-new player looks straight at it.
+  function pulsePlayButton() {
+    const btn = $("btnPlay");
+    if (!btn) return;
+    btn.classList.remove("is-nudged");
+    void btn.offsetWidth;
+    btn.classList.add("is-nudged");
+    clearTimeout(pulsePlayButton.timer);
+    pulsePlayButton.timer = setTimeout(() => btn.classList.remove("is-nudged"), 1900);
   }
 
   function placeNextShelfItem() {
@@ -2714,7 +2770,9 @@
     if (save.stars < item.cost) {
       const need = item.cost - save.stars;
       Sound.undo();
-      showShelfHint("Need " + need + " more ★ — clear levels to earn Stars");
+      const nudgeToPlay = idx === 0 && (save.stars || 0) === 0 && save.level === 1;
+      showShelfHint(nudgeToPlay ? "Play Level 1 to earn your first ★!" : "Need " + need + " more ★ — clear levels to earn Stars");
+      if (nudgeToPlay) pulsePlayButton();
       const pill = $("btnPlaceNext");
       if (pill) {
         pill.classList.remove("is-shake");
@@ -2739,11 +2797,16 @@
     } else {
       Sound.match();
     }
+    if (idx === 0) save.shelfTipSeen = true;
     persistSave();
     updateHud();
     renderBookshelf();
     const verb = item.kind === "trinket" ? "Placed" : "Shelved";
-    showShelfToast(verb + ' "' + item.title + '"!');
+    if (idx === 0) {
+      showShelfToast("Placed " + item.title + "! Tap any book to read its card.", true);
+    } else {
+      showShelfToast(verb + ' "' + item.title + '"!');
+    }
     return true;
   }
 

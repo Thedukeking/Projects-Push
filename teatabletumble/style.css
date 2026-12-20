@@ -1798,3 +1798,82 @@ body { overflow: hidden; }
 
 /* Logo dropped into the space between the top bar and the bookcase (visual offset only) */
 .home-view .home-logo { transform: translateY(clamp(14px, 3.2dvh, 30px)); }
+
+/* ---------- One-time first-Star bookshelf tooltip ---------- */
+.shelf-tip {
+  position: absolute;
+  left: 22%;
+  top: 14%;
+  z-index: 7;
+  width: max-content;
+  max-width: 74%;
+  white-space: nowrap;
+  padding: 10px 14px 11px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f7e8cc 100%);
+  border: 2.5px solid #b08a5c;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9), 0 3px 0 #d6b68c, 0 8px 16px rgba(92, 63, 38, 0.22);
+  color: #5c3f26;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 1.28;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: shelfTipIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+.shelf-tip.hidden { display: none; }
+.shelf-tip::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed rgba(176, 138, 92, 0.65);
+  border-radius: 11px;
+  pointer-events: none;
+}
+/* Pointer tail on the left edge, aimed at the glowing slot */
+.shelf-tip::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: var(--tail-y, 50%);
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  background: linear-gradient(135deg, #fdf3e0 0%, #f9edd6 100%);
+  border-left: 2.5px solid #b08a5c;
+  border-bottom: 2.5px solid #b08a5c;
+  border-bottom-left-radius: 3px;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.shelf-tip-text { position: relative; display: block; }
+@keyframes shelfTipIn {
+  from { opacity: 0; transform: translateX(-6px) scale(0.92); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@media (max-width: 370px), (max-height: 760px) {
+  .shelf-tip { font-size: 13px; padding: 8px 10px 9px; }
+}
+
+/* First-placement toast carries the library-card hint, so it may wrap to two lines */
+.shelf-toast.is-long {
+  white-space: normal;
+  width: max-content;
+  max-width: 80%;
+  text-align: center;
+  border-radius: 18px;
+  line-height: 1.25;
+  padding: 7px 16px;
+}
+
+/* Gentle Play-button nudge for a brand-new player who taps the shelf before earning a Star */
+.home-bottom-row .home-play-btn.is-nudged { animation: playNudge 0.9s ease-in-out 2; }
+@keyframes playNudge {
+  0%, 100% { transform: scale(1); box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.38), 0 5px 0 #678a49, 0 8px 14px rgba(48, 72, 29, 0.18); }
+  50% { transform: scale(1.045); box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.38), 0 5px 0 #678a49, 0 8px 14px rgba(48, 72, 29, 0.18), 0 0 0 5px rgba(255, 236, 176, 0.55), 0 0 16px 4px rgba(255, 214, 110, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-bottom-row .home-play-btn.is-nudged { animation: none; box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.38), 0 5px 0 #678a49, 0 0 0 5px rgba(255, 236, 176, 0.55); }
+}

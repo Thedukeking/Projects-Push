@@ -130,7 +130,6 @@
     <div class="modal-card">
       <div class="modal-title" id="winTitle">Level Cleared!</div>
       <p class="modal-body" id="winBody">Lovely tidying! You cleared every tile on the board.</p>
-      <p class="win-quip" id="winQuip"></p>
       <div class="reward-row">
         <div class="reward-pill"><span class="coin-ico"></span> +25 Coins</div>
         <div class="reward-pill reward-star" id="winStar"><span class="star-ico" aria-hidden="true">★</span> +1 Star</div>
@@ -169,6 +168,11 @@
           </div>
         </div>
 
+        <div class="setting-row">
+          <span>Bookshop intro</span>
+          <button class="pill-toggle" id="btnReplayIntro" type="button">Replay Intro</button>
+        </div>
+
         <div class="setting-row setting-danger">
           <span>Reset saved progress</span>
           <button class="pill-toggle pill-warn" id="btnResetProgress" type="button">Reset</button>
@@ -205,6 +209,19 @@
       <div class="book-card-title" id="bookCardTitle"></div>
       <div class="book-card-author" id="bookCardAuthor"></div>
       <p class="book-card-blurb" id="bookCardBlurb"></p>
+    </div>
+  </div>
+
+  <!-- Bookshop intro: 2-still storybook opener (first launch, or Settings → Replay Intro) -->
+  <div class="modal-backdrop intro-backdrop hidden" id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introCaption" data-slide="1" data-mode="first">
+    <div class="intro-card" id="introCard">
+      <button class="intro-skip" id="btnIntroSkip" type="button">Skip</button>
+      <div class="intro-art">
+        <img id="introImg" src="./assets/bookshelf/intro-still-1.webp" alt="Ink and Muffin outside their bookshop with the keys" width="800" height="600" draggable="false" />
+      </div>
+      <p class="intro-caption" id="introCaption">Ink &amp; Muffin just got the keys to their bookshop!</p>
+      <div class="intro-dots" id="introDots" aria-hidden="true"><span class="intro-dot is-active"></span><span class="intro-dot"></span></div>
+      <button class="btn btn-sage intro-next" id="btnIntroNext" type="button">Next</button>
     </div>
   </div>
 

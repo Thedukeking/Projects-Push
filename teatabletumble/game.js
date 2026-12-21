@@ -1340,7 +1340,8 @@
       unlockedTileSets: ["bookshop"],
       stars: 0,
       shelfPlaced: 0,
-      shelfTipSeen: false
+      shelfTipSeen: false,
+      introSeen: false
     };
   }
 
@@ -1364,6 +1365,13 @@
     }
     sv.shelfPlaced = Math.max(0, Math.min(BOOKSHELF_SLOTS.length, parseInt(sv.shelfPlaced, 10) || 0));
     sv.shelfTipSeen = sv.shelfTipSeen === true;
+    // Bookshop intro: returning/legacy players who already made progress never get the intro on load
+    // (they can still watch it via Settings → Replay Intro).
+    if (rawParsed && rawParsed.introSeen === undefined && ((parseInt(sv.level, 10) || 1) > 1 || sv.shelfPlaced > 0 || sv.stars > 0)) {
+      sv.introSeen = true;
+    } else {
+      sv.introSeen = sv.introSeen === true;
+    }
     return sv;
   }
 
@@ -2195,6 +2203,7 @@
       Sound.win();
       $("winBody").textContent = "Lovely tidying! Level " + (save.level - 1) + " is completely clear.";
       onLevelClearedCosmetics();
+      updateWinActions(save.level - 1);
       $("modalWin").classList.remove("hidden");
       clearTimeout(muffinTimer);
       muffinReacting = false;
@@ -2387,7 +2396,20 @@
     }
   });
 
-  $("btnNextLevel").addEventListener("click", () => startLevel(save.level));
+  // Level 1 first win (no books placed yet): one clear primary CTA that leads to the Home bookshelf.
+  function isFirstBookWin(wonLevel) {
+    return wonLevel === 1 && (save.shelfPlaced || 0) === 0;
+  }
+  function updateWinActions(wonLevel) {
+    const btn = $("btnNextLevel");
+    const first = isFirstBookWin(wonLevel);
+    btn.textContent = first ? "Place Your First Book" : "Next Level →";
+    btn.dataset.action = first ? "home" : "next";
+  }
+  $("btnNextLevel").addEventListener("click", () => {
+    if ($("btnNextLevel").dataset.action === "home") showHome();
+    else startLevel(save.level);
+  });
 
   function openSettings() {
     refreshSettingsUI();
@@ -2591,7 +2613,6 @@
   $("avatarSpot").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showBoardQuip(); } });
 
   function onLevelClearedCosmetics() {
-    $("winQuip").textContent = companionName() + ": “" + pickQuip(companion().win, "") + "”";
     persistSave();
     updateHud();
   }
@@ -2936,9 +2957,65 @@
     openShop,
     renderBookshelf,
     placeNextShelfItem,
+    openIntro,
+    get intro() { return { mode: introMode, slide: introSlide + 1, open: !$("introOverlay").classList.contains("hidden") }; },
     BOOKSHELF_SLOTS,
     get muffin() { const spot = $("avatarSpot"); return spot ? { pose: spot.dataset.pose, mood: spot.dataset.mood, reacting: muffinReacting } : null; }
   };
+
+  // ---------- Bookshop intro (2 stills) ----------
+  const INTRO_SLIDES = [
+    { img: "./assets/bookshelf/intro-still-1.webp", alt: "Ink and Muffin outside their bookshop with the keys", caption: "Ink & Muffin just got the keys to their bookshop!" },
+    { img: "./assets/bookshelf/intro-still-2.webp", alt: "Ink and Muffin inside beside the bare bookshelves", caption: "The shelves are a little bare at the moment - let's tidy tiles, earn stars and help them stock their new shop!" }
+  ];
+  let introMode = null; // "first" | "replay" | null
+  let introSlide = 0;
+
+  function renderIntroSlide() {
+    const s = INTRO_SLIDES[introSlide];
+    const ov = $("introOverlay");
+    ov.dataset.slide = String(introSlide + 1);
+    ov.dataset.mode = introMode || "";
+    $("introImg").src = s.img;
+    $("introImg").alt = s.alt;
+    $("introCaption").textContent = s.caption;
+    Array.from($("introDots").children).forEach((d, i) => d.classList.toggle("is-active", i === introSlide));
+    $("btnIntroNext").textContent = introSlide === 0 ? "Next" : (introMode === "replay" ? "Done" : "Play Level 1");
+  }
+
+  function openIntro(mode) {
+    introMode = mode;
+    introSlide = 0;
+    renderIntroSlide();
+    $("introOverlay").classList.remove("hidden");
+  }
+
+  function closeIntro() {
+    $("introOverlay").classList.add("hidden");
+    introMode = null;
+  }
+
+  function finishFirstIntro() {
+    save.introSeen = true;
+    persistSave();
+    closeIntro();
+    showGame(1);
+  }
+
+  $("btnIntroNext").addEventListener("click", () => {
+    if (introSlide === 0) { introSlide = 1; renderIntroSlide(); return; }
+    if (introMode === "replay") closeIntro();
+    else finishFirstIntro();
+  });
+  $("btnIntroSkip").addEventListener("click", () => {
+    if (introMode === "replay") closeIntro();
+    else finishFirstIntro();
+  });
+
+  $("btnReplayIntro").addEventListener("click", () => {
+    $("modalSettings").classList.add("hidden");
+    openIntro("replay");
+  });
 
   const params = new URLSearchParams(window.location.search);
   const qLvl = parseInt(params.get("level"), 10);
@@ -2949,4 +3026,7 @@
     showHome();
   }
   applyCosmetics();
+  if (!(qLvl >= 1 && qLvl <= 999) && save.level === 1 && (save.stars || 0) === 0 && (save.shelfPlaced || 0) === 0 && save.introSeen !== true) {
+    openIntro("first");
+  }
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1083,15 +1083,7 @@ html, body {
 }
 .avatar-spot { pointer-events: auto; cursor: pointer; }
 
-/* Win modal companion line + gift */
-.win-quip {
-  font-size: 13.5px;
-  font-style: italic;
-  font-weight: 600;
-  color: #7a5530;
-  margin: -8px 0 12px;
-}
-.modal-body + .win-quip { }
+/* Win modal gift (companion quote line removed) */
 .gift-reward {
   display: flex;
   flex-direction: column;
@@ -1896,3 +1888,120 @@ body { overflow: hidden; }
 }
 #btnSettings .cog-svg { filter: drop-shadow(0 1px 0 rgba(255, 230, 180, 0.5)); }
 #btnSettings:active { transform: translateY(2px); box-shadow: inset 0 1.5px 0 rgba(255, 236, 196, 0.55), 0 1px 0 #8a5526; }
+
+/* ---------- Bookshop intro: 2-still stitched cream storybook opener ---------- */
+.intro-backdrop {
+  z-index: 1200;
+  padding: 16px;
+  background: rgba(43, 33, 24, 0.52);
+}
+.intro-card {
+  position: relative;
+  width: 100%;
+  max-width: 372px;
+  background: #fdf7ea;
+  border: 3px solid #9e7950;
+  border-radius: 26px;
+  padding: 18px 16px 18px;
+  box-shadow: 0 8px 0 #c5a179, 0 20px 44px rgba(43, 33, 24, 0.3);
+  text-align: center;
+  animation: introCardIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.intro-card::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 19px;
+  border: 1.5px dashed rgba(168, 126, 82, 0.5);
+  pointer-events: none;
+}
+@keyframes introCardIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.intro-skip {
+  position: absolute;
+  top: 11px;
+  right: 13px;
+  z-index: 3;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(158, 121, 80, 0.55);
+  background: rgba(253, 247, 234, 0.85);
+  color: #8a6a48;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.intro-art {
+  position: relative;
+  z-index: 1;
+  margin: 24px 4px 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  border: 2.5px solid #b08a5c;
+  overflow: hidden;
+  background: #f6e8cf;
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 238, 0.7), 0 5px 12px rgba(92, 63, 38, 0.22);
+}
+.intro-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.intro-caption {
+  position: relative;
+  z-index: 1;
+  margin: 14px 8px 0;
+  min-height: 2.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  color: #5c3f26;
+}
+.intro-dots {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.intro-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e6d2b2;
+  border: 1.5px solid #b08a5c;
+}
+.intro-dot.is-active { background: #d99a4a; border-color: #8a5526; }
+.intro-next {
+  position: relative;
+  z-index: 2;
+  width: calc(100% - 8px);
+  margin: 0 auto;
+  padding: 11px 16px 12px;
+  border-radius: 18px;
+  font-size: 17px;
+}
+@media (max-height: 700px), (max-width: 370px) {
+  .intro-card { padding: 14px 12px 14px; }
+  .intro-art { margin-top: 26px; }
+  .intro-caption { font-size: 15.5px; margin-top: 10px; }
+  .intro-dots { margin: 6px 0 9px; }
+}
+@media (min-width: 900px) {
+  .intro-card { max-width: 440px; }
+  .intro-caption { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-card { animation: none; }
+}
